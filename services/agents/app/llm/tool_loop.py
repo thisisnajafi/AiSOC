@@ -65,15 +65,22 @@ async def run_with_tools(
         # Skipping the contract here skipped injection validation on precisely
         # the highest-risk content in the system, and lost the token/cost
         # telemetry for every tool-calling turn.
-        response = await safe_ainvoke(bound, messages)
+        # Tool-bound calls skip the text cache, so finish_reason survives on
+        # the response — needed to tell a complete stop from a max_tokens cut.
+        response = await safe_ainvoke(bound, messages, cache_response=False)
         messages.append(response)
         tool_calls = getattr(response, "tool_calls", None) or []
         if not tool_calls:
+            finish = _finish_reason(response)
             return {
                 "content": _content(response),
                 "tool_trace": trace,
                 "iterations": iteration,
+                # Tool-budget exhaustion only. A length-limited *answer* is a
+                # different failure mode and must not look like a tool abort.
                 "truncated": False,
+                "output_truncated": finish in {"length", "max_tokens"},
+                "finish_reason": finish,
             }
         for call in tool_calls:
             if len(trace) >= max_tool_calls:
@@ -96,7 +103,22 @@ async def run_with_tools(
     logger.info("tool_loop.truncated", iterations=max_iters, tools_called=len(trace))
     # A tool result is data, not an assistant answer. Returning it here used
     # to publish the last raw lookup as though the model had concluded.
-    return {"content": "", "tool_trace": trace, "iterations": max_iters, "truncated": True}
+    return {
+        "content": "",
+        "tool_trace": trace,
+        "iterations": max_iters,
+        "truncated": True,
+        "output_truncated": False,
+        "finish_reason": None,
+    }
+
+
+def _finish_reason(message: Any) -> str | None:
+    meta = getattr(message, "response_metadata", None) or {}
+    if not isinstance(meta, dict):
+        return None
+    reason = meta.get("finish_reason") or meta.get("stop_reason")
+    return str(reason) if reason else None
 
 
 def _content(message: Any) -> str:

@@ -7,6 +7,7 @@ Provider defaults are the same ones used by the BYOK connection probe.
 from __future__ import annotations
 
 import ipaddress
+import os
 from urllib.parse import urlsplit
 
 PROVIDER_DEFAULTS: dict[str, tuple[str, str]] = {
@@ -79,6 +80,22 @@ def airgap_host_allowed(hostname: str, allowlist: list[str]) -> bool:
         if entry_host and (host == entry_host or host.endswith("." + entry_host)):
             return True
     return False
+
+
+def deployment_key_for_saved_endpoint(base_url: str | None) -> str | None:
+    """Return the deployment key when the tenant saved GapGPT and stored no key.
+
+    The GapGPT base URL is set on the gateway process. This process has the
+    key and an empty base URL, so endpoint equality does not inherit it.
+    Model listing uses the same host rule.
+    """
+    try:
+        host = (urlsplit(base_url or "").hostname or "").lower()
+    except ValueError:
+        return None
+    if host != "api.gapgpt.app":
+        return None
+    return os.getenv("OPENAI_API_KEY", "").strip() or os.getenv("LLM_API_KEY", "").strip() or None
 
 
 def tenant_route(

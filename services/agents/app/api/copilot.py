@@ -123,6 +123,23 @@ class CopilotConversation(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+async def _reply_with_saved_model(
+    tenant_id: uuid.UUID,
+    history: dict[str, Any],
+    message: str,
+    *,
+    reads: CopilotReads | None,
+    context: dict[str, Any] | None,
+) -> tuple[str, str, str | None, str | None]:
+    """Call the model the tenant saved, or the deployment default when they have not."""
+    from app.llm.factory import bind_saved_model
+    from app.security.llm_resolver import resolve_llm_config
+
+    saved = await resolve_llm_config(str(tenant_id))
+    with bind_saved_model(saved):
+        return await _get_openai_reply(history, message, reads=reads, context=context)
+
+
 def _tenant_of(principal: TenantPrincipal) -> uuid.UUID:
     """The one tenant this request may read and write.
 
@@ -284,11 +301,13 @@ async def _get_openai_reply(
     *,
     reads: CopilotReads | None = None,
     context: dict[str, Any] | None = None,
-) -> tuple[str, str, str | None]:
-    """Return ``(reply_text, source, reason)``.
+) -> tuple[str, str, str | None, str | None]:
+    """Return ``(reply_text, source, reason, extra_notice)``.
 
     ``source`` is ``llm`` or ``template``; ``reason`` is ``None`` on the
     model path and otherwise names *why* no model answered.
+    ``extra_notice`` is an honesty banner that can accompany a real model
+    reply (for example when the completion hit ``max_tokens`` mid-sentence).
 
     The caller must surface ``template`` to the user. This function silently
     returned a canned paragraph as a normal 200 whenever the key was missing or
@@ -308,7 +327,7 @@ async def _get_openai_reply(
     # goes to the bundled gateway the bearer has to be the gateway's master key.
     api_key = resolve_api_key(model) or ""
     if not api_key:
-        return _fallback_reply(NO_MODEL), "template", NO_MODEL
+        return _fallback_reply(NO_MODEL), "template", NO_MODEL, None
 
     try:
         from langchain_core.messages import AIMessage, HumanMessage
@@ -328,7 +347,11 @@ async def _get_openai_reply(
         user = user_message
         if hints:
             user += "\n\nPage hints (unverified; read the record before making claims): " + json.dumps(hints)
-        system = (
+        from app.llm.output_language import apply_output_language
+
+        # Operator prompts stay English (tool names, page hints). Analyst-facing
+        # prose follows AISOC_OUTPUT_LANGUAGE when set (e.g. Persian).
+        system = apply_output_language(
             "You are AiSOC Copilot. Use the provided read-only tools before answering questions about this environment. "
             "They read ingested alerts from every connected source, cases and Fusion entity risk using the analyst's permissions. "
             "Do not claim you have no environment access without trying an applicable tool. "
@@ -347,9 +370,13 @@ async def _get_openai_reply(
             if vaid_plugin.vaid_plugin_enabled()
             else issue_identity("copilot", run_id=run_id, ttl_seconds=90)
         )
+        # 1024 used to stop Persian investigation write-ups mid-markdown
+        # (finish_reason=length, answers ending on a lone ``**``). 4096 is
+        # still bounded; the tool loop reports output_truncated when the
+        # ceiling is hit so the console can label the partial reply.
         result = await asyncio.wait_for(
             run_with_tools(
-                make_chat_model("copilot", max_tokens=1024, timeout=20, max_retries=0),
+                make_chat_model("copilot", max_tokens=4096, timeout=60, max_retries=0),
                 system=system,
                 user=user,
                 history=history,
@@ -358,23 +385,34 @@ async def _get_openai_reply(
                 max_iters=4,
                 max_tool_calls=12,
             ),
-            timeout=90,
+            timeout=120,
         )
         if result["truncated"] or not result["content"]:
             raise RuntimeError("The investigation did not complete within its tool-call budget.")
-        return result["content"], "llm", None
+        length_notice = None
+        if result.get("output_truncated"):
+            logger.warning(
+                "copilot.output_truncated",
+                finish_reason=result.get("finish_reason"),
+                chars=len(result["content"]),
+            )
+            length_notice = (
+                "The model hit its length limit before finishing this reply. "
+                "Ask it to continue if anything looks incomplete."
+            )
+        return result["content"], "llm", None, length_notice
     except LLMContractViolation as exc:
         # Both str(exc) and exc.reason can contain rejected input, including
         # secret-shaped matches. Keep it out of replies, history and logs.
         logger.warning("copilot.input_contract_rejected", model=model, role=exc.role)
-        return _fallback_reply(INPUT_REJECTED), "template", INPUT_REJECTED
+        return _fallback_reply(INPUT_REJECTED), "template", INPUT_REJECTED, None
     except Exception as exc:
         # `str(exc)` is empty for several httpx timeout classes, which is
         # how the report ended up with `copilot.openai_error` carrying no
         # message at all. The class name always says something.
         detail = str(exc).strip() or type(exc).__name__
         logger.warning("copilot.openai_error", error=detail, model=model)
-        return _fallback_reply(CALL_FAILED, model=model, detail=detail), "template", CALL_FAILED
+        return _fallback_reply(CALL_FAILED, model=model, detail=detail), "template", CALL_FAILED, None
 
 
 # ---------------------------------------------------------------------------
@@ -435,14 +473,26 @@ async def chat(
 
     history = {"messages": existing.messages if existing else []}
     reads = _copilot_reads(authorization, tenant_id)
-    reply_text, reply_source, reply_reason = await _get_openai_reply(history, req.message, reads=reads, context=req.context)
+    reply_text, reply_source, reply_reason, length_notice = await _reply_with_saved_model(
+        tenant_id, history, req.message, reads=reads, context=req.context
+    )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
     notice = _notice_for(reply_reason)
+    # A model turn with no tool calls is often conversational (ask for a
+    # hostname, explain a concept). The no-data banner is only warranted when
+    # the answer also asserts checkable estate facts that nothing grounded.
     if reply_source == "llm" and not reads.calls:
-        notice = "No environment data was read for this reply; it is not an investigation of your estate."
+        uncited = (grounding or {}).get("uncited") or []
+        if uncited:
+            notice = (
+                "No environment data was read for this reply; "
+                "it is not an investigation of your estate."
+            )
     elif any(call["status"] != "ok" for call in reads.calls):
         read_notice = "Some requested data could not be checked. Do not interpret a failed read as absence of activity."
         notice = f"{notice} {read_notice}" if notice else read_notice
+    if length_notice:
+        notice = f"{notice} {length_notice}".strip() if notice else length_notice
 
     assistant_msg: dict[str, Any] = {
         "id": str(uuid.uuid4()),
@@ -506,14 +556,23 @@ async def chat_stream(
     history = {"messages": existing.messages if existing else []}
 
     reads = _copilot_reads(authorization, tenant_id)
-    reply_text, reply_source, reply_reason = await _get_openai_reply(history, req.message, reads=reads, context=req.context)
+    reply_text, reply_source, reply_reason, length_notice = await _reply_with_saved_model(
+        tenant_id, history, req.message, reads=reads, context=req.context
+    )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
     notice = _notice_for(reply_reason)
     if reply_source == "llm" and not reads.calls:
-        notice = "No environment data was read for this reply; it is not an investigation of your estate."
+        uncited = (grounding or {}).get("uncited") or []
+        if uncited:
+            notice = (
+                "No environment data was read for this reply; "
+                "it is not an investigation of your estate."
+            )
     elif any(call["status"] != "ok" for call in reads.calls):
         read_notice = "Some requested data could not be checked. Do not interpret a failed read as absence of activity."
         notice = f"{notice} {read_notice}" if notice else read_notice
+    if length_notice:
+        notice = f"{notice} {length_notice}".strip() if notice else length_notice
 
     msg_id = str(uuid.uuid4())
     assistant_msg: dict[str, Any] = {
@@ -553,17 +612,24 @@ async def chat_stream(
                     "notice": notice,
                     "grounding": grounding,
                     "data_access": reads.calls,
+                    # Id is known before tokens — console can pin the chat in
+                    # the sidebar without waiting for the final done frame.
+                    "conversationId": stored.id,
+                    "messageId": msg_id,
                     "delta": "",
                     "done": False,
                 }
             )
             + "\n"
         ).encode()
-        words = reply_text.split(" ")
-        for i, word in enumerate(words):
-            chunk = word + (" " if i < len(words) - 1 else "")
+        # Character chunks (not whitespace words): Persian replies rarely
+        # contain spaces between tokens, so word-splitting dumped the whole
+        # answer in one frame and the console looked non-streaming.
+        chunk_size = 6
+        for i in range(0, len(reply_text), chunk_size):
+            chunk = reply_text[i : i + chunk_size]
             yield (json.dumps({"delta": chunk, "done": False}) + "\n").encode()
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0.018)
 
         yield (
             json.dumps(

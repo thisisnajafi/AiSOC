@@ -38,7 +38,7 @@ class TestTheTwoReasonsAreDistinguished:
     async def test_no_model_configured_is_reported_as_such(self, monkeypatch: Any) -> None:
         monkeypatch.setattr(llm_factory, "resolve_api_key", lambda _m: "")
 
-        _text, source, reason = await copilot._get_openai_reply({"messages": []}, "what happened?")
+        _text, source, reason, _notice = await copilot._get_openai_reply({"messages": []}, "what happened?")
 
         assert source == "template"
         assert reason == copilot.NO_MODEL
@@ -54,7 +54,7 @@ class TestTheTwoReasonsAreDistinguished:
 
         monkeypatch.setattr(llm_factory, "make_chat_model", _boom)
 
-        text, source, reason = await copilot._get_openai_reply({"messages": []}, "what happened?")
+        text, source, reason, _notice = await copilot._get_openai_reply({"messages": []}, "what happened?")
 
         assert source == "template"
         assert reason == copilot.CALL_FAILED
@@ -72,7 +72,7 @@ class TestTheTwoReasonsAreDistinguished:
 
         monkeypatch.setattr(llm_factory, "make_chat_model", _boom)
 
-        text, _source, _reason = await copilot._get_openai_reply({"messages": []}, "q")
+        text, _source, _reason, _notice = await copilot._get_openai_reply({"messages": []}, "q")
         assert "TimeoutError" in text
 
     def test_the_two_notices_differ(self) -> None:

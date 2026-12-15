@@ -117,8 +117,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.core.rate_limit import RateLimitDecision, TokenBucketLimiter
-from app.llm.contract import LLMContractViolation, safe_chat_completions_request
-from app.llm.factory import completions_url_for_base
+from app.llm.contract import LLMContractViolation, safe_ainvoke
+from app.llm.factory import llm_override, make_chat_model
+from app.llm.output_language import apply_output_language
 from app.security.llm_resolver import LlmConfig, resolve_llm_config
 from app.security.tenant_scope import (
     TenantPrincipal,
@@ -565,6 +566,15 @@ def _build_summary(alert: dict[str, Any], mitre_ids: list[str]) -> str:
 # LLM call (optional, best-effort)
 # ---------------------------------------------------------------------------
 
+_EXPLAIN_SYSTEM = (
+    "You are AiSOC's alert explainer. Given one security alert and a "
+    "list of MITRE ATT&CK techniques already pulled from the local "
+    "corpus, write a tight 2–4 sentence summary for an L1/L2 SOC "
+    "analyst. Be concrete about WHAT happened and WHY it matters. "
+    "Never invent technique IDs, vendor names, or IOCs that aren't "
+    "in the input. No bullet lists, no headings — just prose."
+)
+
 
 async def _llm_summary(
     alert: dict[str, Any],
@@ -574,76 +584,82 @@ async def _llm_summary(
 ) -> str:
     """Ask the model for a tightly-scoped summary, with a hard fallback.
 
-    The prompt deliberately forbids inventing technique IDs — the
-    structured cards are emitted from the corpus, so the model only ever
-    explains, never enumerates.
+    Transport matches the contextual action path: `make_chat_model` for
+    the `summary` role (LiteLLM alias `aisoc-summary`) plus
+    `safe_ainvoke`. The previous raw HTTP path forced a 320-token ceiling
+    through a thinking-tier upstream and regularly returned empty
+    `content` (logged as `explain.llm_error` with an empty message), so
+    `AISOC_OUTPUT_LANGUAGE=fa` never reached the drawer.
 
-    The caller is responsible for resolving ``llm_config`` (typically via
-    :func:`app.security.llm_resolver.resolve_llm_config`); we only honour
-    its ``allowed`` flag, base URL, model, and api_key. This keeps all
-    BYOK / air-gap layering decisions in one place and means this
-    function has zero awareness of where the credentials came from.
+    `resolve_llm_config` still gates `allowed` and supplies tenant BYOK
+    overrides; env baseline model/base_url are not forced through
+    `llm_override` (same rule as auto-triage).
     """
     if not llm_config.allowed:
         return fallback
 
     try:
-        url = completions_url_for_base(llm_config.base_url)
-        model = llm_config.model
-
-        tech_lines = [f"- {t['id']} {t['name']} ({', '.join(t.get('tactic_names') or []) or 'unknown tactic'})" for t in mitre_techs]
-        prompt_alert = {
-            "title": alert.get("title"),
-            "severity": alert.get("severity"),
-            "source": alert.get("source"),
-            "description": alert.get("description"),
-            "tags": alert.get("tags") or [],
-        }
-
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are AiSOC's alert explainer. Given one security alert and a "
-                    "list of MITRE ATT&CK techniques already pulled from the local "
-                    "corpus, write a tight 2–4 sentence summary for an L1/L2 SOC "
-                    "analyst. Be concrete about WHAT happened and WHY it matters. "
-                    "Never invent technique IDs, vendor names, or IOCs that aren't "
-                    "in the input. No bullet lists, no headings — just prose."
-                ),
-            },
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {
-                        "alert": prompt_alert,
-                        "mitre_techniques": tech_lines,
-                    },
-                    indent=2,
-                ),
-            },
-        ]
-
-        # T2.3 — this was the one LLM call in services/agents that bypassed
-        # the contract. It POSTed with raw httpx, and the no-bypass gate only
-        # walked the AST for `.ainvoke` / `.astream`, so a raw-HTTP call was
-        # invisible to it. `safe_chat_completions_request` exists for exactly
-        # this shape and is already used by copilot.py and the NL translator.
-        body = await safe_chat_completions_request(
-            api_key=llm_config.api_key or "aisoc-no-auth",
-            model=model,
-            messages=messages,
-            url=url,
-            timeout=20.0,
-            max_tokens=320,
+        from langchain_core.messages import HumanMessage, SystemMessage
+    except ImportError as exc:
+        logger.warning(
+            "explain.llm_error",
+            error=f"{type(exc).__name__}: {exc}",
+            error_type=type(exc).__name__,
         )
-        return str(body["choices"][0]["message"]["content"]).strip()
+        return fallback
+
+    tech_lines = [f"- {t['id']} {t['name']} ({', '.join(t.get('tactic_names') or []) or 'unknown tactic'})" for t in mitre_techs]
+    prompt_alert = {
+        "title": alert.get("title"),
+        "severity": alert.get("severity"),
+        "source": alert.get("source"),
+        "description": alert.get("description"),
+        "tags": alert.get("tags") or [],
+    }
+    system = apply_output_language(_EXPLAIN_SYSTEM)
+    user = json.dumps({"alert": prompt_alert, "mitre_techniques": tech_lines}, indent=2)
+
+    try:
+        with llm_override(
+            api_key=(llm_config.api_key or "aisoc-no-auth")
+            if getattr(llm_config, "base_url_from_tenant", False) or getattr(llm_config, "api_key_from_tenant", False)
+            else None,
+            base_url=llm_config.base_url if getattr(llm_config, "base_url_from_tenant", False) else None,
+            model=llm_config.model if getattr(llm_config, "model_from_tenant", False) else None,
+        ):
+            # Short form: disable thinking so the token budget is answer
+            # tokens, not chain-of-thought that used to empty `content`.
+            llm = make_chat_model(
+                "summary",
+                temperature=0.0,
+                max_tokens=1024,
+                extra_body={"enable_thinking": False},
+            )
+            response = await safe_ainvoke(
+                llm,
+                [SystemMessage(content=system), HumanMessage(content=user)],
+            )
+        text_out = response.content if isinstance(response.content, str) else str(response.content)
+        text_out = (text_out or "").strip()
+        if not text_out:
+            logger.warning(
+                "explain.llm_empty_content",
+                model=getattr(llm, "model_name", None) or getattr(llm, "model", None),
+            )
+            return fallback
+        return text_out
 
     except LLMContractViolation as exc:
         logger.warning("explain.llm_contract_violation", reason=exc.reason)
         return fallback
     except Exception as exc:
-        logger.warning("explain.llm_error", error=str(exc))
+        # `str(exc)` is empty for bare TimeoutError / some httpx errors —
+        # always log the type so operators can see the real cause.
+        logger.warning(
+            "explain.llm_error",
+            error=f"{type(exc).__name__}: {exc}",
+            error_type=type(exc).__name__,
+        )
         return fallback
 
 

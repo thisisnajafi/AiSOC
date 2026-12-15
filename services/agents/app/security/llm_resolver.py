@@ -85,7 +85,12 @@ import structlog
 
 from app.llm.credential_transport import is_unroutable
 from app.llm.routing import gateway_url, is_gateway_alias, resolve_api_key
-from app.llm.tenant_routing import airgap_host_allowed, allows_unauthenticated, tenant_route
+from app.llm.tenant_routing import (
+    airgap_host_allowed,
+    allows_unauthenticated,
+    deployment_key_for_saved_endpoint,
+    tenant_route,
+)
 from app.security.credential_vault import CredentialVaultError, get_vault
 
 # NOTE: ``app.investigator.ledger`` is imported lazily inside
@@ -400,6 +405,11 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
                         # Fall back only to an environment key belonging to
                         # this endpoint; a different destination has no key.
                         api_key = env_key
+
+    if not api_key:
+        inherited = deployment_key_for_saved_endpoint(base_url)
+        if inherited:
+            api_key = inherited
 
     source = _classify_source(
         env_base_url=env_base_url,

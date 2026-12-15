@@ -42,6 +42,8 @@ from app.api.v1.deps import CurrentUser
 from app.api.v1.endpoints.alerts import (
     AlertResponse,
     AlertSubmitRequest,
+    SubmitEventShapeError,
+    _as_named_object,
     _coerce_published,
     _max_severity,
     _normalize_severity,
@@ -511,8 +513,58 @@ def _okta_event_serialised_match(alert: Any) -> dict[str, Any]:
 # ════════════════════════════════════════════════════════════════════════════
 
 
+class TestActorNormalisation:
+    """``actor`` may be a string (fixture files) or an Okta-shaped object."""
+
+    def test_string_actor_normalises_to_name_object(self) -> None:
+        assert _as_named_object("carol", field="actor") == {"name": "carol"}
+
+    def test_object_actor_is_kept(self) -> None:
+        actor = {"id": "u1", "alternateId": "alice@example.com", "displayName": "Alice"}
+        assert _as_named_object(actor, field="actor") is actor
+
+    def test_invalid_actor_shape_raises(self) -> None:
+        with pytest.raises(SubmitEventShapeError, match="actor must be a string or object"):
+            _as_named_object(["carol"], field="actor")
+
+    def test_synthesise_accepts_string_actor(self) -> None:
+        tenant = uuid.uuid4()
+        alert = _synthesise_alert_from_events(
+            tenant_id=tenant,
+            events=[{"actor": "carol", "source_ip": "192.0.2.55", "action": "git.clone", "severity": "HIGH"}],
+            connector_type="github_audit",
+            override_title=None,
+            override_description=None,
+            override_severity=None,
+            override_tags=None,
+        )
+        assert "carol" in alert.affected_users
+        assert "192.0.2.55" in alert.affected_ips
+
+    def test_synthesise_accepts_object_actor(self) -> None:
+        tenant = uuid.uuid4()
+        alert = _synthesise_alert_from_events(
+            tenant_id=tenant,
+            events=[_okta_event(actor_id="alice@example.com")],
+            connector_type="okta_system_log",
+            override_title=None,
+            override_description=None,
+            override_severity=None,
+            override_tags=None,
+        )
+        assert "alice@example.com" in alert.affected_users
+
+
 class TestSubmitAlertEndpoint:
     """Direct-invocation tests for ``submit_alert``."""
+
+    @pytest.fixture(autouse=True)
+    def _stub_fused_publish(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Submit tests pin DB behaviour; Kafka publish is covered separately."""
+        monkeypatch.setattr(
+            "app.api.v1.endpoints.alerts.publish_submitted_alert",
+            AsyncMock(return_value=True),
+        )
 
     @pytest.mark.asyncio
     async def test_happy_path_creates_alert_and_returns_response(self) -> None:
@@ -653,3 +705,33 @@ class TestSubmitAlertEndpoint:
         session = _mock_db_session()
         resp = await submit_alert(req, user, session)
         assert resp.severity == "info"
+
+    @pytest.mark.asyncio
+    async def test_string_actor_fixture_returns_201(self) -> None:
+        """github-token-theft / phishing-payload shaped events must not 500."""
+        user = _user()
+        session = _mock_db_session()
+        resp = await submit_alert(
+            AlertSubmitRequest(
+                events=[{"actor": "carol", "source_ip": "192.0.2.55", "action": "git.clone"}],
+                connector_type="github_audit",
+            ),
+            user,
+            session,
+        )
+        assert resp.severity in {"info", "low", "medium", "high", "critical"}
+        assert "carol" in (session._added[0].affected_users or [])
+
+    @pytest.mark.asyncio
+    async def test_invalid_actor_shape_returns_422(self) -> None:
+        user = _user()
+        session = _mock_db_session()
+        with pytest.raises(HTTPException) as exc:
+            await submit_alert(
+                AlertSubmitRequest(events=[{"actor": ["not", "valid"]}], connector_type="okta_system_log"),
+                user,
+                session,
+            )
+        assert exc.value.status_code == 422
+        assert "actor" in str(exc.value.detail)
+        session.add.assert_not_called()

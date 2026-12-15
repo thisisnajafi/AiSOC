@@ -33,8 +33,12 @@ def _tool_call(name, args, cid="c1"):
     return SimpleNamespace(content="", tool_calls=[{"name": name, "args": args, "id": cid}])
 
 
-def _final(text):
-    return SimpleNamespace(content=text, tool_calls=[])
+def _final(text, *, finish_reason="stop"):
+    return SimpleNamespace(
+        content=text,
+        tool_calls=[],
+        response_metadata={"finish_reason": finish_reason},
+    )
 
 
 def test_registry_exposes_openai_schemas():
@@ -68,10 +72,29 @@ async def test_tool_loop_executes_selected_tool_then_answers():
         identity=issue_identity("investigation", run_id="run-1"),
     )
     assert out["truncated"] is False
+    assert out["output_truncated"] is False
     assert out["content"] == "Two IOCs found."
     assert out["iterations"] == 2
     assert any(t["tool"] == "extract_iocs" for t in out["tool_trace"])
     assert llm.bound_tools is not None  # tools were bound to the model
+
+
+@pytest.mark.asyncio
+async def test_tool_loop_reports_length_limited_answers():
+    """A finish_reason of length is a cut answer, not a tool-budget abort."""
+    reg = default_registry()
+    llm = _FakeLLM([_final("partial **", finish_reason="length")])
+    out = await run_with_tools(
+        llm,
+        system="You are an analyst.",
+        user="Write a long report.",
+        registry=reg,
+        identity=issue_identity("investigation", run_id="run-1"),
+    )
+    assert out["truncated"] is False
+    assert out["output_truncated"] is True
+    assert out["finish_reason"] == "length"
+    assert out["content"] == "partial **"
 
 
 @pytest.mark.asyncio

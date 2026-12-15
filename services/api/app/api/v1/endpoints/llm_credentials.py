@@ -57,6 +57,7 @@ Security rules
 from __future__ import annotations
 
 import logging
+import os
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlparse
@@ -734,6 +735,17 @@ async def discover_llm_models(
         )
 
     api_key = payload.api_key
+    if api_key is None:
+        # The deployment already calls this endpoint with its own key. Listing
+        # models is the same request, so a blank form can use that key and
+        # never has to show it. A different base URL does not inherit it,
+        # except GapGPT: this console's provider field is that host, and the
+        # key lives in OPENAI_API_KEY even when the base URL is only set on
+        # the gateway process.
+        env_base = os.getenv("OPENAI_BASE_URL", "").strip() or os.getenv("AISOC_LLM_API_BASE", "").strip()
+        host = (urlparse(base_url).hostname or "").lower()
+        if _same_endpoint(env_base, base_url) or host == "api.gapgpt.app":
+            api_key = os.getenv("OPENAI_API_KEY", "").strip() or os.getenv("LLM_API_KEY", "").strip() or None
     if api_key is None and stored is not None and stored.api_key_vault and _same_endpoint(stored.base_url, base_url):
         try:
             api_key = get_vault().decrypt(stored.api_key_vault)
