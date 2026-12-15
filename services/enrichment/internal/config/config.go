@@ -23,6 +23,7 @@ type Config struct {
 	GreyNoiseAPIKey    string
 	URLScanAPIKey      string
 	IPInfoAPIKey       string
+	IP2LocationAPIKey  string
 	VPNDetectionAPIKey string
 
 	// External Threat Intel APIs — commercial
@@ -43,6 +44,8 @@ type Config struct {
 	DomainToolsAPIKey      string
 	CrowdstrikeIntelID     string
 	CrowdstrikeIntelSecret string
+	DarkEyeHIBRAPIKey      string
+	DarkEyeBreachHouseKey  string
 
 	// Platform threat-intel feed lookup (services/threatintel)
 	ThreatIntelURL string
@@ -73,6 +76,7 @@ func Load() *Config {
 		GreyNoiseAPIKey:        getEnv("GREYNOISE_API_KEY", ""),
 		URLScanAPIKey:          getEnv("URLSCAN_API_KEY", ""),
 		IPInfoAPIKey:           getEnv("IPINFO_API_KEY", ""),
+		IP2LocationAPIKey:      getEnv("IP2LOCATION_IO_API_KEY", ""),
 		VPNDetectionAPIKey:     getEnv("VPNDETECTION_API_KEY", ""),
 		CybleAPIKey:            getEnv("CYBLE_API_KEY", ""),
 		CybleBaseURL:           getEnv("CYBLE_BASE_URL", ""),
@@ -91,6 +95,8 @@ func Load() *Config {
 		DomainToolsAPIKey:      getEnv("DOMAINTOOLS_API_KEY", ""),
 		CrowdstrikeIntelID:     getEnv("CROWDSTRIKE_INTEL_CLIENT_ID", ""),
 		CrowdstrikeIntelSecret: getEnv("CROWDSTRIKE_INTEL_CLIENT_SECRET", ""),
+		DarkEyeHIBRAPIKey:      getEnv("DARKEYE_HIBR_API_KEY", ""),
+		DarkEyeBreachHouseKey:  getEnv("DARKEYE_BREACHHOUSE_API_KEY", ""),
 		ThreatIntelURL:         getEnv("THREATINTEL_SERVICE_URL", ""),
 		ServiceToken:           getEnv("AISOC_SERVICE_TOKEN", ""),
 		RateLimitRPS:           rateLimitRPS,

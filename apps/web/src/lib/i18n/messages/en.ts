@@ -531,6 +531,13 @@ export const en = {
     tabCoverage: 'Coverage',
     tabConfidence: 'Confidence',
     tabDrift: 'Drift',
+    tabRulesDesc: 'Author, tune, and operate the active rule library.',
+    tabCoverageDesc:
+      'Rule-centric MITRE ATT&CK heatmap — see what kill-chain stages are well covered and where the tuning gaps are.',
+    tabConfidenceDesc:
+      'How trustworthy is your rule library? Distribution, per-tactic averages, and the rules dragging the average down.',
+    tabDriftDesc:
+      'Rules that need attention: noisy false-positive rates, low confidence, or stale ones that have stopped firing.',
   },
 
   /** Community Detection Catalog (`/detection/catalog`). */

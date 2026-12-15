@@ -250,6 +250,34 @@ including an existing OpenAI-compatible server or a private endpoint.
 The shared endpoint applies to both model tiers; mixed-provider deployments
 needing different endpoints should configure them per alias in the YAML.
 
+### Any other OpenAI-compatible hosted provider
+
+A hosted service that speaks OpenAI Chat Completions uses the same `openai/`
+prefix: put its API base in `AISOC_LLM_API_BASE` and its key in
+`OPENAI_API_KEY`. With a provider whose API base is
+`https://llm.example.com/v1` and whose catalogue offers a fast and a deep
+model:
+
+```dotenv
+OPENAI_API_KEY=<your-provider-key>
+AISOC_LLM_MODEL_FAST=openai/<fast-model-id>
+AISOC_LLM_MODEL_DEEP=openai/<deep-model-id>
+AISOC_LLM_API_BASE=https://llm.example.com/v1
+```
+
+Your provider's console issues the key, and `GET <api-base>/v1/models` lists
+the model ids it serves — substitute two of those for the placeholders.
+Because the endpoint is shared by both tiers, keep both models on the same
+provider. For one tenant only, use Settings → Deployment & AI instead: select
+`custom`, enter the provider's API base as the endpoint and a model id from
+its list (or use *List models from endpoint*), and save that provider's key.
+
+This section deliberately names no vendor: any service that implements the
+OpenAI Chat Completions surface works identically, and an example slot in
+operator documentation is not an endorsement. A provider earns a named
+section in this guide only by having a distinct wire protocol or
+authentication mechanism (as Bedrock and Vertex below do), never by asking.
+
 ### Amazon Bedrock: instance role, existing profile, or bearer token
 
 Set the models and region for the account where the models are enabled:

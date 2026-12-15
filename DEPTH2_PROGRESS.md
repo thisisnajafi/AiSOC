@@ -78,7 +78,7 @@ ADR `0016`.
 | 142 | migration | Lane D / Phase 6.3 | 2026-11-01 | tenant response schedule (business hours, on-call) |
 | 143 | migration | Lane D / Phase 6.3 | 2026-11-01 | approval timeout outcomes on the durable pause |
 | 144 | migration | Lane D / Phase 6.4 | 2026-11-01 | reserved — ticket-sync state, if 6.4 reproduces a gap |
-| 145 | migration | Lane D / Phase 7.5 | 2026-11-01 | reserved — AI containment state, if needed |
+| 145 | migration | Lane D / Phase 7.5 | 2026-11-01 | **released 2026-12-07** — 7.5 landed with no new table |
 | 0020 | ADR | Lane D | 2026-11-01 | reserved |
 | 124 | migration | Lane A / 1.1 | 2026-11-01 | `services/api/migrations/124_identity_privilege_facts.sql` |
 | 125 | migration | Lane A / 1.2 | 2026-11-01 | `services/api/migrations/125_access_review_findings.sql` |
@@ -90,9 +90,9 @@ ADR `0016`.
 | 0017 | ADR | Lane A / 3.1 | 2026-11-01 | **released unused** — the confidence model is a table of eight rules in `identity_resolution.py`, each with its reasoning beside it, and the merge threshold's justification is in the module docstring. An ADR restating them would be a second place for them to drift |
 | 146 | migration | Lane E / 7.1 | 2026-11-01 | AI provider coverage + chat compliance (labels and bounded snippet only) |
 | 147 | migration | Lane E / 7.2 | 2026-11-01 | hosted agents and repository AI artefacts as asset kinds |
-| 148 | migration | Lane E / 7.3 | 2026-11-01 | agent identities and per-agent baselines |
-| 149 | migration | Lane E / 7.3 | 2026-11-01 | reserved: agent baseline observations |
-| 150 | migration | Lane E / 7.4 | 2026-11-01 | reserved: AI rule-pack supporting state |
+| 148 | migration | Lane E / 7.3 | 2026-11-01 | **released 2026-12-07** — identity is in-process (#1601), no table |
+| 149 | migration | Lane E / 7.3 | 2026-11-01 | **released 2026-12-07** — baselines ride the existing store, no table |
+| 150 | migration | Lane E / 7.4 | 2026-11-01 | **released 2026-12-07** — rules are spec-generated, no table |
 | 0021 | ADR | Lane E / 7.1 | 2026-11-01 | AI-chat compliance-log minimisation |
 
 Highest at kickoff: migration `123`, ADR `0014`. Lane E holds the exclusive
@@ -348,11 +348,32 @@ the scoreboard row for the 8B model is untouched.
       [#1585](https://github.com/beenuar/AiSOC/pull/1585).
 - [x] **7.2** Hosted agents and repository AI artefacts as new asset kinds.
       [#1585](https://github.com/beenuar/AiSOC/pull/1585).
-- [!] **7.3** Agent identity and per-agent baselines (depth 6.4 / parity 6.7)
-      — not delivered; reproduced gap and what is needed recorded below.
-- [~] **7.4** AI rule pack — four of the listed targets shipped and replayed
-      ([#1585](https://github.com/beenuar/AiSOC/pull/1585)); the rest need a
-      producer or 7.3's baselines, each recorded below.
+- [x] **7.3** Agent identity and per-agent baselines (depth 6.4 / parity 6.7)
+      — the `[!]` was a refusal to ship baselines before identity existed,
+      and a later pass delivered both halves
+      ([#1601](https://github.com/beenuar/AiSOC/pull/1601)):
+      `services/agents/app/security/agent_identity.py` (short-lived per-run
+      identity over a least-privilege scope table), the tool registry
+      default-denying calls naming no identity
+      (`services/agents/app/tools/registry.py`), and per-agent baselines in
+      `services/fusion/app/services/baselines.py`
+      (`SUB_PRINCIPAL_FIELDS["agent"]` → `baseline_agent_volume_z` plus the
+      derived fields). Migrations 148–150, claimed for this item, were never
+      created — identity is in-process and baselines ride the existing
+      store — so those claim rows are released. (2026-12-07 reconciliation.)
+- [~] **7.4** AI rule pack — **eight** of the listed targets shipped and
+      replayed across two passes, not the four first recorded here: the
+      control-plane four ([#1585](https://github.com/beenuar/AiSOC/pull/1585))
+      and, once 7.3's baselines existed, the baseline-backed four
+      (`ai-agent-new-high-risk-tool`, `ai-agent-guardrail-violation-rate`,
+      `ai-agent-token-spend-anomaly`, `ai-gateway-key-spend-anomaly`),
+      replay-proven in `test_ai_rule_pack_replay.py` and
+      `test_ai_rule_pack_baseline_replay.py`. The remainder stays
+      producer-blocked as recorded below (no provider feed carries a source
+      IP for key-from-new-ASN; the D5 label→event promoter for
+      secrets/PII-labelled chats is the actionable unlock; credential-store
+      reads have only the community tool-call variant).
+      (2026-12-07 reconciliation.)
 ### D5 — Lane F did not reach eleven of its sixteen items, and this is where they stand
 ### D5 — Where Lane F's remaining items stand
 
@@ -2244,6 +2265,16 @@ and the real engine: `ai-agent-new-high-risk-tool`,
 ### D5 — The 7.1 labels reach the engine as events, not as a query
 
 Decided explicitly, as the brief requires, and **not yet implemented**.
+
+**Implemented 2026-12-08, exactly as decided below.** The API service gained
+the small ingest client the last paragraph asks for
+(`app/services/ai_label_events.py` — the connector door's own contract:
+`POST /v1/ingest/batch`, service token, `X-Tenant-ID`), the collector emits
+one event per newly labelled conversation (newness decided against the
+stored row, so the per-pass re-read cannot mint one alert per poll), and
+`llm-chat-content-secret-or-pii` now clauses `labels_has_any` in the live
+ruleset, replayed through the real engine on the real builder's committed
+output. The text below stands as the record of the decision.
 
 The chat-content labels from 7.1 live in `aisoc_ai_chat_content_labels` in
 Postgres; the detection engine evaluates a stream. Two options:

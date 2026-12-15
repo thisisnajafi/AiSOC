@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -629,6 +630,93 @@ var _canonicalAliases = []struct {
 	// already use (aisoc_sample, ai_guardrail, email_inbox, cloudtrail), and
 	// it is the first slot promoter._description reads after the payload.
 	{"finding.desc", []string{"description"}},
+	// Issue #2139. The observed URL — what the vendor says was visited,
+	// clicked or served — reaches the OCSF path the fusion lake writer
+	// projects into the lake's `url` column, which the retro-hunt URL sweep
+	// reads. `http_request.url.text` is the same namespace the
+	// kubernetes_audit profile already uses for `http_request.user_agent`,
+	// and the nesting matches OCSF's http_request/url objects.
+	//
+	// The source is `http_url` and deliberately NOT the bare `url` key:
+	// three connectors (ExtraHop, GitLab, Vectra) emit `url` meaning a
+	// *console permalink* — a link to the vendor's own UI — and a permalink
+	// in an observed-URL column is junk wearing telemetry's clothes. A
+	// connector that means "the user touched this URL" says `http_url`, and
+	// says nothing when its vendor record carries none.
+	{"http_request.url.text", []string{"http_url"}},
+}
+
+var _hexDigits = regexp.MustCompile(`^[a-f0-9]+$`)
+
+// validHex returns v as a lower-cased hex string of exactly length chars, or
+// "". A placeholder like "N/A", an empty string or a non-hex value is not a
+// hash and yields "" — an absent hash is never guessed.
+func validHex(v interface{}, length int) string {
+	s, ok := v.(string)
+	if !ok {
+		return ""
+	}
+	s = strings.ToLower(strings.TrimSpace(s))
+	if len(s) == length && _hexDigits.MatchString(s) {
+		return s
+	}
+	return ""
+}
+
+// fileFingerprints builds the OCSF file.fingerprints list from the canonical
+// hash keys an EDR connector emits — sha256 / sha1 / md5, strongest first so
+// fingerprints[0].value — the one value the fusion promoter's
+// _first_file_hash and the lake writer's _first_hash read — is the strongest
+// available. A connector that emits only a generic file_hash is typed by its
+// hex length.
+//
+// This exists because canonical-envelope events bypass the profile field maps
+// entirely, and because a single scalar mapping cannot build the full
+// algorithm-tagged list ({algorithm_id, algorithm, value} per hash, strongest
+// first) from several hash keys at once. setNestedField originally had no
+// list syntax either — a "file.fingerprints[0].value" destination wrote a
+// literal "fingerprints[0]" key — which is why the hash reached no IOC, no
+// enrichment and no confidence score until projected here; the setter has
+// since learned `name[index]` segments, but only the profile path uses it.
+func fileFingerprints(payload map[string]interface{}) []map[string]interface{} {
+	type hashSpec struct {
+		key    string
+		algoID int
+		algo   string
+		length int
+	}
+	specs := []hashSpec{
+		{"sha256", 3, "SHA-256", 64},
+		{"sha1", 2, "SHA-1", 40},
+		{"md5", 1, "MD5", 32},
+	}
+	var out []map[string]interface{}
+	seen := map[string]bool{}
+	add := func(algoID int, algo, value string) {
+		if value == "" || seen[value] {
+			return
+		}
+		seen[value] = true
+		out = append(out, map[string]interface{}{
+			"algorithm_id": algoID,
+			"algorithm":    algo,
+			"value":        value,
+		})
+	}
+	for _, s := range specs {
+		add(s.algoID, s.algo, validHex(payload[s.key], s.length))
+	}
+	// A connector that names only the generic file_hash: identify the
+	// algorithm by the hex length, and stop at the first that matches.
+	if fh, ok := payload["file_hash"]; ok {
+		for _, s := range specs {
+			if v := validHex(fh, s.length); v != "" {
+				add(s.algoID, s.algo, v)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // connectorTypeAliases maps a connector identifier the connectors service
@@ -905,6 +993,23 @@ func (n *Normalizer) Normalize(raw *RawEvent) (*NormalizedEvent, error) {
 		}
 		if val, found := firstIdentityString(raw.Payload, alias.sources); found {
 			setNestedField(ocsf, alias.dst, val)
+		}
+	}
+
+	// Project the file hash into OCSF file.fingerprints — the primary IOC on
+	// an EDR detection, which the fusion promoter and the lake writer read as
+	// fingerprints[0].value. EDR connectors emit it in the canonical envelope
+	// under sha256 / sha1 / md5 (or file_hash), but no alias carried it and the
+	// alias setter cannot build a list, so the hash became no IOC. Fill it only
+	// when a vendor profile has not already set the list.
+	if file, _ := ocsf["file"].(map[string]interface{}); file == nil || file["fingerprints"] == nil {
+		if fps := fileFingerprints(raw.Payload); len(fps) > 0 {
+			file, ok := ocsf["file"].(map[string]interface{})
+			if !ok {
+				file = map[string]interface{}{}
+				ocsf["file"] = file
+			}
+			file["fingerprints"] = fps
 		}
 	}
 
@@ -1201,9 +1306,17 @@ func normalizeTime(t string) string {
 // getNestedField retrieves a value from a nested map using dot notation
 func getNestedField(m map[string]interface{}, path string) interface{} {
 	parts := strings.SplitN(path, ".", 2)
-	val, ok := m[parts[0]]
+	key, index, indexed := splitPathSegment(parts[0])
+	val, ok := m[key]
 	if !ok {
 		return nil
+	}
+	if indexed {
+		list, ok := val.([]interface{})
+		if !ok || index < 0 || index >= len(list) {
+			return nil
+		}
+		val = list[index]
 	}
 	if len(parts) == 1 {
 		return val
@@ -1214,19 +1327,81 @@ func getNestedField(m map[string]interface{}, path string) interface{} {
 	return nil
 }
 
-// setNestedField sets a value in a nested map using dot notation
+// setNestedField sets a value in a nested map using dot notation. A segment of
+// the form `name[index]` descends into element `index` of the list under
+// `name`, creating (and nil-padding) the list as needed — so a destination
+// like `file.fingerprints[0].value` builds `{file: {fingerprints: [{value}]}}`
+// rather than a sibling map keyed by the literal string "fingerprints[0]"
+// (which left the real list absent for every reader that walks it, e.g. the
+// fusion promoter's file.fingerprints lookup).
+// maxFieldMapListIndex caps the list element a field-map destination may name.
+// Profiles are repo-authored config — this is not an attacker surface — but the
+// setter nil-pads the list up to the named index, so a profile typo like
+// `fingerprints[999999999]` would allocate a billion-slot slice on the first
+// mapped event. Real profiles use [0]; 64 is generous headroom. A destination
+// past the cap writes nothing, same contract as a malformed segment.
+const maxFieldMapListIndex = 64
+
 func setNestedField(m map[string]interface{}, path string, val interface{}) {
+	// Validate every segment before mutating anything: a destination that
+	// names an over-cap index anywhere in the path writes nothing at all —
+	// not even empty ancestor maps on the way down.
+	for _, segment := range strings.Split(path, ".") {
+		if _, index, indexed := splitPathSegment(segment); indexed && index > maxFieldMapListIndex {
+			return
+		}
+	}
 	parts := strings.SplitN(path, ".", 2)
-	if len(parts) == 1 {
-		m[parts[0]] = val
+	key, index, indexed := splitPathSegment(parts[0])
+
+	if indexed {
+		list, _ := m[key].([]interface{})
+		for len(list) <= index {
+			list = append(list, nil)
+		}
+		if len(parts) == 1 {
+			list[index] = val
+		} else {
+			child, ok := list[index].(map[string]interface{})
+			if !ok {
+				child = map[string]interface{}{}
+			}
+			setNestedField(child, parts[1], val)
+			list[index] = child
+		}
+		m[key] = list
 		return
 	}
-	nested, ok := m[parts[0]].(map[string]interface{})
+
+	if len(parts) == 1 {
+		m[key] = val
+		return
+	}
+	nested, ok := m[key].(map[string]interface{})
 	if !ok {
 		nested = make(map[string]interface{})
-		m[parts[0]] = nested
+		m[key] = nested
 	}
 	setNestedField(nested, parts[1], val)
+}
+
+// _indexedPathSegment matches a dotted-path segment of the form `name[index]`,
+// e.g. "fingerprints[0]" — a key naming a list plus the element index into it.
+var _indexedPathSegment = regexp.MustCompile(`^(.+)\[(\d+)\]$`)
+
+// splitPathSegment separates one dotted-path segment into its map key and,
+// when the segment ends in `[N]`, the list index to descend into. ok is false
+// for an ordinary key, so plain paths keep their existing scalar behaviour.
+func splitPathSegment(segment string) (key string, index int, ok bool) {
+	matches := _indexedPathSegment.FindStringSubmatch(segment)
+	if matches == nil {
+		return segment, 0, false
+	}
+	idx, err := strconv.Atoi(matches[2])
+	if err != nil {
+		return segment, 0, false
+	}
+	return matches[1], idx, true
 }
 
 // firstIdentityString returns the first non-empty string among the given dotted

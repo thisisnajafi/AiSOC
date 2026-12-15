@@ -9,6 +9,7 @@ import { TimeWindowProvider } from './TimeWindowProvider';
 import { TenantProvider } from './TenantProvider';
 import { SidebarChromeProvider, useSidebarChrome } from './SidebarChrome';
 import { CopilotDock } from '@/components/copilot/CopilotDock';
+import { ShortcutOverlay } from './ShortcutOverlay';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { DemoAutoLogin } from '@/components/demo/DemoAutoLogin';
 import { ClientOnly } from '@/components/util/ClientOnly';
@@ -103,7 +104,11 @@ function AppChrome({
       {/* Logical start margin follows the sidebar rail (expanded or collapsed). */}
       <div className={contentOffsetClass}>
         <TopBar demoOffset={demo} />
-        <main className={`${topPadClass} min-h-screen`}>
+        {/* Command-glow ambient tier (UI program Phase 1): aurora wash
+            bleeding from the top of the shell plus the blueprint grid,
+            both CSS-only pseudo-element layers behind content
+            (globals.css). Light theme runs them at whisper alpha. */}
+        <main className={`${topPadClass} console-aurora console-grid min-h-screen`}>
           <div className="p-6">{children}</div>
         </main>
       </div>
@@ -119,6 +124,9 @@ function AppChrome({
       </ClientOnly>
       <ClientOnly>
         <CommandPalette />
+      </ClientOnly>
+      <ClientOnly>
+        <ShortcutOverlay />
       </ClientOnly>
     </div>
   );

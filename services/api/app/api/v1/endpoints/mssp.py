@@ -95,7 +95,7 @@ class ChildTenantOut(BaseModel):
     id: uuid.UUID
     name: str
     mssp_role: str
-    created_at: str
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -109,7 +109,7 @@ class TenantNoteOut(TenantNoteCreate):
     id: uuid.UUID
     parent_id: uuid.UUID
     author_id: uuid.UUID | None
-    created_at: str
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -125,14 +125,14 @@ class DelegationOut(DelegationCreate):
     parent_tenant_id: uuid.UUID
     granted_by_user: uuid.UUID | None
     revoked_at: datetime | None
-    created_at: str
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class MetricsOut(BaseModel):
     tenant_id: uuid.UUID
-    snapshot_at: str
+    snapshot_at: datetime
     open_alerts: int
     critical_alerts: int
     open_cases: int
@@ -401,8 +401,8 @@ class RulePackOut(BaseModel):
     description: str | None
     category: str | None
     is_default: bool
-    created_at: str
-    updated_at: str
+    created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -423,7 +423,7 @@ class PackAssignmentOut(BaseModel):
     child_tenant_id: uuid.UUID
     enabled: bool
     parameter_overrides: dict
-    created_at: str
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -446,7 +446,7 @@ class RuleOverrideOut(BaseModel):
     note: str | None
     severity_override: str | None
     parameter_overrides: dict
-    created_at: str
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -610,7 +610,16 @@ async def add_rule_to_pack(
         raise HTTPException(status_code=404, detail="Rule pack not found")
 
     rule = await db.get(DetectionRule, body.rule_id)
-    if not rule:
+    # The rule must be the caller's own or a platform built-in. Checking
+    # existence alone let a parent link any tenant's rule into a pack it owns
+    # and read the content back through the effective-rules preview and the
+    # child's rule library (GHSA-269m-hc43-wpqm). Foreign and unknown answer
+    # the same 404, so the route is not an existence oracle over rule UUIDs.
+    if (
+        not rule
+        or (rule.tenant_id is not None and rule.tenant_id != current_user.tenant_id)
+        or (rule.tenant_id is None and not rule.is_builtin)
+    ):
         raise HTTPException(status_code=404, detail="Detection rule not found")
 
     link = MSSPRulePackRule(pack_id=pack_id, rule_id=body.rule_id)

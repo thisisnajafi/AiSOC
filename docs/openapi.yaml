@@ -3,7 +3,7 @@ info:
   title: AiSOC Platform API
   description: AiSOC — open-source AI Security Operations Center. Autonomous threat
     detection, investigation, and response.
-  version: 24.0.0
+  version: 24.4.0
 paths:
   /api/v1/auth/login:
     post:
@@ -91,6 +91,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: Logout
+      description: 'End every session for the calling account.
+
+
+        Interactive sessions only: logging out is session lifecycle, the same
+
+        family as enrolling a factor, so it takes the same funnel the passkey
+
+        and MFA routes do. A bearer key scoped to ``alerts:read`` must not be
+
+        able to end its owner''s every session — revocation-as-DoS — and a
+
+        workload principal has no console session to end. This is also the
+
+        authorization decision the route-authz gate requires of a
+
+        state-changing route; the identity-only ceiling stays at 18.
+
+
+        This module''s docstring has promised a logout since the beginning, and
+
+        the console shipped a client-side token clear that nothing could reach
+
+        (#2150) — so until now a "signed out" refresh token stayed mintable for
+
+        its full lifetime. Refresh tokens are stateless JWTs with no per-device
+
+        session row, so the revocation primitive is the account-wide
+
+        ``sessions_revoked_at`` watermark the refresh path already enforces —
+
+        the same mechanism a password reset uses. Logging out therefore ends
+
+        the account''s sessions on every device: the short-lived access token
+
+        simply expires, and no refresh token issued before this instant can
+
+        mint another session. Idempotent by construction; answers 204 with no
+
+        body either way.'
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
   /api/v1/auth/me:
     get:
       tags:
@@ -5078,6 +5128,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/detection-proposals/metrics:
+    get:
+      tags:
+      - detection_rules
+      - dac
+      summary: Proposal Metrics
+      description: 'The loop, measured (depth 3.7).
+
+
+        Acceptance rate over *decided* proposals (undecided rows are work in
+
+        progress, not a denominator; zero decided publishes ``rate: null`` with
+
+        the reason, never 0.0), decision latency over rows carrying both
+
+        timestamps, and backtest noise over proposals that actually ran one.
+
+        Gap→proposal time is published as not measured with the reason: no
+
+        gap-first-seen exists anywhere to measure from.
+
+
+        Tenant-scoped like every read here; the computation lives in
+
+        ``app/services/proposal_metrics.py`` and is graded by its own suite.'
+      operationId: proposal_metrics_api_v1_detection_proposals_metrics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Proposal Metrics Api V1 Detection Proposals Metrics
+                  Get
+      security:
+      - HTTPBearer: []
   /api/v1/detection-proposals:
     get:
       tags:
@@ -6227,16 +6315,22 @@ paths:
       - graph
       summary: Traverse an alert into identity, asset, cloud, business and threat
         context
-      description: 'Resolve one alert into the five dimensions an investigation needs.
+      description: 'Resolve one alert into the six dimensions an investigation needs.
 
 
-        Each dimension runs as its own bounded, tenant-scoped traversal, and they
+        Five dimensions are bounded, tenant-scoped Neo4j traversals that run
 
-        run concurrently. A dimension that fails or times out names itself in
+        concurrently; a dimension that fails or times out names itself in
 
-        ``errors`` while the rest still return: this is on the hot path of every
+        ``errors`` while the rest still return. The sixth — device posture — is
 
-        escalated alert, so one slow leg must not take the bundle with it.
+        the CORE half (issue #2218): the alert''s hostnames read host-keyed from
+
+        ``workforce_devices`` in Postgres, so an EDR device row with no owner
+
+        email still reaches triage, and a CORE deployment with no Neo4j at all
+
+        still answers the question the inventory can answer.
 
 
         Returns 200 with ``partial: true`` rather than an error status when some
@@ -19647,6 +19741,79 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/kb/runbooks/for-alert/{alert_id}:
+    get:
+      tags:
+      - knowledge_base
+      summary: The tenant's runbook chunks that apply to one alert
+      description: 'The session-authenticated sibling of ``/runbooks/for-triage``
+        (#2310).
+
+
+        The matcher above has had exactly one consumer since it shipped: the
+
+        agents service, which folds the chunks into the triage prompt. The analyst
+
+        who *wrote* the runbooks — the one working the alert — had no surface that
+
+        showed which of them apply, so the result reached them only woven into the
+
+        verdict''s prose. This route runs the same ``triage_retrieval_sql`` (the
+
+        predicate stays single-sourced; deleting it breaks both callers and the
+
+        live test), with the tenant taken from the session principal rather than a
+
+        parameter and the query derived from the alert row the same way the agents
+
+        service''s ``query_for()`` builds it: title plus rule name, because a SOC''s
+
+        runbook is far more likely to name the detection than to paraphrase it.
+
+
+        No ``as_of``: an analyst reads the library as it stands. Replay-freezing
+
+        stays the service route''s concern.
+
+
+        ``alerts:read`` because the route reads the alert row to build the query;
+
+        the runbook library itself is readable by every role (see ``/kb/query``''s
+
+        authorization note above).'
+      operationId: retrieve_runbooks_for_alert_api_v1_kb_runbooks_for_alert__alert_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Alert Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10
+          minimum: 1
+          default: 3
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRunbooksResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/taxii2/:
     get:
       tags:
@@ -26606,6 +26773,26 @@ components:
       - created_at
       - updated_at
       title: AlertResponse
+    AlertRunbooksResponse:
+      properties:
+        alert_id:
+          type: string
+          title: Alert Id
+        query:
+          type: string
+          title: Query
+        chunks:
+          items:
+            $ref: '#/components/schemas/TriageRunbookChunk'
+          type: array
+          title: Chunks
+      type: object
+      required:
+      - alert_id
+      - query
+      - chunks
+      title: AlertRunbooksResponse
+      description: What the console's "Response runbooks" panel renders.
     AlertSnoozeRequest:
       properties:
         duration_minutes:
@@ -28078,6 +28265,7 @@ components:
       properties:
         file:
           type: string
+          format: binary
           contentMediaType: application/octet-stream
           title: File
       type: object
@@ -28755,6 +28943,7 @@ components:
           title: Mssp Role
         created_at:
           type: string
+          format: date-time
           title: Created At
       type: object
       required:
@@ -31327,6 +31516,7 @@ components:
           title: Revoked At
         created_at:
           type: string
+          format: date-time
           title: Created At
       type: object
       required:
@@ -34876,6 +35066,12 @@ components:
             type: object
           type: array
           title: Threat
+        devices:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Devices
         dimensions_resolved:
           type: integer
           title: Dimensions Resolved
@@ -37122,6 +37318,7 @@ components:
           title: Tenant Id
         snapshot_at:
           type: string
+          format: date-time
           title: Snapshot At
         open_alerts:
           type: integer
@@ -38590,6 +38787,7 @@ components:
           title: Parameter Overrides
         created_at:
           type: string
+          format: date-time
           title: Created At
       type: object
       required:
@@ -41810,6 +42008,7 @@ components:
           title: Parameter Overrides
         created_at:
           type: string
+          format: date-time
           title: Created At
       type: object
       required:
@@ -41870,9 +42069,11 @@ components:
           title: Is Default
         created_at:
           type: string
+          format: date-time
           title: Created At
         updated_at:
           type: string
+          format: date-time
           title: Updated At
       type: object
       required:
@@ -44875,6 +45076,7 @@ components:
           title: Author Id
         created_at:
           type: string
+          format: date-time
           title: Created At
       type: object
       required:
@@ -45595,6 +45797,57 @@ components:
       - count
       - severity
       title: TrendPoint
+    TriageRunbookChunk:
+      properties:
+        doc_id:
+          type: string
+          format: uuid
+          title: Doc Id
+        title:
+          type: string
+          title: Title
+        doc_kind:
+          type: string
+          title: Doc Kind
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        chunk_index:
+          type: integer
+          title: Chunk Index
+        chunk_total:
+          type: integer
+          title: Chunk Total
+        content:
+          type: string
+          title: Content
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
+        score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Score
+      type: object
+      required:
+      - doc_id
+      - title
+      - doc_kind
+      - source_url
+      - chunk_index
+      - chunk_total
+      - content
+      - created_at
+      - score
+      title: TriageRunbookChunk
+      description: One retrieved chunk, carrying everything a citation has to resolve
+        to.
     TroubleshootRequest:
       properties:
         connector_type:

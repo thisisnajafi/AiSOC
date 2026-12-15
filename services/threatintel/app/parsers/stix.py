@@ -7,6 +7,7 @@ AiSOC — open-source AI Security Operations Center (AGPL-3.0)
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any
 
 import structlog
@@ -25,6 +26,18 @@ _IOC_TYPES = {
     "network-traffic",
     "vulnerability",
 }
+
+_PATTERN_CLAUSE_RE = re.compile(r"([^\s\[\]()]+?):([^\s=]+?)\s*=\s*'([^']+)'")
+
+# TLP marking-definition ids are fixed by the STIX 2.1 spec and never contain
+# the word "tlp", so a real TLP:RED ref has to be recognised by its id.
+_TLP_MARKING_IDS = {
+    "marking-definition--613f2e26-407d-48c7-9eca-b8e91df99dc9": "white",
+    "marking-definition--34098fce-860f-48ae-8e50-ebd3cc5e41da": "green",
+    "marking-definition--f88d31f6-486f-44da-b317-01333bde0b82": "amber",
+    "marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed": "red",
+}
+_TLP_LEVELS = ("red", "amber", "green", "white", "clear")
 
 # Mappings from STIX relationship types
 _REL_USES = "uses"
@@ -89,11 +102,7 @@ class StixParser:
         iocs: list[dict[str, Any]] = []
 
         # Extract values from STIX pattern  e.g. [ipv4-addr:value = '1.2.3.4']
-        import re
-
-        # Simple regex extraction
-        for match in re.finditer(r"\[(\S+):(\S+)\s*=\s*'([^']+)'\]", pattern):
-            obj_type, prop, value = match.groups()
+        for obj_type, prop, value in _PATTERN_CLAUSE_RE.findall(pattern):
             ioc_type = self._map_stix_type(obj_type, prop)
             if not ioc_type:
                 continue
@@ -230,14 +239,20 @@ class StixParser:
         }
         return mapping.get((obj_type, prop), obj_type)
 
-    @staticmethod
-    def _extract_marking(obj: dict[str, Any]) -> str:
+    def _extract_marking(self, obj: dict[str, Any]) -> str:
         """Extract TLP marking from STIX object marking refs."""
         for ref in obj.get("object_marking_refs", []):
-            ref_lower = ref.lower()
-            if "tlp" in ref_lower:
-                for level in ("red", "amber", "green", "white", "clear"):
-                    if level in ref_lower:
+            if ref in _TLP_MARKING_IDS:
+                return _TLP_MARKING_IDS[ref]
+            marking = self._by_id.get(ref, {})
+            definition = marking.get("definition")
+            if marking.get("definition_type") == "tlp" and isinstance(definition, dict):
+                text = f"tlp:{definition.get('tlp', '')}".lower()
+            else:
+                text = f"{ref} {marking.get('name', '')}".lower()
+            if "tlp" in text:
+                for level in _TLP_LEVELS:
+                    if level in text:
                         return level
         return "white"
 

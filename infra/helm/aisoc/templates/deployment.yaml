@@ -61,6 +61,45 @@ spec:
             matchLabels:
               {{- include "aisoc.selectorLabels" $ | nindent 14 }}
               app.kubernetes.io/component: {{ $name }}
+      {{- if eq $name "web" }}
+      {{- /*
+        Make the runtime-routes rewrite possible under the read-only root.
+
+        This chart injects API_URL / AGENTS_URL / REALTIME_URL above so the
+        console dials the release's own services, and the image's entrypoint
+        applies them by rewriting .next/routes-manifest.json — a write the
+        chart's own `readOnlyRootFilesystem: true` forbade, so on every
+        Kubernetes install the web pod refused to start (by design: silently
+        serving the baked-in `http://api:8000` would be worse). Found live on
+        the 2026-12-08 kind bring-up. The fix keeps the security context and
+        makes the one directory that must be writable an emptyDir, seeded
+        from the image by an init container, so `next start` serves the same
+        build with a manifest the entrypoint may rewrite.
+      */}}
+      initContainers:
+        - name: seed-next-build
+          image: "{{ $svc.image.repository }}:{{ $svc.image.tag | default $.Chart.AppVersion }}"
+          imagePullPolicy: {{ $svc.image.pullPolicy | default "IfNotPresent" }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - cp -a /app/apps/web/.next/. /next-writable/
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: next-build
+              mountPath: /next-writable
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      {{- end }}
       {{- if and $svc.waitForKafka $.Values.kafka.waitForBroker.enabled }}
       {{- /*
         Hold a consumer or producer back until a broker answers.
@@ -160,6 +199,21 @@ spec:
               value: "http://{{ $fullname }}-{{ $target }}:{{ $targetSvc.service.port | default 80 }}"
             {{- end }}
             {{- end }}
+            {{- /*
+              The optional modules the console has pages for. Without these
+              the console proxied Honeytokens and Purple Team to a localhost
+              port inside its own pod, so enabling either module still left
+              its page unable to load. The ports are the Services' own, from
+              honeytokens-deployment.yaml and purple-team-deployment.yaml.
+            */}}
+            {{- if and $.Values.honeytokens.enabled (not (hasKey $webEnv "HONEYTOKENS_URL")) }}
+            - name: HONEYTOKENS_URL
+              value: "http://{{ $fullname }}-honeytokens:8005"
+            {{- end }}
+            {{- if and $.Values.purpleTeam.enabled (not (hasKey $webEnv "PURPLE_TEAM_URL")) }}
+            - name: PURPLE_TEAM_URL
+              value: "http://{{ $fullname }}-purple-team:8006"
+            {{- end }}
             {{- end }}
             {{- range $k, $v := $svc.env }}
             - name: {{ $k }}
@@ -206,6 +260,10 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if eq $name "web" }}
+            - name: next-build
+              mountPath: /app/apps/web/.next
+            {{- end }}
             {{- if and $svc.plugins $svc.plugins.persistence $svc.plugins.persistence.enabled }}
             {{- /*
               Installed plugins and the keys that make signed ones loadable.
@@ -227,6 +285,10 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- if eq $name "web" }}
+        - name: next-build
+          emptyDir: {}
+        {{- end }}
         {{- if and $svc.plugins $svc.plugins.persistence $svc.plugins.persistence.enabled }}
         - name: plugins
           persistentVolumeClaim:

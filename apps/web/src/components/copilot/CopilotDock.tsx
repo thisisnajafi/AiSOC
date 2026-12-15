@@ -227,7 +227,10 @@ export function CopilotDock() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-5 left-5 right-auto z-40 flex h-[32rem] w-[24rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface-raised shadow-2xl backdrop-blur"
+            // Command-glow Phase 1: the dock rides the shared glass tier
+            // (fill + blur + brand-tinted border from globals.css).
+            // RTL: anchor to physical left (inline-start under dir=rtl).
+            className="surface-glass fixed bottom-5 left-5 right-auto z-40 flex h-[32rem] w-[24rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border shadow-2xl shadow-black/40"
             style={{ left: '1.25rem', right: 'auto' }}
             role="dialog"
             aria-label={t('copilot.title')}

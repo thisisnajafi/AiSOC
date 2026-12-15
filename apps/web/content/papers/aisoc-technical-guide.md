@@ -57,7 +57,7 @@ connector / ingest API
         ├──────────► graph writer ──► Neo4j       (entity graph)
         │
         ▼
-    fusion  ──────── 3,026 executable detection rules, your tenant's tuning,
+    fusion  ──────── 3,027 executable detection rules, your tenant's tuning,
         │            correlation into alerts
         ▼
    Postgres ──────── the alert, the case, the audit chain
@@ -472,7 +472,7 @@ surprises you.
 host, an IP — and scores that entity over a decaying window, so the thing that
 appears in five alerts rises above five unrelated single alerts. New in
 v23.5.0, each row now names the hosts the entity was **seen on**: `j.doe` on
-`WS-FINANCE-04`, `sso-gateway-01` carrying two alerts of its own. The host set
+`WS-FINANCE-04`, `sso-gateway-01` carrying four alerts of its own. The host set
 is bounded and least-recently-seen-evicted, computed by fusion rather than
 guessed at the display layer, and it is the difference between "this account is
 risky" and "this account is risky, and here is where to go look."*
@@ -521,7 +521,7 @@ what was observed rather than a confirmed account of what caused what.
 ![A real local-model triage verdict](apps/web/public/screenshots/ai-triage-verdict.png)
 
 *A verdict from the bundled local `llama3.2:3b-instruct-q4_K_M`: true
-positive, confidence 85/100, groundedness **not assessed**, and the model's
+positive, confidence 80/100, groundedness **not assessed**, and the model's
 own rationale verbatim. No hosted provider was configured.*
 
 What the agent does and does not do:
@@ -591,7 +591,7 @@ attribute to a credential precisely because it is silent.
 
 ![The CISA KEV catalogue](apps/web/public/screenshots/threat-intel-kev.png)
 
-*1,782 real Known Exploited Vulnerabilities entries, fetched from the public
+*1,814 real Known Exploited Vulnerabilities indicators, fetched live from the public
 CISA catalogue at capture time. Not synthetic, not ours, unmodified — and the
 page distinguishes the catalogue size from the hundred rows it is showing.*
 
@@ -695,6 +695,85 @@ console name the failure rather than invent an investigation — the same
 discipline the CORE attack-graph `503` above shows.*
 
 ---
+
+### Updates in v24.2.0
+
+The security headline is GHSA-9cpj-pm43-5c25, reported with a working PoC and
+fixed the same day: the tenant-lake SQL rewriter resolved CTE names from a
+single global set, so a subquery's `WITH raw_events AS (SELECT 1)` shadowed
+the outer physical `raw_events` — no allowlist check, no tenant predicate,
+and the audit shared the same blind set. Resolution is now lexical, an
+explicit top-down scope walk with standard SQL's visibility rules (outer
+WITH names reach nested subqueries; a CTE body sees only earlier siblings,
+plus itself under RECURSIVE; an inner WITH never escapes), failing closed
+into the allowlist for anything the walk misses.
+
+The EDR file hash became a first-class IOC end to end: the SentinelOne and
+CrowdStrike connectors lift validated `sha256`/`sha1`/`md5` into the
+canonical envelope; the ingest normalizer projects them into OCSF
+`file.fingerprints` (the alias setter can now build a list — a
+`fingerprints[0].value` destination used to write a literal map key); and
+fuse-time enrichment matches every fingerprint algorithm against feeds and
+the tenant indicator store, not only the strongest. SentinelOne also
+contributes per-endpoint CVE findings as vulnerability inventory, and
+IP2Location.io joins the IP-context fan-out as an optional, context-only
+provider.
+
+Operationally: the escalation bridge no longer lets fifty nag-exhausted
+criticals hide a new one (the fetch is unbounded; the cap moved to sends per
+tick); CI caps `opentelemetry-api` below 1.46 wherever FastAPI floats beside
+it; a scheduled watchdog re-dispatches workflow runs that completed with
+zero jobs; and the console-visuals pipeline closed all four of its defects —
+untracked-capture detection, the remapped-port thread, profile-aware
+service boot, and a shot list rewritten against the current IA — then
+gained a hard authenticated-chrome gate after its first hardened run
+shipped sign-in-page captures that image review caught. MITRE technique chips render names again for
+alerts whose techniques arrive as objects.
+
+### Updates in v24.1.0
+
+The console's interaction layer caught up to the product underneath it. A
+single motion vocabulary (duration/easing/spring tokens and shared variants)
+now drives every transition, and the reduced-motion rule is one function whose
+output the CI accessibility suite asserts: every transform channel is stripped
+for users who opt out, with only opacity surviving. A Command-glow ambient
+tier — aurora wash, blueprint grid, one tokenized glow scale, glass surfaces —
+is plain CSS behind content. Result-set views share one virtualized table
+primitive with keyboard row navigation, truthful ARIA geometry over the
+virtual window, and a static capped fallback wherever no layout exists, so
+server-rendered pages carry real rows. The dashboard's top metrics are a bento
+grid whose hero tile plots the real alert-volume series; numerals render the
+measured value first and animate only as an in-view enhancement. The alerts
+queue virtualizes its largest pages, marks newly arrived or escalated rows
+with a one-shot severity pulse, and walks by keyboard with the Investigation
+Rail following the selection. The attack graph keeps one canvas instance
+across its 30-second polls and derives critical-path glow from the response's
+own risk scores. Visual regression moved from zero committed baselines to a
+hard gate over 144 screenshots captured in the pinned CI container, with the
+suite's clock frozen alongside its animations. One defect rode along: the
+scheduled SIEM content sweep queried a column that does not exist and died on
+every tick; it is fixed with the regression test the original change lacked.
+
+### Updates in v24.0.1
+
+A same-day security patch for
+[GHSA-269m-hc43-wpqm](https://github.com/beenuar/AiSOC/security/advisories/GHSA-269m-hc43-wpqm)
+(medium, CWE-639): an MSSP parent-tenant user who learned another tenant's
+detection-rule UUID could link that rule into a pack they own and read it back
+through their child's effective-rules preview — and the full rule body through
+the child tenant's rule library. The write path now refuses any rule the
+caller does not own (built-ins excepted) with the same 404 as a missing id,
+both read paths apply the same containment predicate so previously planted
+links resolve to nothing, and migration 184 removes such links from the
+database. Upgrading applies the cleanup automatically through the standard
+`make upgrade` path; no configuration changes are required.
+
+Three fixes ride along: bare-aggregate natural-language lake queries (a bare
+`count()` with no grouping) no longer fail with ClickHouse `Code: 215`, the
+MSSP children/notes/delegations/metrics/rule-packs/overrides list endpoints
+no longer answer 500 once a parent tenant has data (a response-model type
+mismatch that was latent until the first row existed), and a natural-language
+query naming a severity level now filters on it instead of ignoring it.
 
 ### Updates in v24.0.0
 

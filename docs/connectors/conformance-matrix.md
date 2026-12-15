@@ -14,7 +14,7 @@
 | ai_gateway | ai | 4 | 1 | 0 | ✅ | ✅ | ✅ |
 | auditd | edr | 3 | 0 | 2 | ✅ | ✅ | ✅ |
 | auth0 | iam | 3 | 1 | 3 | ✅ | ✅ | ✅ |
-| aws_cloudtrail | cloud | 4 | 1 | 1 | ✅ | ✅ | ✅ |
+| aws_cloudtrail | cloud | 5 | 1 | 1 | ✅ | ✅ | ✅ |
 | aws_cloudtrail_s3 | cloud | 7 | 1 | 2 | ✅ | ✅ | ✅ |
 | aws_guardduty | cloud | 3 | 1 | 1 | ✅ | ✅ | ✅ |
 | aws_security_hub | cloud | 3 | 1 | 3 | ✅ | ✅ | ✅ |
@@ -84,7 +84,7 @@
 | rippling | hr | 2 | 1 | 1 | ✅ | ✅ | — |
 | salesforce | saas | 4 | 2 | 4 | ✅ | ✅ | ✅ |
 | securonix | siem | 3 | 1 | 2 | ✅ | ✅ | ✅ |
-| sentinelone | edr | 3 | 1 | 4 | ✅ | ✅ | ✅ |
+| sentinelone | edr | 3 | 1 | 6 | ✅ | ✅ | ✅ |
 | servicenow | saas | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | slack_audit | saas | 1 | 1 | 3 | ✅ | ✅ | ✅ |
 | snowflake | saas | 5 | 1 | 4 | ✅ | ✅ | ✅ |

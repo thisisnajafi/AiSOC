@@ -38,11 +38,18 @@ pipeline, the AI Copilot, the case workspace, and the hunt UI.
 | GreyNoise    | IP                      | API key   | `GREYNOISE_API_KEY`                     |
 | Shodan       | IP                      | API key   | `SHODAN_API_KEY`                        |
 | IPinfo       | IP                      | API token | `IPINFO_API_KEY`                        |
+| IP2Location  | IP                      | API key   | `IP2LOCATION_IO_API_KEY`                |
 | VPNDetection | IP                      | API key   | `VPNDETECTION_API_KEY`                  |
 | URLScan      | domain, URL             | API key   | `URLSCAN_API_KEY`                       |
 
 Shodan contributes open ports, service banners, disclosed CVEs and geo/ASN.
 IPinfo adds geolocation and network ownership (context only — no risk score).
+IP2Location.io adds a second geolocation and network-context source — country,
+region, city and ASN on the free plan, the ISP name from the Starter plan, and
+VPN / Tor / data-center flags on the Plus and Security plans — also context
+only. Its [free tier](https://www.ip2location.io/pricing) is 50k lookups a
+month and requires attribution in a public-facing product
+([terms](https://www.ip2location.io/terms-of-use)).
 VPNDetection flags VPN, Tor and privacy relay addresses (iCloud Private Relay
 and the like) with their country and ASN, also context only; its key is free
 ([terms](https://vpndetection.io/terms), [privacy](https://vpndetection.io/privacy)).
@@ -62,6 +69,17 @@ every provider here, an empty key makes that provider a no-op.
 | Flashpoint                        | IP, domain, hash         | Bearer token         | `FLASHPOINT_API_KEY`                                  |
 | Intel 471                         | IP, domain, hash         | Basic (user + key)   | `INTEL471_USERNAME`, `INTEL471_API_KEY`               |
 | DomainTools Iris                  | Domain, IP               | Basic (user + key)   | `DOMAINTOOLS_USERNAME`, `DOMAINTOOLS_API_KEY`         |
+| DarkEye                           | Domain                   | Bearer token         | `DARKEYE_HIBR_API_KEY`, `DARKEYE_BREACHHOUSE_API_KEY` |
+
+DarkEye reports whether a domain appears on ransomware leak sites or in
+breach, lead-list and stealer-log data, from two products with a key each:
+HaveIBeenRansom ([API](https://haveibeenransom.com/howapi)) and Breach House
+([API](https://breach.house/docs)). Either key enables it; a product without
+one is skipped, and if one product fails the other's records are kept. It is
+context about the domain's owner having been hit, not a verdict on the domain,
+so it sets no risk score: tags read `darkeye:<product>:<category>`, the
+ransomware groups land in `classification.threat_actors`, and the counts and
+dates in `dark_web`.
 
 Configure only the providers you have access to. The orchestrator logs which
 providers are active at startup.

@@ -711,8 +711,23 @@ export const authApi = {
     return { ...tokens, user };
   },
 
-  logout(): void {
+  async logout(): Promise<void> {
     if (typeof window === "undefined") return;
+    // Order is load-bearing, and the session suites pin it: the local clear
+    // happens SYNCHRONOUSLY, before any await, so an in-flight refresh that
+    // resolves during the revocation round-trip cannot re-persist
+    // credentials after the operator signed out (`sessionRefresh.test.ts`
+    // holds exactly that race). The server-side revocation then rides the
+    // bearer captured *before* the clear — refresh tokens are stateless, so
+    // without this call a "signed out" refresh token would stay mintable
+    // for its full lifetime (#2150). Best-effort by design: an unreachable
+    // API must never trap the operator in a signed-in console.
+    let bearer: string | null = null;
+    try {
+      bearer = window.localStorage.getItem(AUTH_TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
     sessionGeneration += 1;
     try {
       window.localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -720,6 +735,16 @@ export const authApi = {
       window.localStorage.removeItem(AUTH_USER_KEY);
     } catch {
       /* ignore */
+    }
+    if (!bearer) return;
+    try {
+      await fetch(`${API_BASE}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${bearer}` },
+        keepalive: true,
+      });
+    } catch {
+      /* the watermark write is best-effort from the client's side */
     }
   },
 
@@ -1715,6 +1740,26 @@ export interface BusinessContextRail {
   impactCitations: string[];
 }
 
+/** One knowledge-base chunk the runbook matcher resolved for an alert (#2310). */
+export interface AlertRunbookChunk {
+  doc_id: string;
+  title: string;
+  doc_kind: string;
+  source_url: string | null;
+  chunk_index: number;
+  chunk_total: number;
+  content: string;
+  created_at: string | null;
+  score: number | null;
+}
+
+export interface AlertRunbooks {
+  alert_id: string;
+  /** The derived retrieval query — shown so the match is not an oracle. */
+  query: string;
+  chunks: AlertRunbookChunk[];
+}
+
 export interface Alert {
   id: string;
   title: string;
@@ -1855,14 +1900,36 @@ function normalizeAlert(raw: unknown): Alert {
       techniqueId: String(m.technique_id ?? m.techniqueId ?? ""),
     }));
   } else {
-    const techniques = pickArr<string>("mitre_techniques", "mitreTechniques");
-    const tactics = pickArr<string>("mitre_tactics", "mitreTactics");
+    // The split fields arrive in two shapes: bare id strings
+    // ("T1059.001") from older rows and connectors, and ``{id, name}``
+    // objects from the current API (seed_demo ships the latter). The
+    // string coercion here used to be ``String(t)``, which renders an
+    // object entry as the literal "[object Object]" — on the queue's
+    // technique chip and in every AttackStory stage name — so both
+    // shapes are resolved explicitly and an unknown shape degrades to
+    // empty strings rather than to noise.
+    const asIdName = (value: unknown): { id: string; name: string } => {
+      if (value && typeof value === "object") {
+        const o = value as Record<string, unknown>;
+        const id = String(o.id ?? o.technique_id ?? o.techniqueId ?? "");
+        const name = String(o.name ?? id);
+        return { id, name };
+      }
+      const s = value == null ? "" : String(value);
+      return { id: s, name: s };
+    };
+    const techniques = pickArr<unknown>("mitre_techniques", "mitreTechniques");
+    const tactics = pickArr<unknown>("mitre_tactics", "mitreTactics");
     if (techniques && techniques.length > 0) {
-      mitreAttack = techniques.map((t, i) => ({
-        tactic: tactics?.[i] ? String(tactics[i]) : "",
-        technique: String(t),
-        techniqueId: String(t),
-      }));
+      mitreAttack = techniques.map((t, i) => {
+        const technique = asIdName(t);
+        const tactic = tactics?.[i] !== undefined ? asIdName(tactics[i]) : { id: "", name: "" };
+        return {
+          tactic: tactic.name || tactic.id,
+          technique: technique.name || technique.id,
+          techniqueId: technique.id,
+        };
+      });
     }
   }
 
@@ -2262,6 +2329,19 @@ export const alertsApi = {
     const raw = await request<unknown>(`/api/v1/alerts/${id}`);
     return normalizeAlert(raw);
   },
+
+  /**
+   * The tenant's runbook chunks that apply to one alert (#2310).
+   *
+   * `GET /api/v1/kb/runbooks/for-alert/{id}` is the session-authenticated
+   * sibling of the agents service's `/kb/runbooks/for-triage`: the same
+   * single-sourced full-text predicate over the knowledge base's runbooks,
+   * playbooks and SOPs, with the query derived server-side from the alert's
+   * title and rule name. The `query` comes back so the panel can say why
+   * these chunks matched.
+   */
+  runbooks: (id: string) =>
+    request<AlertRunbooks>(`/api/v1/kb/runbooks/for-alert/${id}`),
 
   update: async (id: string, data: AlertUpdate) => {
     const raw = await request<unknown>(`/api/v1/alerts/${id}`, {
@@ -5962,6 +6042,49 @@ export interface DetectionEvalBaseline {
   created_at: string;
 }
 
+export interface ProposalMetrics {
+  proposals_total: number;
+  by_status: Record<string, number>;
+  acceptance: {
+    accepted: number;
+    rejected: number;
+    decided: number;
+    rate: number | null;
+    not_measured?: string;
+  };
+  decision_latency_hours: {
+    decided: number;
+    median: number | null;
+    p90: number | null;
+    not_measured?: string;
+    excluded_missing_timestamp?: number;
+  };
+  backtest_noise: {
+    proposals_with_backtest: number;
+    median_hit_rate: number | null;
+    max_hit_rate: number | null;
+    not_measured?: string;
+  };
+  gap_to_proposal: { not_measured: string };
+}
+
+export interface CoverageGap {
+  kind: string;
+  connector_id: string;
+  product: string;
+  family: string;
+  executable_rules: number;
+  rank: number;
+  reason: string;
+}
+
+export interface CoverageGapsResponse {
+  connected_connectors: string[];
+  gaps: CoverageGap[];
+  total_gaps: number;
+  note: string;
+}
+
 export const detectionProposalsApi = {
   list: (params?: { status?: DetectionProposalStatus; limit?: number }) => {
     const qs = new URLSearchParams();
@@ -6033,6 +6156,21 @@ export const detectionProposalsApi = {
       method: "POST",
       body: JSON.stringify(body ?? {}),
     }),
+
+  /**
+   * The loop, measured (depth 3.7): acceptance over decided proposals,
+   * decision latency, backtest noise — each `null` + `not_measured` when
+   * its denominator is empty, never a fabricated 0.0.
+   */
+  metrics: () => request<ProposalMetrics>("/api/v1/detection-proposals/metrics"),
+
+  /**
+   * Ranked coverage gaps for this tenant's connected sources — the reason
+   * to start a proposal. Read-only; ranking a gap and drafting a rule are
+   * different authorities and this endpoint deliberately writes nothing.
+   */
+  coverageGaps: (limit = 20) =>
+    request<CoverageGapsResponse>(`/api/v1/detection-proposals/coverage-gaps?limit=${limit}`),
 
   // Triggers a synchronous run of `scripts/run_evals.py` server-side and
   // returns the JSON report plus runner metadata. The rule editor calls this

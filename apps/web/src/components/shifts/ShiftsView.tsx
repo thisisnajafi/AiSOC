@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 
@@ -148,7 +149,17 @@ export function ShiftsView() {
   };
 
   if (loading) {
-    return <div className="p-8 text-sm text-slate-400">{t('shifts.loading')}</div>;
+    // Skeleton-first loading (UI program Phase 2): the shape of the page,
+    // not a sentence about it.
+    return (
+      <div className="space-y-4 p-2" aria-busy="true">
+        <span className="sr-only">{t('shifts.loading')}</span>
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-2/3 rounded-xl" />
+      </div>
+    );
   }
 
   if (error) {

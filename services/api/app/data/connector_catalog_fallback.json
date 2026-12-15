@@ -184,6 +184,14 @@
         "name": "event_names",
         "required": false,
         "type": "string"
+      },
+      {
+        "default": 900,
+        "help_text": "How far behind the poll window CloudTrail may still be publishing. Event history shows a call about five minutes after it happens on average, with no guarantee, so each poll also re-reads this much earlier history. Re-read events are recognised by EventId and not ingested twice.",
+        "label": "Delivery lag allowance (seconds)",
+        "name": "delivery_lag_seconds",
+        "required": false,
+        "type": "number"
       }
     ]
   },
@@ -2895,7 +2903,7 @@
       },
       {
         "default": "https://api.orcasecurity.io",
-        "help_text": "Override only if your tenant lives on a region-specific Orca endpoint. The default works for the standard commercial cloud.",
+        "help_text": "Override only if your tenant lives on a region-specific Orca endpoint. The default works for the standard commercial cloud. Use the API address (https://api.<region>.orcasecurity.io), not the web console address.",
         "label": "API URL",
         "name": "api_url",
         "placeholder": "https://api.orcasecurity.io",
@@ -3289,6 +3297,8 @@
   {
     "capabilities": [
       "pull_alerts",
+      "pull_vulnerabilities",
+      "pull_device_inventory",
       "isolate_host",
       "unisolate_host",
       "quarantine_file"
@@ -3313,10 +3323,10 @@
         "type": "string"
       },
       {
-        "help_text": "Optional. Limits results to a single site.",
+        "help_text": "Required. One AiSOC tenant = one SentinelOne site. The token is account-scoped and spans every site (customer); without a site the poll would pull every customer's threats and CVEs under this one tenant, breaking isolation. Configure one connector per site.",
         "label": "Site ID",
         "name": "site_id",
-        "required": false,
+        "required": true,
         "type": "string"
       }
     ]

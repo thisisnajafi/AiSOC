@@ -508,6 +508,13 @@ export const fa: Translation<Messages> = {
     tabCoverage: 'Coverage',
     tabConfidence: 'اطمینان',
     tabDrift: 'Drift',
+    tabRulesDesc: 'نویسندگی، تنظیم و بهره‌برداری از کتابخانه قواعد فعال.',
+    tabCoverageDesc:
+      'heatmap قواعد‌محور MITRE ATT&CK — ببینید کدام مراحل kill-chain پوشش خوبی دارند و کجا شکاف تنظیم هست.',
+    tabConfidenceDesc:
+      'کتابخانه قواعد چقدر قابل اعتماد است؟ توزیع، میانگین per-tactic، و قواعدی که میانگین را پایین می‌کشند.',
+    tabDriftDesc:
+      'قواعدی که توجه می‌خواهند: نرخ false-positive پر سر و صدا، اطمینان پایین، یا قواعد کهنه‌ای که دیگر آتش نمی‌گیرند.',
   },
 
   detectionCatalog: {

@@ -111,18 +111,14 @@ jobs:
           # assignment — see the note on migration_paths below for what two
           # cost.
           spine_paths='services/ingest/ services/fusion/ services/connectors/app/connectors/wazuh.py services/connectors/tests/test_wazuh_connector.py services/connectors/tests/test_wazuh_event_identity.py services/realtime/ services/agents/app/_health.py services/agents/app/main.py services/agents/app/workers/fused_alert_consumer.py services/agents/tests/integration/ tests/e2e/wazuh_recurrence/ docker-compose.yml scripts/integration/ .github/workflows/integration.yml'
-          # One assignment, deliberately. Three parallel lanes each appended
-          # their live-test paths as a fresh `migration_paths=` line, and in
-          # shell the last assignment wins silently — so two lanes' filter
-          # entries (the asset-context live leg, then the business-context
-          # rail legs) were inert: their live tests only ran when something
-          # *else* in the surviving list changed. This is the union of all
-          # three lists; the next lane extends it rather than re-assigning.
-          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py tests/isolation/test_insider_watchlist_live.py services/api/app/services/insider_watchlist.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py'
-          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py tests/isolation/test_lake_archive_live.py services/api/app/services/lake_archive.py services/api/app/workers/retention_purge.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py'
-          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py services/fusion/tests/test_ai_asset_recorder_live.py services/fusion/app/services/ai_asset_recorder.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py'
-          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py tests/isolation/test_siem_content_live.py services/api/app/services/siem_content.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py'
-          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py tests/isolation/test_operating_model_live.py services/api/app/services/shift_handoff.py services/api/app/services/escalation_router.py services/api/app/services/responsibility.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py services/api/app/services/alert_entity_filter.py services/api/app/models/alert.py services/api/tests/test_alert_entity_filter_live.py services/api/app/services/investigation_pdf.py services/api/tests/test_case_investigation_pdf_live.py services/api/pyproject.toml services/api/poetry.lock'
+          # One assignment, still deliberately — and it has now failed twice:
+          # five parallel lanes each wrote a fresh `migration_paths=` line, and
+          # in shell the last assignment wins silently, so four lanes' filter
+          # entries (insider-watchlist, lake-archive, ai-asset-recorder and
+          # siem-content live legs) were inert — their tests only ran when
+          # something in the surviving list changed. This is the union of all
+          # five lists. Extend this one assignment; never add a second.
+          migration_paths='services/api/migrations/ services/api/app/scripts/run_migrations.py services/ueba/alembic/ services/api/tests/test_mssp_portfolio_isolation.py tests/isolation/test_postgres_rls.py tests/isolation/test_mssp_rls_live.py scripts/check_runtime_db_role.py services/fusion/tests/test_asset_context_live.py services/fusion/app/services/asset_context.py services/api/tests/test_alert_rail_business_context_live.py services/api/app/services/alert_rail.py services/agents/tests/test_business_context_tenant_rules_live.py services/agents/app/workers/business_context.py services/api/tests/test_alert_queue_priority_live.py services/api/app/services/alert_queue.py tests/isolation/test_alert_occurrences_live.py tests/isolation/test_alert_recurrence_after_closure_live.py services/fusion/app/services/alert_sink.py services/fusion/app/services/alert_status.py services/fusion/tests/test_alert_reduction_real.py tests/isolation/test_root_cause_findings_live.py tests/isolation/test_case_root_cause_live.py services/api/app/services/case_root_cause.py tests/isolation/test_case_resolution_live.py services/api/app/services/case_resolution.py tests/isolation/test_insider_watchlist_live.py services/api/app/services/insider_watchlist.py .github/workflows/integration.yml services/api/tests/test_identity_privilege_live.py services/api/app/services/identity_privilege.py services/api/app/services/identity_privilege_store.py services/api/app/services/alert_priority.py services/api/tests/test_access_review_live.py services/api/app/services/access_review.py services/api/app/services/access_review_store.py services/api/tests/test_identity_resolution_live.py services/api/app/services/identity_resolution.py services/api/app/services/identity_resolution_store.py services/api/app/services/change_timeline.py services/connectors/app/vuln_promotion_sql.py services/connectors/app/scheduler.py services/connectors/tests/test_vuln_promotion_live.py services/api/app/api/v1/endpoints/triage_questions.py services/agents/app/context/triage_questions_store.py services/agents/app/hunt/source_report_store.py services/agents/app/api/router.py services/agents/tests/integration/ services/api/app/api/v1/endpoints/alerts.py services/api/tests/test_copilot_alert_filters_live.py services/api/tests/test_alert_list_search_filter.py services/api/app/api/v1/endpoints/cases.py services/api/tests/test_related_cases_live.py services/api/app/services/related_cases.py services/api/app/api/v1/endpoints/insights.py services/api/tests/test_insights_live.py tests/isolation/test_lake_archive_live.py services/api/app/services/lake_archive.py services/api/app/workers/retention_purge.py services/fusion/tests/test_ai_asset_recorder_live.py services/fusion/app/services/ai_asset_recorder.py tests/isolation/test_siem_content_live.py services/api/app/services/siem_content.py tests/isolation/test_operating_model_live.py services/api/app/services/shift_handoff.py services/api/app/services/escalation_router.py services/api/app/services/responsibility.py services/api/app/services/alert_entity_filter.py services/api/app/models/alert.py services/api/tests/test_alert_entity_filter_live.py services/api/app/services/investigation_pdf.py services/api/tests/test_case_investigation_pdf_live.py services/api/pyproject.toml services/api/poetry.lock services/api/tests/test_mssp_pack_rule_containment_live.py services/api/app/services/mssp_rule_resolver.py services/api/app/api/v1/endpoints/mssp.py services/api/app/api/v1/endpoints/detection_rules.py'
           # backup_crypt.py was missing from the old filter, and it is where
           # every byte of the AES-256-GCM implementation lives — so a change
           # to the encryption itself did not run the gate that proves the
@@ -700,11 +696,11 @@ jobs:
         run: >-
           pip install --quiet
           pytest pytest-asyncio uvicorn
-          "fastapi>=0.117,<0.166" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
-          structlog "PyJWT>=2.8,<3" "cryptography>=46,<51" "passlib[bcrypt]" tenacity pyyaml
+          "fastapi>=0.117,<0.168" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
+          structlog "PyJWT>=2.8,<3" "cryptography>=46,<52" "passlib[bcrypt]" tenacity pyyaml
           prometheus-client "opentelemetry-sdk" "opentelemetry-api"
           "opentelemetry-exporter-otlp-proto-grpc"
-          "opentelemetry-instrumentation-fastapi"
+          "opentelemetry-instrumentation-fastapi" "opentelemetry-api>=1.37,<1.46"
           "opentelemetry-instrumentation-httpx"
           "strawberry-graphql[fastapi]"
           neo4j redis celery httpx aiofiles email-validator
@@ -761,11 +757,11 @@ jobs:
       - name: Install API dependencies
         run: >-
           pip install --quiet
-          "fastapi>=0.117,<0.166" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
-          structlog "PyJWT>=2.8,<3" "cryptography>=46,<51" "passlib[bcrypt]" tenacity pyyaml
+          "fastapi>=0.117,<0.168" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
+          structlog "PyJWT>=2.8,<3" "cryptography>=46,<52" "passlib[bcrypt]" tenacity pyyaml
           prometheus-client "opentelemetry-sdk" "opentelemetry-api"
           "opentelemetry-exporter-otlp-proto-grpc"
-          "opentelemetry-instrumentation-fastapi"
+          "opentelemetry-instrumentation-fastapi" "opentelemetry-api>=1.37,<1.46"
           "strawberry-graphql[fastapi]"
           neo4j redis celery httpx aiofiles email-validator "PyJWT>=2.8,<3"
           "sqlglot>=30,<31" aiosqlite "croniter>=2.0,<7.0"
@@ -809,6 +805,18 @@ jobs:
         env:
           MSSP_ISOLATION_REQUIRED: '1'
         run: pip install --quiet pytest pytest-asyncio && python -m pytest tests/test_mssp_portfolio_isolation.py -v --tb=short
+
+      # A pack may only publish rules its parent owns (GHSA-269m-hc43-wpqm).
+      # The resolver's unit suite drives a mocked session that answers any
+      # join with whatever the test feeds it — which is exactly how the
+      # missing ownership predicate stayed invisible — so the containment is
+      # graded here, where the join runs against the real schema, the FORCE
+      # row-level security from 077, and migration 184's cleanup DELETE.
+      - name: MSSP pack rules stay inside the parent tenant (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: python -m pytest tests/test_mssp_pack_rule_containment_live.py -v --tb=short
 
       - name: Copilot alert windows, host filters and tenant scope (live Postgres)
         working-directory: services/api
@@ -857,6 +865,15 @@ jobs:
           MSSP_ISOLATION_REQUIRED: '1'
         run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_alert_entity_filter_live.py -v --tb=short'
 
+      # Collect writes into aisoc_compliance_evidence, whose evidence_kind
+      # CHECK and the passkey table name are schema facts. The route tests
+      # read the handler's source, so every framework answered 500 behind them.
+      - name: Compliance evidence collection for every framework (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_compliance_collect_live.py -v --tb=short'
+
       - name: SOC Insights aggregates, query budget and tenant scope (live Postgres)
         working-directory: services/api
         env:
@@ -864,6 +881,15 @@ jobs:
         # The production app factory needs the full locked API environment
         # created above, including its authentication and middleware imports.
         run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_insights_live.py -v --tb=short'
+
+      # The inbound webhook's writes span case_external_refs, aisoc_cases and
+      # aisoc_case_comments, and which id keys each one is a schema fact. The
+      # unit suite's fake session accepted a column that does not exist.
+      - name: Inbound ITSM webhooks move the linked case (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_inbox_itsm_live.py -v --tb=short'
 
       - name: Case investigation PDFs, persisted reports and ownership (live Postgres)
         working-directory: services/api
@@ -875,6 +901,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ${SYSTEM} poppler-utils
           "$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_case_investigation_pdf_live.py -v --tb=short -rs
+
+      # The consent upsert binds the actor inside CASE, where Postgres types a
+      # parameter from the parameter alone. Only the real driver, with the
+      # principal's id as asyncpg returns it, shows what that type is.
+      - name: Sandbox upload consent can be given and withdrawn (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_sandbox_consent_live.py -v --tb=short'
 
       - name: BYOK gate rejects the former probe credential mismatch
         working-directory: services/api
@@ -912,6 +947,15 @@ jobs:
           fi
           echo 'confirmed: the actual provider request detects a gateway credential mismatch'
 
+      # The coverage-gaps ranker reads the tenant's connected sources from
+      # `connectors`, and which column says a connector is on is a schema
+      # fact. Its unit suite hands the ranker a list, so the query never ran.
+      - name: Detection coverage gaps read this tenant's enabled connectors (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_detection_coverage_gaps_live.py -v --tb=short'
+
       # The patch-window promotion sweep is the only path from
       # `asset_vulnerabilities` back into the alert queue, and its upsert
       # carried `:affected_hosts::jsonb` — never substituted, so the literal
@@ -942,6 +986,15 @@ jobs:
           $RUNNER_TEMP/.venv-connectors/bin/python -m pytest tests/test_vuln_promotion_live.py -q -p no:cacheprovider 2>&1 | tee /tmp/vuln-promo.log
           grep -Eq "[1-9][0-9]* passed" /tmp/vuln-promo.log \
             || { echo "::error::the promotion statements never executed — the Postgres leg is misconfigured"; exit 1; }
+
+      # The rule preview samples the tenant's own alerts. Its query sits inside
+      # a broad `except` that returns an empty sample, so a column that does
+      # not exist reads as "no alerts" rather than as an error anywhere else.
+      - name: Business-context rule preview samples this tenant's alerts (live Postgres)
+        working-directory: services/api
+        env:
+          MSSP_ISOLATION_REQUIRED: '1'
+        run: '"$RUNNER_TEMP/.venv-api-byok/bin/python" -m pytest tests/test_business_context_preview_live.py -v --tb=short'
 
       # Two tables that had a migration, a schema and no path that writes
       # them. `triage_questions` is read on the triage hot path of every alert
@@ -1809,7 +1862,7 @@ jobs:
       # that broke this job).
       - name: Install tooling (awscli)
         if: needs.changes.outputs.backup == 'true'
-        run: pip install --quiet awscli "cryptography>=46,<51"
+        run: pip install --quiet awscli "cryptography>=46,<52"
 
       # The S3 endpoint is a fixture: what this job tests is backup.sh and
       # restore.sh, not the object store. It still has to be a real S3 server,
@@ -2065,11 +2118,11 @@ jobs:
       - name: Install API dependencies
         run: >-
           pip install --quiet
-          "fastapi>=0.117,<0.166" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
-          structlog "PyJWT>=2.8,<3" "cryptography>=46,<51" "passlib[bcrypt]" tenacity pyyaml
+          "fastapi>=0.117,<0.168" "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncpg
+          structlog "PyJWT>=2.8,<3" "cryptography>=46,<52" "passlib[bcrypt]" tenacity pyyaml
           prometheus-client "opentelemetry-sdk" "opentelemetry-api"
           "opentelemetry-exporter-otlp-proto-grpc"
-          "opentelemetry-instrumentation-fastapi"
+          "opentelemetry-instrumentation-fastapi" "opentelemetry-api>=1.37,<1.46"
           "strawberry-graphql[fastapi]"
           neo4j redis celery httpx aiofiles email-validator "PyJWT>=2.8,<3"
           "sqlglot>=30,<31" aiosqlite "croniter>=2.0,<7.0"

@@ -9,7 +9,7 @@
  * technical tokens and ``label: value`` rows.
  */
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 
 type MdBlock =
@@ -53,7 +53,7 @@ function renderInline(text: string, keyPrefix = 'i'): ReactNode[] {
   }
   if (last < text.length) tokens.push({ type: 'text', value: text.slice(last) });
 
-  return tokens.flatMap((token, idx) => {
+  return tokens.flatMap((token, idx): ReactElement[] => {
     const key = `${keyPrefix}${idx}`;
     if (token.type === 'code') {
       return [
@@ -91,8 +91,8 @@ function renderInline(text: string, keyPrefix = 'i'): ReactNode[] {
   });
 }
 
-function wrapBareTech(text: string, keyPrefix: string): ReactNode[] {
-  const out: ReactNode[] = [];
+function wrapBareTech(text: string, keyPrefix: string): ReactElement[] {
+  const out: ReactElement[] = [];
   let last = 0;
   const re = new RegExp(BARE_TECH_RE.source, 'gi');
   let m: RegExpExecArray | null;

@@ -117,6 +117,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: aisoc-postgres
+    restart: unless-stopped
     environment:
       # The OWNER / migration role. Superuser, because that is what the
       # postgres image makes POSTGRES_USER, and it is what applies the chain.
@@ -153,6 +154,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: aisoc-redis
+    restart: unless-stopped
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_dev_secret}
     ports:
       - "${AISOC_BIND_ADDR:-127.0.0.1}:6379:6379"
@@ -169,6 +171,7 @@ services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: aisoc-zookeeper
+    restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
@@ -200,6 +203,11 @@ services:
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: aisoc-kafka
+    # Restarted on boot like everything that depends on it. After an unclean
+    # stop the broker can exit once with NodeExistsException while ZooKeeper
+    # still holds the previous session's registration; the restart retries
+    # until that session expires, instead of leaving the pipeline down.
+    restart: unless-stopped
     depends_on:
       zookeeper:
         condition: service_healthy
@@ -323,6 +331,7 @@ services:
     # is why it is the one CORE takes.
     image: qdrant/qdrant:v1.7.0
     container_name: aisoc-qdrant
+    restart: unless-stopped
     ports:
       - "${AISOC_BIND_ADDR:-127.0.0.1}:6333:6333"
     volumes:
@@ -370,6 +379,16 @@ services:
   # ─── Application Services ────────────────────────────────────────────────────
 
   api:
+    # `host.docker.internal` resolves to the Docker host from inside a
+    # container on Docker Desktop, but on plain Linux the name does not exist
+    # unless compose maps it — so the remedy the SSRF-guard refusals suggest
+    # for reaching a host-side service (discussion #2182) worked on one
+    # platform and not the other. `host-gateway` maps it everywhere. This
+    # opens nothing by itself: the name resolves to a private gateway
+    # address, which the guard still refuses unless the operator set
+    # AISOC_SSRF_ALLOW_PRIVATE=1 or named the host in AISOC_SSRF_ALLOW_HOSTS.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: ./services/api
       dockerfile: Dockerfile
@@ -717,6 +736,8 @@ services:
       # in .env never reaches the container and boot logs cyble=false.
       CYBLE_API_KEY: ${CYBLE_API_KEY:-}
       CYBLE_BASE_URL: ${CYBLE_BASE_URL:-}
+      DARKEYE_HIBR_API_KEY: ${DARKEYE_HIBR_API_KEY:-}
+      DARKEYE_BREACHHOUSE_API_KEY: ${DARKEYE_BREACHHOUSE_API_KEY:-}
       THREATINTEL_SERVICE_URL: ${THREATINTEL_SERVICE_URL:-http://threatintel:8005}
       AISOC_SERVICE_TOKEN: ${AISOC_SERVICE_TOKEN:-}
       # /enrich and /enrich/bulk authenticate their callers
@@ -787,6 +808,16 @@ services:
     restart: unless-stopped
 
   agents:
+    # `host.docker.internal` resolves to the Docker host from inside a
+    # container on Docker Desktop, but on plain Linux the name does not exist
+    # unless compose maps it — so the remedy the SSRF-guard refusals suggest
+    # for reaching a host-side service (discussion #2182) worked on one
+    # platform and not the other. `host-gateway` maps it everywhere. This
+    # opens nothing by itself: the name resolves to a private gateway
+    # address, which the guard still refuses unless the operator set
+    # AISOC_SSRF_ALLOW_PRIVATE=1 or named the host in AISOC_SSRF_ALLOW_HOSTS.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: ./services/agents
       dockerfile: Dockerfile
@@ -1288,6 +1319,16 @@ services:
     restart: unless-stopped
 
   actions:
+    # `host.docker.internal` resolves to the Docker host from inside a
+    # container on Docker Desktop, but on plain Linux the name does not exist
+    # unless compose maps it — so the remedy the SSRF-guard refusals suggest
+    # for reaching a host-side service (discussion #2182) worked on one
+    # platform and not the other. `host-gateway` maps it everywhere. This
+    # opens nothing by itself: the name resolves to a private gateway
+    # address, which the guard still refuses unless the operator set
+    # AISOC_SSRF_ALLOW_PRIVATE=1 or named the host in AISOC_SSRF_ALLOW_HOSTS.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Response execution, and the only service that holds the read-only vendor
     # verbs an investigation pivots through.
     #
@@ -1327,6 +1368,13 @@ services:
       # in any other environment, which is the intended failure.
       AISOC_ACTIONS_SERVICE_TOKEN: ${AISOC_ACTIONS_SERVICE_TOKEN:-}
       AISOC_DEV_MODE: ${AISOC_DEV_MODE:-0}
+      # AWS response verbs (deactivate an access key, revoke role sessions,
+      # quarantine an instance) sign with stored keys by default. Set to 1 on
+      # a single-tenant deployment running on EC2 to let them use the
+      # instance profile instead, which needs IMDSv2 with a hop limit of 2.
+      # Off by default: on a shared deployment the host's identity is not a
+      # tenant's to borrow.
+      AISOC_AWS_RUNTIME_CREDENTIALS: ${AISOC_AWS_RUNTIME_CREDENTIALS:-0}
       # What this deployment published, so the service can refuse the
       # anonymous auth shim on an address someone else can reach. It
       # binds 0.0.0.0 inside the container and cannot tell otherwise.
@@ -1336,6 +1384,16 @@ services:
     restart: unless-stopped
 
   connectors:
+    # `host.docker.internal` resolves to the Docker host from inside a
+    # container on Docker Desktop, but on plain Linux the name does not exist
+    # unless compose maps it — so the remedy the SSRF-guard refusals suggest
+    # for reaching a host-side service (discussion #2182) worked on one
+    # platform and not the other. `host-gateway` maps it everywhere. This
+    # opens nothing by itself: the name resolves to a private gateway
+    # address, which the guard still refuses unless the operator set
+    # AISOC_SSRF_ALLOW_PRIVATE=1 or named the host in AISOC_SSRF_ALLOW_HOSTS.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Scheduled vendor polling, the 84-connector registry, and the fan-out
     # target for federated SIEM search.
     #
@@ -1431,6 +1489,16 @@ services:
     restart: unless-stopped
 
   threatintel:
+    # `host.docker.internal` resolves to the Docker host from inside a
+    # container on Docker Desktop, but on plain Linux the name does not exist
+    # unless compose maps it — so the remedy the SSRF-guard refusals suggest
+    # for reaching a host-side service (discussion #2182) worked on one
+    # platform and not the other. `host-gateway` maps it everywhere. This
+    # opens nothing by itself: the name resolves to a private gateway
+    # address, which the guard still refuses unless the operator set
+    # AISOC_SSRF_ALLOW_PRIVATE=1 or named the host in AISOC_SSRF_ALLOW_HOSTS.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # CORE — the only thing in the default install that puts *real*, externally
     # sourced security data in front of a new user on day one.
     #
@@ -1953,6 +2021,15 @@ services:
       API_URL: ${AISOC_API_URL:-http://api:8000}
       AGENTS_URL: ${AISOC_AGENTS_URL:-http://agents:8084}
       REALTIME_URL: ${AISOC_REALTIME_URL:-http://realtime:4000}
+      # The three optional modules the console has pages for. next.config.js
+      # defaults each to a localhost port, which inside this container is the
+      # console itself, so File Integrity, Honeytokens and Purple Team could
+      # not load even with `--profile osquery` / `--profile extras` running.
+      # Without the profile the name does not resolve and the page shows an
+      # error, exactly as it did before; with it, the page works.
+      OSQUERY_TLS_URL: ${AISOC_OSQUERY_TLS_URL:-http://osquery-tls:9001}
+      HONEYTOKENS_URL: ${AISOC_HONEYTOKENS_URL:-http://honeytokens:8005}
+      PURPLE_TEAM_URL: ${AISOC_PURPLE_TEAM_URL:-http://purple-team:8006}
       # NOTE: do not add NEXT_PUBLIC_* here. Next inlines those into the
       # JavaScript bundle at `next build` time, so on the pulled image this
       # service runs they are read by nothing. NEXT_PUBLIC_API_URL and

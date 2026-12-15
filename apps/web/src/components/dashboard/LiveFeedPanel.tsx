@@ -24,9 +24,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
+import { motion } from 'framer-motion';
 import { useRealtimeChannel, type RealtimeStatus } from '@/lib/realtime';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { rowEnter, useConsoleVariants } from '@/lib/motion';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 
@@ -219,6 +221,9 @@ function eventFromMessage(msg: RealtimeAlertMessage, fallbackId: number): LiveEv
 
 export function LiveFeedPanel() {
   const { t } = useLocale();
+  // Ambient feed motion (UI program Phase 1): rows settle in with the shared
+  // rowEnter cascade; reduced motion collapses it to an opacity fade.
+  const feedRowVariants = useConsoleVariants(rowEnter);
   const { last, status } = useRealtimeChannel<RealtimeAlertMessage>('alerts');
 
   const [events, setEvents] = useState<LiveEvent[]>([]);
@@ -316,8 +321,15 @@ export function LiveFeedPanel() {
               : t('dashboard.liveFeedEmptyDown')}
           </p>
         )}
-        {visible.map((event) => (
-          <div key={event.id} className="flex items-start gap-2">
+        {visible.map((event, index) => (
+          <motion.div
+            key={event.id}
+            variants={feedRowVariants}
+            custom={index}
+            initial="hidden"
+            animate="visible"
+            className="flex items-start gap-2"
+          >
             <span
               className={clsx(
                 'text-xs px-1.5 py-0.5 rounded font-medium shrink-0 mt-0.5',
@@ -342,7 +354,7 @@ export function LiveFeedPanel() {
                 {event.source} · {relativeTime(event.receivedAt, now)}
               </p>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>

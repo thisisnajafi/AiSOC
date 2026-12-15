@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 
-from app.api.v1.deps import AuthUser, DBSession, get_current_user
+from app.api.v1.deps import AuthUser, DBSession, get_current_user, require_interactive_session
 
 __all__ = ["router", "get_current_user"]
 from app.core.config import settings
@@ -279,6 +279,35 @@ async def refresh_token(request: RefreshRequest, db: DBSession) -> TokenResponse
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+async def logout(current_user: AuthUser, db: DBSession) -> None:
+    """End every session for the calling account.
+
+    Interactive sessions only: logging out is session lifecycle, the same
+    family as enrolling a factor, so it takes the same funnel the passkey
+    and MFA routes do. A bearer key scoped to ``alerts:read`` must not be
+    able to end its owner's every session — revocation-as-DoS — and a
+    workload principal has no console session to end. This is also the
+    authorization decision the route-authz gate requires of a
+    state-changing route; the identity-only ceiling stays at 18.
+
+    This module's docstring has promised a logout since the beginning, and
+    the console shipped a client-side token clear that nothing could reach
+    (#2150) — so until now a "signed out" refresh token stayed mintable for
+    its full lifetime. Refresh tokens are stateless JWTs with no per-device
+    session row, so the revocation primitive is the account-wide
+    ``sessions_revoked_at`` watermark the refresh path already enforces —
+    the same mechanism a password reset uses. Logging out therefore ends
+    the account's sessions on every device: the short-lived access token
+    simply expires, and no refresh token issued before this instant can
+    mint another session. Idempotent by construction; answers 204 with no
+    body either way.
+    """
+    await require_interactive_session(current_user)
+    await db.execute(update(User).where(User.id == current_user.user_id).values(sessions_revoked_at=datetime.now(UTC)))
+    await db.commit()
 
 
 @router.get("/me", response_model=UserMeResponse)

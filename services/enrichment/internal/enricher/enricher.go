@@ -18,7 +18,7 @@ import (
 //   - free / freemium: Shodan, IPinfo, VPNDetection, URLscan (placeholders unless keys present)
 //   - commercial: Cyble Vision, Recorded Future, Mandiant, Anomali, IBM X-Force,
 //     Flashpoint, Intel 471, DomainTools Iris, Crowdstrike Falcon
-//     Intelligence
+//     Intelligence, DarkEye (HaveIBeenRansom + Breach House)
 //
 // Every client gracefully no-ops (returns nil, nil) when not configured, so
 // the orchestrator can fan out without branching on capability checks.
@@ -31,6 +31,7 @@ type Enricher struct {
 	gnClient      *GreyNoiseClient
 	shodanClient  *ShodanClient
 	ipinfoClient  *IPInfoClient
+	ip2locClient  *IP2LocationClient
 	vpndClient    *VPNDetectionClient
 	urlscanClient *URLScanClient
 
@@ -44,6 +45,7 @@ type Enricher struct {
 	intel471Client    *Intel471Client
 	domainToolsClient *DomainToolsClient
 	csIntelClient     *CrowdstrikeIntelClient
+	darkeyeClient     *DarkEyeClient
 
 	// Internal: the platform's own threat-intel feed store (services/threatintel)
 	tiClient *ThreatIntelClient
@@ -59,6 +61,7 @@ type Config struct {
 	GreyNoiseAPIKey    string
 	ShodanAPIKey       string
 	IPInfoAPIKey       string
+	IP2LocationAPIKey  string
 	VPNDetectionAPIKey string
 	URLScanAPIKey      string
 
@@ -80,6 +83,8 @@ type Config struct {
 	DomainToolsAPIKey      string
 	CrowdstrikeIntelID     string
 	CrowdstrikeIntelSecret string
+	DarkEyeHIBRAPIKey      string
+	DarkEyeBreachHouseKey  string
 
 	// Platform threat-intel feed lookup (services/threatintel): the per-IOC
 	// bridge to the OTX / MISP / TAXII / KEV feeds. Needs the in-cluster URL
@@ -97,6 +102,7 @@ func New(cfg Config) *Enricher {
 		gnClient:      NewGreyNoiseClient(cfg.GreyNoiseAPIKey),
 		shodanClient:  NewShodanClient(cfg.ShodanAPIKey),
 		ipinfoClient:  NewIPInfoClient(cfg.IPInfoAPIKey),
+		ip2locClient:  NewIP2LocationClient(cfg.IP2LocationAPIKey),
 		vpndClient:    NewVPNDetectionClient(cfg.VPNDetectionAPIKey),
 		urlscanClient: NewURLScanClient(cfg.URLScanAPIKey),
 
@@ -116,6 +122,7 @@ func New(cfg Config) *Enricher {
 		intel471Client:    NewIntel471Client(cfg.Intel471Username, cfg.Intel471APIKey),
 		domainToolsClient: NewDomainToolsClient(cfg.DomainToolsUsername, cfg.DomainToolsAPIKey),
 		csIntelClient:     NewCrowdstrikeIntelClient(cfg.CrowdstrikeIntelID, cfg.CrowdstrikeIntelSecret),
+		darkeyeClient:     NewDarkEyeClient(cfg.DarkEyeHIBRAPIKey, cfg.DarkEyeBreachHouseKey),
 		tiClient:          NewThreatIntelClient(cfg.ThreatIntelURL, cfg.ServiceToken),
 	}
 }
@@ -226,6 +233,7 @@ func (e *Enricher) enrichIP(ctx context.Context, ip string) (*EnrichmentResult, 
 		{"greynoise", func() (*EnrichmentResult, error) { return e.gnClient.EnrichIP(ctx, ip) }},
 		{"shodan", func() (*EnrichmentResult, error) { return e.shodanClient.EnrichIP(ctx, ip) }},
 		{"ipinfo", func() (*EnrichmentResult, error) { return e.ipinfoClient.EnrichIP(ctx, ip) }},
+		{"ip2location", func() (*EnrichmentResult, error) { return e.ip2locClient.EnrichIP(ctx, ip) }},
 		{"vpndetection", func() (*EnrichmentResult, error) { return e.vpndClient.EnrichIP(ctx, ip) }},
 		{"cyble", func() (*EnrichmentResult, error) { return e.cybleClient.EnrichIP(ctx, ip) }},
 		{"recorded-future", func() (*EnrichmentResult, error) { return e.rfClient.EnrichIP(ctx, ip) }},
@@ -253,6 +261,7 @@ func (e *Enricher) enrichDomain(ctx context.Context, domain string) (*Enrichment
 		{"intel471", func() (*EnrichmentResult, error) { return e.intel471Client.EnrichDomain(ctx, domain) }},
 		{"domaintools", func() (*EnrichmentResult, error) { return e.domainToolsClient.EnrichDomain(ctx, domain) }},
 		{"crowdstrike-intel", func() (*EnrichmentResult, error) { return e.csIntelClient.EnrichDomain(ctx, domain) }},
+		{"darkeye", func() (*EnrichmentResult, error) { return e.darkeyeClient.EnrichDomain(ctx, domain) }},
 		{"threatintel", func() (*EnrichmentResult, error) { return e.tiClient.EnrichDomain(ctx, domain) }},
 	}
 	return mergeResults(IOCTypeDomain, domain, runFanOut(ctx, domain, tasks)), nil

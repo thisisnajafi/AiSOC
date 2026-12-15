@@ -214,8 +214,8 @@ rules** against each event.
 The rules the engine runs are compiled into
 [`app/data/detection_ruleset.json`](https://github.com/beenuar/AiSOC/blob/main/services/fusion/app/data/detection_ruleset.json)
 and its imported counterpart beside it. The YAML under `detections/` is a
-*projection* of those, not the engine's input — 7,407 rules are on disk and
-2,966 load, which is why the corpus figure and the executable figure are
+*projection* of those, not the engine's input — 7,408 rules are on disk and
+3,026 load, which is why the corpus figure and the executable figure are
 published separately. See
 [the detection truth table](https://github.com/beenuar/AiSOC/blob/main/docs/detections/truth-table.md).
 
@@ -289,12 +289,12 @@ Separately and in CORE,
 polls the CISA Known Exploited Vulnerabilities catalogue — public, keyless,
 authoritative — into Qdrant, which is what the console's Threat Intelligence
 page reads. It is the only externally-sourced real data a fresh install has:
-1,725 entries were collected within a poll interval of `make up` on the stack
+1,814 indicators were in the store at the 2026-12-04 capture, collected within a poll interval of `make up` on the stack
 these captures came from.
 
-![1,725 real CISA KEV entries minutes after first boot](/img/console/threat-intel-kev.png)
+![1,814 real CISA KEV indicators, fetched live from the public catalogue](/img/console/threat-intel-kev.png)
 
-Note what the counters say. **1,725** is the store's count; **100** is the page
+Note what the counters say. **1,814** is the store's count; **100** is the page
 being displayed; and the two cards beneath are explicitly *of shown*. A page
 that reports its own length as the size of the corpus is a small lie that gets
 believed, so the page does not.

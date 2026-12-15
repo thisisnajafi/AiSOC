@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { authApi, type AuthUser } from '@/lib/api';
 import { TimeWindowSelector } from './TimeWindowSelector';
 import { TenantSwitcher } from './TenantSwitcher';
 import { RoleBadge } from './RoleBadge';
@@ -13,6 +14,15 @@ import { useSidebarChrome } from './SidebarChrome';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { bcp47 } from '@/lib/i18n';
 import { clsx } from 'clsx';
+
+/** Two uppercase initials from whatever identity fields the account has. */
+function initialsFor(user: AuthUser | null): string {
+  const source = user?.username?.trim() || user?.email?.split('@')[0] || '';
+  if (!source) return '·';
+  const parts = source.split(/[.\s_-]+/).filter(Boolean);
+  const letters = parts.length >= 2 ? parts[0][0] + parts[1][0] : source.slice(0, 2);
+  return letters.toUpperCase();
+}
 
 // Order matters: longer/more specific paths first so startsWith() picks
 // the right label for nested routes (e.g. /detection/catalog before /detection).
@@ -62,6 +72,47 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
   const { topBarStartClass } = useSidebarChrome();
   const { t, locale } = useLocale();
   const tag = bcp47(locale);
+  // Read client-side only (same pattern as the clock): the stored identity
+  // lives in localStorage, which the server render cannot see.
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setUser(authApi.currentUser());
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await authApi.logout();
+    } catch {
+      /* best-effort revocation — never trap the operator in a session */
+    } finally {
+      // A full navigation, deliberately: it tears down every provider's
+      // in-memory state along with the cleared storage.
+      window.location.assign('/login');
+    }
+  };
 
   useEffect(() => {
     setNow(new Date());
@@ -181,9 +232,21 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
           <div className="hidden xl:block">
             <TimeWindowSelector />
           </div>
+          {/*
+            v1.5 W5: Tenant switcher. For MSSP parents this is a dropdown of
+            tenants they can pivot into; for standalone tenants this collapses
+            into a read-only badge.
+          */}
           <div className="hidden lg:block">
             <TenantSwitcher />
           </div>
+          {/*
+            v1.5 W5: Role badge — surfaces the operator's effective role
+            (analyst / analyst-lead / admin / viewer / mssp-admin) so
+            permission boundaries are visible at a glance. The badge intentionally
+            renders even when userRole is null so the slot doesn't reflow as it
+            resolves.
+          */}
           <div className="hidden xl:block">
             <RoleBadge role={userRole} />
           </div>
@@ -200,6 +263,8 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
             </p>
           </div>
           <ThemeToggle />
+          {/* Notifications — the alert inbox is the notification surface;
+              the bell deep-links there instead of opening a dead dropdown. */}
           <Link
             href="/alerts"
             aria-label={t('routes.alertsTitle')}
@@ -210,16 +275,67 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
             </svg>
             <span aria-hidden className="absolute top-1 end-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-surface-raised" />
           </Link>
-          <div className="flex shrink-0 items-center gap-2 cursor-pointer group">
-            <div className="hidden 2xl:block text-start">
-              <p className="text-xs font-medium text-fg-secondary">
-                {t('topBar.socAnalyst')}
-              </p>
-              <p className="text-xs text-fg-subtle">{t('topBar.roleAdmin')}</p>
-            </div>
-            <div className="w-8 h-8 shrink-0 rounded-full bg-brand-600 flex items-center justify-center text-xs font-bold text-white">
-              SO
-            </div>
+          {/*
+            Account menu. This block used to be a styled <div> with a
+            cursor-pointer and a hardcoded "SO / SOC Analyst / Admin" — a dead
+            control wearing an invented identity (#2150), the same class the
+            bell above was cured of. It now renders the signed-in account and
+            opens a real menu whose Sign out revokes the session server-side
+            before clearing the client.
+          */}
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              aria-label={user ? `Account menu for ${user.email}` : 'Account menu'}
+              className="flex items-center gap-2 rounded p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+            >
+              <span className="w-8 h-8 shrink-0 rounded-full bg-brand-600 flex items-center justify-center text-xs font-bold text-white">
+                {initialsFor(user)}
+              </span>
+              <span className="hidden 2xl:block text-start">
+                <span className="block text-xs font-medium text-fg-secondary">
+                  {user ? user.username || user.email.split('@')[0] : t('topBar.socAnalyst')}
+                </span>
+                {user && (
+                  <span className="block text-xs text-fg-subtle">{userRole ?? user.role}</span>
+                )}
+              </span>
+            </button>
+
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Account"
+                className="absolute end-0 top-full mt-2 w-64 rounded-lg border border-surface-border bg-surface-raised shadow-xl z-50 py-1"
+              >
+                <div className="px-3 py-2 border-b border-surface-border">
+                  <p className="text-sm font-medium text-fg-primary truncate">
+                    {user?.email ?? t('topBar.socAnalyst')}
+                  </p>
+                  {user && <p className="text-xs text-fg-subtle">{userRole ?? user.role}</p>}
+                </div>
+                <Link
+                  href="/settings"
+                  role="menuitem"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="block px-3 py-2 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
+                >
+                  {t('nav.settings')}
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="block w-full text-start px-3 py-2 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg-primary disabled:opacity-60"
+                >
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

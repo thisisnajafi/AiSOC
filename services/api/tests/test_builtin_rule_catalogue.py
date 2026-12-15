@@ -49,7 +49,7 @@ from app.api.v1.endpoints.detection_compat import router as compat_router
 from app.api.v1.endpoints.detection_rules import router as rules_router
 from app.db.database import Base, get_db
 from app.models.detection_rule import DetectionRule
-from app.models.mssp import MSSPRuleOverride, MSSPRulePackAssignment, MSSPRulePackRule
+from app.models.mssp import MSSPRuleOverride, MSSPRulePack, MSSPRulePackAssignment, MSSPRulePackRule
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -66,7 +66,9 @@ PACKAGED = REPO / "services" / "api" / "app" / "data" / "detections"
 #: regeneration that silently empties one is a failure here rather than a
 #: quieter comparison of two numbers that moved together.
 ARTEFACTS: dict[str, int] = {
-    "detection_ruleset.json": 1196,
+    # 1196 -> 1197 with `llm-chat-content-secret-or-pii` (wave-2 D5): the
+    # chat-content labels reach the stream and one rule clauses on them.
+    "detection_ruleset.json": 1197,
     # 1770 -> 1777 when the matcher gained a case-sensitive regex operator
     # and Sigma's `|re` stopped being refused outright.
     # 1777 -> 1830 when it learned to traverse a dotted field path. A literal
@@ -121,7 +123,8 @@ PYTHON_RESIDENT_WINDOWED = 3
 # yield was most of it: 59 refused, 53 now executable. Verified additive —
 # no rule left the corpus and no previously-shipping rule's compiled form
 # changed, because `_resolve` prefers a literal key over traversing.
-FUSION_LOADED_TOTAL = 3119
+# 3119 -> 3120 with `llm-chat-content-secret-or-pii` (wave-2 D5).
+FUSION_LOADED_TOTAL = 3120
 
 TENANT = uuid.UUID("aaaaaaaa-0000-0000-0000-00000000a173")
 ACTOR = uuid.UUID("bbbbbbbb-0000-0000-0000-00000000b173")
@@ -149,9 +152,19 @@ def _caller() -> CurrentUser:
 async def session_factory():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
+        # mssp_rule_packs is in the list because the pack-ids query joins it
+        # for the containment predicate (a pack may only publish rules its
+        # parent owns, or built-ins — GHSA-269m-hc43-wpqm); every real
+        # deployment has carried the table since migration 023.
         await conn.run_sync(
             Base.metadata.create_all,
-            tables=[DetectionRule.__table__, MSSPRuleOverride.__table__, MSSPRulePackAssignment.__table__, MSSPRulePackRule.__table__],
+            tables=[
+                DetectionRule.__table__,
+                MSSPRulePack.__table__,
+                MSSPRuleOverride.__table__,
+                MSSPRulePackAssignment.__table__,
+                MSSPRulePackRule.__table__,
+            ],
         )
     yield async_sessionmaker(engine, expire_on_commit=False)
     await engine.dispose()

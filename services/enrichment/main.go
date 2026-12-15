@@ -52,6 +52,7 @@ func main() {
 		GreyNoiseAPIKey:        cfg.GreyNoiseAPIKey,
 		ShodanAPIKey:           cfg.ShodanAPIKey,
 		IPInfoAPIKey:           cfg.IPInfoAPIKey,
+		IP2LocationAPIKey:      cfg.IP2LocationAPIKey,
 		VPNDetectionAPIKey:     cfg.VPNDetectionAPIKey,
 		URLScanAPIKey:          cfg.URLScanAPIKey,
 		CybleAPIKey:            cfg.CybleAPIKey,
@@ -71,6 +72,8 @@ func main() {
 		DomainToolsAPIKey:      cfg.DomainToolsAPIKey,
 		CrowdstrikeIntelID:     cfg.CrowdstrikeIntelID,
 		CrowdstrikeIntelSecret: cfg.CrowdstrikeIntelSecret,
+		DarkEyeHIBRAPIKey:      cfg.DarkEyeHIBRAPIKey,
+		DarkEyeBreachHouseKey:  cfg.DarkEyeBreachHouseKey,
 		ThreatIntelURL:         cfg.ThreatIntelURL,
 		ServiceToken:           cfg.ServiceToken,
 	})
@@ -81,6 +84,7 @@ func main() {
 		Bool("greynoise", cfg.GreyNoiseAPIKey != "").
 		Bool("shodan", cfg.ShodanAPIKey != "").
 		Bool("ipinfo", cfg.IPInfoAPIKey != "").
+		Bool("ip2location", cfg.IP2LocationAPIKey != "").
 		Bool("vpndetection", cfg.VPNDetectionAPIKey != "").
 		Bool("urlscan", cfg.URLScanAPIKey != "").
 		Bool("cyble", cfg.CybleAPIKey != "").
@@ -92,6 +96,8 @@ func main() {
 		Bool("intel471", cfg.Intel471APIKey != "").
 		Bool("domaintools", cfg.DomainToolsAPIKey != "").
 		Bool("crowdstrike_intel", cfg.CrowdstrikeIntelID != "" && cfg.CrowdstrikeIntelSecret != "").
+		Bool("darkeye_hibr", cfg.DarkEyeHIBRAPIKey != "").
+		Bool("darkeye_breach_house", cfg.DarkEyeBreachHouseKey != "").
 		Bool("threatintel_feed_lookup", cfg.ThreatIntelURL != "" && cfg.ServiceToken != "").
 		Msg("Threat intelligence providers configured")
 

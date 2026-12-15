@@ -423,6 +423,12 @@ class IncidentContextDimensions(BaseModel):
     cloud: list[dict[str, Any]] = Field(default_factory=list)
     business: list[dict[str, Any]] = Field(default_factory=list)
     threat: list[dict[str, Any]] = Field(default_factory=list)
+    # Device posture for the alert's hosts, from the CORE entity store's
+    # host-keyed read (issue #2218). Distinct from ``assets`` (the Neo4j
+    # traversal): an EDR device row with no owner email reaches triage only
+    # through this dimension, and on a CORE deployment it is the only one of
+    # the six with a data source at all.
+    devices: list[dict[str, Any]] = Field(default_factory=list)
     narrative: list[str] = Field(default_factory=list)
     # True when some dimensions could not be read. Without this an agent
     # cannot distinguish "this alert has no context" from "we could not
@@ -432,7 +438,7 @@ class IncidentContextDimensions(BaseModel):
 
     @property
     def dimensions_resolved(self) -> int:
-        return sum(1 for d in (self.identities, self.assets, self.cloud, self.business, self.threat) if d)
+        return sum(1 for d in (self.identities, self.assets, self.cloud, self.business, self.threat, self.devices) if d)
 
     @property
     def has_content(self) -> bool:
@@ -963,6 +969,7 @@ class ContextBundleBuilder:
             cloud=payload.get("cloud") or [],
             business=payload.get("business") or [],
             threat=payload.get("threat") or [],
+            devices=payload.get("devices") or [],
             narrative=payload.get("narrative") or [],
             partial=bool(payload.get("partial")),
             errors=payload.get("errors") or [],
@@ -1056,6 +1063,36 @@ class ContextBundleBuilder:
         # Sources are recorded on the bundle by the caller via the safe-wrap;
         # this method exists for future per-source instrumentation hooks.
         pass
+
+
+def prompt_context_lines_for(
+    bundle: ContextBundle | None,
+    state_context_bundle: dict[str, Any] | ContextBundle | None,
+) -> list[str]:
+    """Prompt context lines from an explicit ``bundle``, else ``state.context_bundle``.
+
+    The investigator pipeline passes a :class:`ContextBundle` object to a
+    sub-agent as its ``bundle`` argument. The RouterOrchestrator path does not:
+    it prefetches the bundle onto ``state.context_bundle`` (a JSON dict) before
+    fanning out, the same way ``fused_alert_consumer`` feeds the investigator
+    agents. A sub-agent must fold in that context — device posture (issue #2218)
+    and the five incident-context dimensions — regardless of which path invoked
+    it, or an EDR alert's verdict-changing posture reaches one triage path and
+    not the other.
+
+    Fail-soft: an unparseable ``state.context_bundle`` yields no lines rather
+    than raising on the triage critical path.
+    """
+    resolved = bundle
+    if resolved is None and state_context_bundle:
+        if isinstance(state_context_bundle, ContextBundle):
+            resolved = state_context_bundle
+        else:
+            try:
+                resolved = ContextBundle.model_validate(state_context_bundle)
+            except Exception:  # noqa: BLE001 - advisory context, never fatal
+                return []
+    return resolved.prompt_context_lines() if resolved is not None else []
 
 
 # Module-level convenience for callers that just want a one-shot build.

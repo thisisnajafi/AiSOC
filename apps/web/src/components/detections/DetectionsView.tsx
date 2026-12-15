@@ -146,11 +146,27 @@ const SEVERITY_BADGE: Record<string, string> = {
 
 type DetectionsTab = 'rules' | 'coverage' | 'confidence' | 'drift';
 
-const TABS: { id: DetectionsTab; labelKey: string }[] = [
-  { id: 'rules', labelKey: 'detection.tabRules' },
-  { id: 'coverage', labelKey: 'detection.tabCoverage' },
-  { id: 'confidence', labelKey: 'detection.tabConfidence' },
-  { id: 'drift', labelKey: 'detection.tabDrift' },
+const TABS: { id: DetectionsTab; labelKey: string; descriptionKey: string }[] = [
+  {
+    id: 'rules',
+    labelKey: 'detection.tabRules',
+    descriptionKey: 'detection.tabRulesDesc',
+  },
+  {
+    id: 'coverage',
+    labelKey: 'detection.tabCoverage',
+    descriptionKey: 'detection.tabCoverageDesc',
+  },
+  {
+    id: 'confidence',
+    labelKey: 'detection.tabConfidence',
+    descriptionKey: 'detection.tabConfidenceDesc',
+  },
+  {
+    id: 'drift',
+    labelKey: 'detection.tabDrift',
+    descriptionKey: 'detection.tabDriftDesc',
+  },
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -377,8 +393,10 @@ export function DetectionsView() {
             {tr('detection.title')}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            {TABS.find((tabDef) => tabDef.id === tab)?.description ??
-              tr('detection.subtitle')}
+            {tr(
+              TABS.find((tabDef) => tabDef.id === tab)?.descriptionKey ??
+                'detection.subtitle',
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
