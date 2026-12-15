@@ -287,6 +287,8 @@ async def safe_chat_completions_request(
     provider: str = "openai",
     credential_settings: Mapping[str, Any] | None = None,
     extra_headers: dict[str, str] | None = None,
+    upstream_api_key: str | None = None,
+    upstream_api_base: str | None = None,
     **extra_body: Any,
 ) -> dict[str, Any]:
     """Validate ``messages`` against the contract, then issue a chat-completions POST.
@@ -318,6 +320,12 @@ async def safe_chat_completions_request(
 
     body: dict[str, Any] = {"model": model, "messages": materialised}
     body.update(extra_body)
+    # Gateway auth is ``api_key`` (the Authorization bearer). The tenant
+    # provider key and base are separate fields LiteLLM forwards upstream.
+    if upstream_api_key:
+        body["api_key"] = upstream_api_key
+    if upstream_api_base:
+        body["api_base"] = upstream_api_base
 
     # Serialised here rather than handed to httpx as `json=`, because one
     # family signs these exact bytes. A signature over a body that is then

@@ -11,6 +11,7 @@ leads → verification → proposal hand-off order.
 from __future__ import annotations
 
 import uuid
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -78,6 +79,20 @@ def _request(approved: bool = True, campaigned: bool = False) -> dict[str, Any]:
 def _env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DATABASE_DSN", "postgresql://scripted/by-the-fake")
     monkeypatch.setattr(sched.ledger_module, "record_event", AsyncMock())
+
+    async def _saved(_tenant_id: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            allowed=True,
+            api_key="tenant-test-key",
+            base_url="https://api.gapgpt.app/v1",
+            model="aisoc-hunt",
+            model_from_tenant=True,
+            base_url_from_tenant=True,
+            api_key_from_tenant=True,
+            code="",
+        )
+
+    monkeypatch.setattr(sched, "_saved_model_config", _saved)
 
 
 def _campaign_result(outcome: str = "leads") -> CampaignResult:

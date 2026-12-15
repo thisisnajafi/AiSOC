@@ -100,15 +100,16 @@ def at_bundled_gateway(base_url: str | None) -> bool:
 
 
 def resolve_api_key(model: str | None = None) -> str | None:
-    """Bearer token to send alongside :func:`resolve_base_url`'s answer.
+    """Gateway auth bearer for ``model``.
 
-    Mirrors :func:`services.agents.app.llm.factory.resolve_api_key`: when AiSOC
-    picks the bundled gateway itself the bearer is ``LITELLM_MASTER_KEY``, never
-    a provider key.
+    Mirrors :func:`services.agents.app.llm.routing.resolve_api_key`. This is
+    ``LITELLM_MASTER_KEY`` when the call is going to the bundled gateway.
+    Provider keys (``OPENAI_API_KEY``, ``ANTHROPIC_API_KEY``, ``LLM_API_KEY``)
+    are not read. The tenant credential is attached per request by the caller.
     """
     if adopted_gateway(model):
-        return os.environ.get("LITELLM_MASTER_KEY", "").strip() or os.environ.get("OPENAI_API_KEY", "").strip() or None
-    return os.environ.get("OPENAI_API_KEY", "").strip() or os.environ.get("LLM_API_KEY", "").strip() or None
+        return os.environ.get("LITELLM_MASTER_KEY", "").strip() or None
+    return None
 
 
 def assert_routable(model: str, base_url: str | None) -> None:

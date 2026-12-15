@@ -61,7 +61,7 @@ from app.models.detection_rule import DetectionRule
 from app.services.cost_dashboard import _impute_public_cost
 from app.services.llm_resolver import LlmConfig, resolve_llm_config
 from app.services.llm_safety import LLMContractViolation, safe_chat_completions_request
-from app.services.model_aliases import completions_url_for_base
+from app.services.model_aliases import at_bundled_gateway, completions_url_for_base, resolve_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -770,13 +770,21 @@ async def _call_llm_for_summary(
         # T2.3 — the contract runs before the request. The user message is a
         # JSON dump of the alert, so this is the API's most direct path for
         # raw event data to reach a third party.
+        bearer = llm_config.api_key or "aisoc-no-auth"
+        upstream_api_key = None
+        if at_bundled_gateway(llm_config.base_url) and llm_config.api_key:
+            gateway_key = resolve_api_key(llm_config.model)
+            if gateway_key and llm_config.api_key not in {gateway_key, "aisoc-no-auth"}:
+                bearer = gateway_key
+                upstream_api_key = llm_config.api_key
         payload = await safe_chat_completions_request(
-            api_key=llm_config.api_key or "aisoc-no-auth",
+            api_key=bearer,
             model=llm_config.model,
             messages=messages,
             url=url,
             timeout=20.0,
             max_tokens=360,
+            upstream_api_key=upstream_api_key,
         )
     except LLMContractViolation as exc:
         # Reported as its own error string rather than folded into the

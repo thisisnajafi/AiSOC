@@ -148,6 +148,24 @@ def _isolate_limiter_state() -> Any:
 # ---------------------------------------------------------------------------
 
 
+def _deterministic_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the grounded stream. A missing credential is HTTP 424, tested apart."""
+    from app.security.llm_resolver import LlmConfig
+
+    async def _cfg(_tenant: str | None) -> LlmConfig:
+        return LlmConfig(
+            allowed=False,
+            base_url="http://ollama:11434/v1",
+            model="aisoc-summary",
+            api_key=None,
+            source="none",
+            reason="air-gap test",
+            code="",
+        )
+
+    monkeypatch.setattr("app.api.explain.resolve_llm_config", _cfg)
+
+
 def test_explain_streams_grounded_ndjson(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify the full WS-D1 frame contract on a representative ATO alert.
 
@@ -165,6 +183,7 @@ def test_explain_streams_grounded_ndjson(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("AISOC_EXPLAIN_BURST", "60")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("AISOC_AIRGAPPED", "true")
+    _deterministic_llm(monkeypatch)
 
     client = TestClient(_build_app())
     response = client.post(
@@ -233,6 +252,7 @@ def test_explain_uses_default_tenant_when_omitted(
     monkeypatch.setenv("AISOC_EXPLAIN_BURST", "60")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("AISOC_AIRGAPPED", "true")
+    _deterministic_llm(monkeypatch)
 
     client = TestClient(_build_app())
     response = client.post(
@@ -298,7 +318,7 @@ def test_explain_throttles_with_429_and_ndjson_error_frame(
     }
 
     first = client.post("/api/v1/explain", json=body, headers=_auth())
-    assert first.status_code == 200, first.text
+    assert first.status_code == 424, first.text
 
     second = client.post("/api/v1/explain", json=body, headers=_auth())
     assert second.status_code == 429, second.text
@@ -329,7 +349,7 @@ def test_explain_buckets_are_per_tenant(monkeypatch: pytest.MonkeyPatch) -> None
         json={"alert": SAMPLE_ALERT, "tenant_id": TENANT_A},
         headers=_auth(TENANT_A),
     )
-    assert drain.status_code == 200
+    assert drain.status_code == 424
     deny = client.post(
         "/api/v1/explain",
         json={"alert": SAMPLE_ALERT, "tenant_id": TENANT_A},
@@ -343,7 +363,7 @@ def test_explain_buckets_are_per_tenant(monkeypatch: pytest.MonkeyPatch) -> None
         json={"alert": SAMPLE_ALERT, "tenant_id": TENANT_B},
         headers=_auth(TENANT_B),
     )
-    assert fresh.status_code == 200, fresh.text
+    assert fresh.status_code == 424, fresh.text
 
 
 def test_explain_limiter_disabled_when_rpm_zero(
@@ -361,7 +381,7 @@ def test_explain_limiter_disabled_when_rpm_zero(
         json={"alert": SAMPLE_ALERT, "tenant_id": TENANT_A},
         headers=_auth(TENANT_A),
     )
-    assert response.status_code == 200
+    assert response.status_code == 424
     assert "X-RateLimit-Limit" not in response.headers
     assert "X-RateLimit-Remaining" not in response.headers
     assert "Retry-After" not in response.headers
@@ -382,7 +402,7 @@ def test_explain_limiter_handles_invalid_env_values(
         json={"alert": SAMPLE_ALERT, "tenant_id": TENANT_A},
         headers=_auth(TENANT_A),
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code == 424, response.text
     # Defaults kick in → headers are present and the limit > 0.
     assert int(response.headers["X-RateLimit-Limit"]) > 0
 
@@ -390,6 +410,31 @@ def test_explain_limiter_handles_invalid_env_values(
 # ---------------------------------------------------------------------------
 # Frame helpers
 # ---------------------------------------------------------------------------
+
+
+def test_explain_without_a_credential_is_llm_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No saved credential, even with OPENAI_API_KEY set, is HTTP 424."""
+    from app.security.llm_resolver import resolve_llm_config
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-authorize")
+    monkeypatch.setenv("AISOC_EXPLAIN_RPM", "0")
+
+    async def _no_row(_tenant: str | None):
+        # Skip the ledger. The resolver's no-tenant path is the same refusal.
+        return await resolve_llm_config(None)
+
+    monkeypatch.setattr("app.api.explain.resolve_llm_config", _no_row)
+    client = TestClient(_build_app())
+    response = client.post(
+        "/api/v1/explain",
+        json={"alert": SAMPLE_ALERT, "alert_id": SAMPLE_ALERT["id"], "tenant_id": TENANT_A},
+        headers=_auth(TENANT_A),
+    )
+    assert response.status_code == 424, response.text
+    frame = _parse_ndjson(response.text)[0]
+    assert frame["kind"] == "error"
+    assert frame["code"] == "llm_not_configured"
+    assert "sk-env-must-not-authorize" not in response.text
 
 
 def test_frame_emits_newline_terminated_json() -> None:

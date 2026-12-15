@@ -44,11 +44,49 @@ _EMBED_BATCH_SIZE = 50
 _DEFAULT_EMBEDDING_MODEL = "text-embedding-3-large"
 
 
-def _embedding_client(openai_module: Any, api_key: str) -> tuple[Any, str]:
-    """Return ``(client, model)`` for the embedding endpoint."""
-    base_url = os.getenv("AISOC_EMBEDDING_BASE_URL", "").strip() or None
+def _embedding_client(openai_module: Any, api_key: str, base_url: str | None = None) -> tuple[Any, str]:
+    """Return ``(client, model)`` for the embedding endpoint.
+
+    The tenant credential's base wins over the provider default. An explicit
+    ``AISOC_EMBEDDING_BASE_URL`` still overrides both.
+    """
+    configured = os.getenv("AISOC_EMBEDDING_BASE_URL", "").strip() or None
+    resolved = configured or ((base_url or "").strip() or None)
     model = os.getenv("AISOC_EMBEDDING_MODEL", "").strip() or _DEFAULT_EMBEDDING_MODEL
-    return openai_module.AsyncOpenAI(api_key=api_key, base_url=base_url), model
+    return openai_module.AsyncOpenAI(api_key=api_key, base_url=resolved), model
+
+
+#: One attempt per process after a tenant key exists. Startup does not count.
+_embed_attempted = False
+
+
+def schedule_attack_embeddings(api_key: str, base_url: str | None) -> None:
+    """Build ATT&CK embeddings once a tenant credential exists.
+
+    Does nothing without ``QDRANT_URL`` or a key, and never calls the
+    embedding API more than once per process. Failures are logged by type
+    only — the key is not included.
+    """
+    global _embed_attempted
+    if _embed_attempted or not (api_key or "").strip() or not os.getenv("QDRANT_URL", "").strip():
+        return
+    _embed_attempted = True
+
+    async def _run() -> None:
+        try:
+            await embed_techniques_into_qdrant(
+                qdrant_url=os.environ["QDRANT_URL"],
+                openai_api_key=api_key,
+                base_url=base_url,
+            )
+        except Exception as exc:  # noqa: BLE001 — one warning, then stop
+            logger.warning("ATT&CK embedding failed", error=type(exc).__name__)
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    loop.create_task(_run())
 
 
 # ─── Data Model ───────────────────────────────────────────────────────────────
@@ -389,6 +427,7 @@ async def embed_techniques_into_qdrant(
     qdrant_url: str,
     openai_api_key: str,
     collection: str = "attck_techniques",
+    base_url: str | None = None,
 ) -> None:
     """
     Embed ATT&CK technique descriptions into Qdrant for semantic RAG.
@@ -405,11 +444,15 @@ async def embed_techniques_into_qdrant(
         logger.warning("Qdrant/OpenAI client not available for ATT&CK embedding", error=str(exc))
         return
 
-    oai, embed_model = _embedding_client(openai, openai_api_key)
+    if not (openai_api_key or "").strip():
+        logger.warning("ATT&CK embedding skipped: no tenant API key")
+        return
+
+    oai, embed_model = _embedding_client(openai, openai_api_key, base_url)
     qdrant = AsyncQdrantClient(url=qdrant_url)
     logger.info(
         "ATT&CK embedding target",
-        base_url=os.getenv("AISOC_EMBEDDING_BASE_URL", "").strip() or "provider default",
+        base_url=(os.getenv("AISOC_EMBEDDING_BASE_URL", "").strip() or base_url or "provider default"),
         model=embed_model,
     )
 
@@ -460,7 +503,7 @@ async def embed_techniques_into_qdrant(
                 total=total,
             )
         except Exception as exc:
-            logger.warning("Batch embedding error", batch_start=i, error=str(exc))
+            logger.warning("Batch embedding error", batch_start=i, error=type(exc).__name__)
 
     logger.info("ATT&CK embedding complete", total_embedded=embedded)
     await qdrant.close()

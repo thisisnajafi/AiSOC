@@ -106,8 +106,10 @@ async def test_same_gateway_can_inherit_its_key() -> None:
     tenant_id = uuid.uuid4()
     cfg = await llm_resolver.resolve_llm_config(db, tenant_id)
     snap = await status_module.tenant_llm_status(db, tenant_id)
-    assert cfg.allowed and cfg.api_key == "gateway-test-key"
-    assert snap["key_set"] is True
+    # A saved local gateway row with no key is an explicit no-auth endpoint.
+    # The master key is not copied in as a provider credential.
+    assert cfg.allowed and cfg.api_key is None
+    assert snap["key_set"] is False
 
 
 @pytest.mark.asyncio
@@ -117,10 +119,11 @@ async def test_no_active_override_preserves_gateway(row: SimpleNamespace | None)
     tenant_id = uuid.uuid4()
     cfg = await llm_resolver.resolve_llm_config(db, tenant_id)
     snap = await status_module.tenant_llm_status(db, tenant_id)
-    assert (cfg.base_url, cfg.model, cfg.api_key) == ("http://litellm:4000/v1", "aisoc-summary", "gateway-test-key")
-    assert cfg.allowed and cfg.source == "environment"
+    assert (cfg.base_url, cfg.model, cfg.api_key) == ("http://litellm:4000/v1", "aisoc-summary", None)
+    assert cfg.allowed is False and cfg.code == "llm_not_configured"
     assert not (cfg.base_url_from_tenant or cfg.model_from_tenant or cfg.api_key_from_tenant)
-    assert snap["source"] == "environment"
+    assert snap["key_set"] is False
+    assert snap["effective_path"] == "fallback"
 
 
 @pytest.mark.asyncio
@@ -164,9 +167,10 @@ async def test_implicit_openai_default_obeys_the_same_allowlist(monkeypatch: pyt
     monkeypatch.setattr(airgap_module.settings, "AISOC_AIRGAPPED", True)
     monkeypatch.setattr(airgap_module.settings, "AISOC_AIRGAP_ALLOWLIST", ["api.openai.com"])
     cfg = await llm_resolver.resolve_llm_config(database(None), uuid.uuid4())
-    assert cfg.allowed
-    assert status_module.llm_status()["effective_path"] == "live"
-    airgap_module.enforce_airgap_for_url(cfg.base_url)
+    assert cfg.allowed is False
+    assert cfg.code == "llm_not_configured"
+    assert cfg.api_key is None
+    assert status_module.llm_status()["effective_path"] == "fallback"
 
 
 @pytest.mark.parametrize("allowlist", [[], ["api.anthropic.com", "MODEL.EXAMPLE:443"]])

@@ -185,7 +185,7 @@ async def main_async(args: argparse.Namespace) -> int:
             if run_id is None:
                 log.warning(
                     "could not kickoff investigation — demo will land on a cold case. "
-                    "Set OPENAI_API_KEY or ensure deterministic mode is enabled on agents."
+                    "Save a credential in AI Estate or enable deterministic mode on agents."
                 )
 
     log.info("demo reset complete.")

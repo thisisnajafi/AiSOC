@@ -276,10 +276,33 @@ class NLQueryExecuteResponse(NLQueryTranslateResponse):
 # ────────────────────────────────────────────────────────────────────────────
 
 
+async def _llm_auth(db: TenantDBSession, tenant_id: uuid.UUID) -> tuple[str | None, str | None, str | None, str | None]:
+    """Bearer, upstream key, upstream base, and completions URL for one call.
+
+    ``(None, None, None, None)`` means no tenant credential is usable, so the
+    caller stays on the deterministic translator. Environment provider keys
+    are not consulted.
+    """
+    from app.services.llm_resolver import resolve_llm_config
+    from app.services.model_aliases import at_bundled_gateway, completions_url_for_base, resolve_api_key
+
+    cfg = await resolve_llm_config(db, tenant_id)
+    if not cfg.allowed:
+        return None, None, None, None
+    if at_bundled_gateway(cfg.base_url):
+        return resolve_api_key(cfg.model), cfg.api_key, None, None
+    return (cfg.api_key or "aisoc-no-auth"), None, None, completions_url_for_base(cfg.base_url)
+
+
 async def _translate(
     question: str,
     index_pattern: str,
     time_range_hours: int,
+    *,
+    api_key: str | None = None,
+    upstream_api_key: str | None = None,
+    upstream_api_base: str | None = None,
+    completions_url: str | None = None,
 ) -> tuple[TranslatedQuery, str]:
     """Translate *question* into ES|QL / SPL / KQL.
 
@@ -302,7 +325,8 @@ async def _translate(
         time_range_hours=time_range_hours,
     )
 
-    api_key = getattr(settings, "OPENAI_API_KEY", None) or getattr(settings, "LLM_API_KEY", None)
+    # The provider key is the tenant credential, passed per request. An
+    # environment OPENAI_API_KEY does not enable this path.
     if not api_key:
         return deterministic, "deterministic"
 
@@ -313,7 +337,7 @@ async def _translate(
     # network, and the guard was refusing a call that never leaves the
     # deployment while saying nothing about the one that would.
     try:
-        completions_url = chat_completions_url(resolve_model_alias("nl"))
+        completions_url = completions_url or chat_completions_url(resolve_model_alias("nl"))
     except Exception:  # noqa: BLE001
         # No gateway configured, so there is no LLM path to check. The
         # deterministic translation is the honest answer, and it is the
@@ -324,7 +348,14 @@ async def _translate(
     except AirgapViolation:
         return deterministic, "deterministic"
 
-    enhanced = await enhance_with_llm(nl, api_key=api_key, fallback=deterministic)
+    enhanced = await enhance_with_llm(
+        nl,
+        api_key=api_key,
+        fallback=deterministic,
+        upstream_api_key=upstream_api_key,
+        upstream_api_base=upstream_api_base,
+        url=completions_url,
+    )
     engine = "llm" if enhanced is not deterministic else "deterministic"
     return enhanced, engine
 
@@ -486,8 +517,18 @@ async def _execute_against_lake(
 async def translate_query(
     body: NLQueryTranslateRequest,
     user: Annotated[AuthUser, Depends(require_permission("lake:query"))],
+    db: TenantDBSession,
 ) -> NLQueryTranslateResponse:
-    translated, engine = await _translate(body.question, body.index_pattern, body.time_range_hours)
+    bearer, upstream_key, upstream_base, url = await _llm_auth(db, user.tenant_id)
+    translated, engine = await _translate(
+        body.question,
+        body.index_pattern,
+        body.time_range_hours,
+        api_key=bearer,
+        upstream_api_key=upstream_key,
+        upstream_api_base=upstream_base,
+        completions_url=url,
+    )
     return NLQueryTranslateResponse(
         request_id=uuid.uuid4(),
         question=body.question,
@@ -512,7 +553,16 @@ async def execute_query(
     user: Annotated[AuthUser, Depends(require_permission("lake:query"))],
     db: TenantDBSession,
 ) -> NLQueryExecuteResponse:
-    translated, engine = await _translate(body.question, body.index_pattern, body.time_range_hours)
+    bearer, upstream_key, upstream_base, url = await _llm_auth(db, user.tenant_id)
+    translated, engine = await _translate(
+        body.question,
+        body.index_pattern,
+        body.time_range_hours,
+        api_key=bearer,
+        upstream_api_key=upstream_key,
+        upstream_api_base=upstream_base,
+        completions_url=url,
+    )
 
     base = NLQueryExecuteResponse(
         request_id=uuid.uuid4(),

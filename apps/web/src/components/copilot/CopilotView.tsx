@@ -31,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/Skeleton';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { describeApiFailure } from '@/lib/failure';
+import { isLlmNotConfigured } from '@/lib/llmError';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
 
@@ -210,19 +211,20 @@ export function copilotStatus(args: {
   conversationsLoaded: boolean;
   everSucceeded: boolean;
   demo: boolean;
+  notConfiguredDetail?: string;
 }): CopilotStatus {
   const { sendError, conversationsError, conversationsLoaded, everSucceeded, demo } = args;
 
   if (sendError) {
+    const failure = isLlmNotConfigured(sendError)
+      ? (args.notConfiguredDetail ?? 'Connect GapGPT in AI Estate before using AI.')
+      : describeApiFailure(sendError, { subject: 'copilot reply' });
     return {
       tone: 'failed',
       label: demo ? 'Demo reply shown' : 'Last message failed',
       detail: demo
-        ? `The backend did not answer, so the reply below came from a built-in demo script. ${describeApiFailure(
-            sendError,
-            { subject: 'copilot reply' },
-          )}`
-        : describeApiFailure(sendError, { subject: 'copilot reply' }),
+        ? `The backend did not answer, so the reply below came from a built-in demo script. ${failure}`
+        : failure,
     };
   }
   if (conversationsError) {
@@ -465,12 +467,14 @@ export function CopilotView() {
 
   const empty = messages.length === 0;
   const demo = canUseDemoData();
+  const notConfigured = t('aiEstate.connection.llmNotConfigured');
   const status = copilotStatus({
     sendError: error,
     conversationsError: conversationsState.error,
     conversationsLoaded: conversationsState.data !== undefined,
     everSucceeded,
     demo,
+    notConfiguredDetail: notConfigured,
   });
 
   const statusLabel =
@@ -710,7 +714,9 @@ export function CopilotView() {
                   <div className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-200">
                     <p>
                       <span className="font-semibold">No answer:</span>{' '}
-                      {describeApiFailure(error, { subject: 'copilot reply' })}
+                      {isLlmNotConfigured(error)
+                        ? notConfigured
+                        : describeApiFailure(error, { subject: 'copilot reply' })}
                     </p>
                     {failedPrompt && (
                       <button

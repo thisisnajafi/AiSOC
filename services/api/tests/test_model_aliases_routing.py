@@ -65,7 +65,7 @@ def test_api_key_pairs_with_the_route(monkeypatch):
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gateway")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-provider")
     assert resolve_api_key("aisoc-nl") == "sk-gateway"
-    assert resolve_api_key("gpt-4o-mini") == "sk-provider"
+    assert resolve_api_key("gpt-4o-mini") is None
 
 
 def test_completions_url_refuses_an_alias_with_no_gateway():

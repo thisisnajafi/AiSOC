@@ -42,7 +42,7 @@ from app.hunt.agent import EXECUTE_TIMEOUT_SECONDS, TENANT_HEADER, _api_url, _se
 from app.hunt.campaign import CampaignBudgets, CampaignResult, run_campaign
 from app.investigator import ledger as ledger_module
 from app.llm import safe_ainvoke
-from app.llm.factory import make_chat_model
+from app.llm.factory import bind_saved_model, make_chat_model
 
 logger = logging.getLogger("aisoc.hunt.hypothesis_scheduler")
 
@@ -211,6 +211,13 @@ async def verify_leads(
     return verified
 
 
+async def _saved_model_config(tenant_id: str) -> Any:
+    """The tenant AI Estate credential, or a disallowed config when none is saved."""
+    from app.security.llm_resolver import resolve_llm_config
+
+    return await resolve_llm_config(tenant_id)
+
+
 async def run_once(*, connect: Any | None = None) -> SchedulerSummary:
     """One scheduler tick over every due, opted-in tenant."""
     import asyncpg
@@ -255,7 +262,13 @@ async def run_once(*, connect: Any | None = None) -> SchedulerSummary:
                     except Exception as exc:  # noqa: BLE001 — the ledger write is load-bearing for audit, loud when it fails
                         logger.warning("hypothesis_scheduler.ledger_failed err=%s", type(exc).__name__)
 
-                    model = make_chat_model("hunt", json_output=True)
+                    saved = await _saved_model_config(tenant_id)
+                    if not getattr(saved, "allowed", False):
+                        logger.warning("hypothesis_scheduler.skipped_no_credential tenant=%s", tenant_id)
+                        summary.errors.append(f"{tenant_id}: llm_not_configured")
+                        continue
+                    with bind_saved_model(saved):
+                        model = make_chat_model("hunt", json_output=True)
 
                     async def _invoke(messages: list[dict[str, str]], _model=model) -> Any:
                         return await safe_ainvoke(_model, messages)

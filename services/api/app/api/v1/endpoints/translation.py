@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 
 from app.api.v1.deps import AuthUser, require_permission
 from app.core.airgap import AirgapViolation, enforce_airgap_for_url
+from app.db.rls import TenantDBSession
 from app.services.llm_safety import LLMContractViolation, safe_chat_completions_request
 from app.services.model_aliases import chat_completions_url, resolve_api_key, resolve_model_alias
 
@@ -122,14 +123,25 @@ def _user_prompt(req: TranslateRequest) -> str:
     )
 
 
-async def _llm_translate(req: TranslateRequest) -> dict[str, Any] | None:
-    model = os.getenv("LLM_MODEL") or resolve_model_alias("nl")
-    # Resolved together with the route: when the call goes to the bundled
-    # gateway the bearer is the gateway's master key, not a provider key.
-    api_key = resolve_api_key(model)
+async def _llm_translate(req: TranslateRequest, *, user: AuthUser, db: Any) -> dict[str, Any] | None:
+    from app.services.llm_resolver import resolve_llm_config
+    from app.services.model_aliases import at_bundled_gateway, completions_url_for_base
+
+    cfg = await resolve_llm_config(db, user.tenant_id)
+    if not cfg.allowed:
+        return None
+    model = cfg.model if cfg.model_from_tenant else (os.getenv("LLM_MODEL") or resolve_model_alias("nl"))
+    # Gateway auth is the master key. The tenant provider key is a body field.
+    if at_bundled_gateway(cfg.base_url):
+        api_key = resolve_api_key(model)
+        upstream_api_key = cfg.api_key
+        completions_url = chat_completions_url(model)
+    else:
+        api_key = cfg.api_key or "aisoc-no-auth"
+        upstream_api_key = None
+        completions_url = completions_url_for_base(cfg.base_url)
     if not api_key:
         return None
-    completions_url = chat_completions_url(model)
     # Air-gap check: refuses the call entirely (rather than silently
     # falling back to template-substitution) so misconfigurations are
     # loud. The except-Exception below would otherwise swallow this.
@@ -152,6 +164,7 @@ async def _llm_translate(req: TranslateRequest) -> dict[str, Any] | None:
             timeout=60.0,
             temperature=0.1,
             response_format={"type": "json_object"},
+            upstream_api_key=upstream_api_key,
         )
         return json.loads(body["choices"][0]["message"]["content"])
     except LLMContractViolation as exc:
@@ -259,12 +272,16 @@ def _fallback_templates(req: TranslateRequest) -> dict[str, Any]:
     status_code=status.HTTP_200_OK,
     summary="Translate a detection rule across formats",
 )
-async def translate_rule(body: TranslateRequest, user: Annotated[AuthUser, Depends(require_permission("rules:read"))]) -> TranslateResponse:
+async def translate_rule(
+    body: TranslateRequest,
+    user: Annotated[AuthUser, Depends(require_permission("rules:read"))],
+    db: TenantDBSession,
+) -> TranslateResponse:
     if not body.target_formats:
         raise HTTPException(status_code=400, detail="At least one target_format is required.")
 
     try:
-        payload = await _llm_translate(body)
+        payload = await _llm_translate(body, user=user, db=db)
     except AirgapViolation as exc:
         # Surface the misconfig clearly instead of silently falling back —
         # otherwise an operator who flipped on AISOC_AIRGAPPED would see

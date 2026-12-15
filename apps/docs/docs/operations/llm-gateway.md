@@ -9,8 +9,15 @@ AiSOC runs several distinct LLM workloads — triage, recon, investigation, the
 contextual copilot, summaries, reports, and natural-language generation. The
 **LiteLLM gateway** is the default route for these live workloads. AiSOC asks
 for a **logical task alias**; the gateway decides which real provider and model
-that alias resolves to. Explicit endpoint/model overrides and the tenant BYOK
-paths described below can select a different route.
+that alias resolves to. The provider API key is the tenant credential saved in
+AI Estate. Each request authenticates to the gateway with `LITELLM_MASTER_KEY`
+and forwards that credential as a per-request `api_key` (and `api_base` when
+the tenant endpoint is not the gateway). `OPENAI_API_KEY` and
+`ANTHROPIC_API_KEY` are not passed into the gateway. With no saved credential,
+explain, copilot, and contextual actions return HTTP 424 with code
+`llm_not_configured`, and alert triage stays on the rule tier. Explicit
+endpoint/model overrides and the tenant credential paths described below can
+select a different route.
 
 :::tip Choosing where the model runs
 
@@ -214,24 +221,27 @@ exercise the full workload: after saving, verify a real Explain or automatic
 triage result as well.
 
 The bundled clients authenticate to LiteLLM using `LITELLM_MASTER_KEY`.
-That key is separate from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and
-`AWS_BEARER_TOKEN_BEDROCK`, which authenticate LiteLLM to upstream providers.
-For this native gateway configuration, keep each provider's credential in its
-own variable.
+That key is gateway authentication only. The provider key is the tenant
+credential saved in AI Estate. Each request forwards it as a client-side
+`api_key` (and `api_base` when the saved endpoint is not the gateway's
+configured base). `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and static AWS
+secrets are not passed into the gateway container.
 
 ### OpenAI or Anthropic deployment defaults
 
-Set both model variables and clear the local endpoint in `.env`, for example:
+Set both model variables, clear the local endpoint in `.env`, and save the
+provider key in AI Estate. For example:
 
 ```dotenv
-OPENAI_API_KEY=<your-provider-key>
 AISOC_LLM_MODEL_FAST=openai/gpt-4o-mini
 AISOC_LLM_MODEL_DEEP=openai/gpt-4o
 AISOC_LLM_API_BASE=
 ```
 
-For Anthropic, use `anthropic/<model-id>` and `ANTHROPIC_API_KEY` instead.
-The aliases omit `api_key` so LiteLLM selects the matching native credential.
+For Anthropic, use `anthropic/<model-id>` and save that provider's key in
+AI Estate. The aliases omit a server-side `api_key` and list `api_base` in
+`configurable_clientside_auth_params`, so the tenant credential replaces the
+deployment key for that request only.
 An empty `AISOC_LLM_API_BASE` is normalized to absent at gateway startup;
 the provider then selects its default endpoint. The host-Ollama overlay first
 substitutes its host address for an empty endpoint, so do not use that overlay
@@ -262,15 +272,15 @@ you want `AWS_DEFAULT_REGION` or the profile region to take precedence.
 | AWS authentication | Additional configuration |
 | --- | --- |
 | EC2 instance role | No API key. Keep `AWS_EC2_METADATA_DISABLED=false` (default), and make IMDS reachable from the gateway container. |
-| Existing environment credentials | Compose forwards `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `AWS_SESSION_TOKEN`. Temporary credentials require the session token. |
 | Existing host profile / SSO | Use the optional read-only profile overlay below; set `AWS_PROFILE` if needed and refresh SSO on the host before starting. |
-| Bedrock API key | Set `AWS_BEARER_TOKEN_BEDROCK`. `AWS_EC2_METADATA_DISABLED=true` is optional and disables only metadata lookup. |
+| Tenant provider key | Save the key in AI Estate. It is forwarded on each request. Static `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, and `AWS_BEARER_TOKEN_BEDROCK` are not passed into the gateway. |
 
-With no bearer, LiteLLM uses the AWS SDK credential chain. With a bearer,
-it uses that token; an expired/denied token is an error, not an automatic
-fallback to an unrelated IAM identity. To switch back to IAM, remove the
-bearer and recreate the gateway. Blank optional AWS values are removed before
-LiteLLM starts so empty profile/credential placeholders cannot mask the chain.
+With no static key in the container, LiteLLM uses the AWS SDK credential
+chain (instance role or a mounted profile). A tenant key saved in AI Estate
+is forwarded on that request and does not replace the chain for other
+tenants. Blank optional AWS values are removed before LiteLLM starts so
+empty profile placeholders cannot mask the chain. Provider API keys set in
+the process environment are removed as well.
 
 Docker does not automatically expose the host's `~/.aws`. To use those files:
 

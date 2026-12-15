@@ -102,7 +102,8 @@ class TestCopilotProvenance:
     @pytest.mark.asyncio
     async def test_llm_failure_is_reported_as_template(self, monkeypatch: pytest.MonkeyPatch):
         """A provider error must degrade visibly, not silently."""
-        monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
+        monkeypatch.setenv("LLM_GATEWAY_URL", "http://litellm:4000/v1")
+        monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gateway-test")
 
         def _boom(*args, **kwargs):
             raise RuntimeError("provider unreachable")

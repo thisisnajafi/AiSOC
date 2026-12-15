@@ -54,8 +54,15 @@ from sqlalchemy import text
 
 from app.api.v1.deps import AuthUser, DBSession, require_permission
 from app.core.airgap import AirgapViolation, enforce_airgap_for_url
+from app.services.llm_resolver import resolve_llm_config
 from app.services.llm_safety import LLMContractViolation, safe_chat_completions_request
-from app.services.model_aliases import chat_completions_url, resolve_api_key, resolve_model_alias
+from app.services.model_aliases import (
+    at_bundled_gateway,
+    chat_completions_url,
+    completions_url_for_base,
+    resolve_api_key,
+    resolve_model_alias,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -152,18 +159,26 @@ Return ONLY valid JSON with this structure:
 No prose. Just JSON."""
 
 
-async def _generate_queries(hypothesis: str, mitre: str | None) -> dict[str, str] | None:
-    model = os.getenv("LLM_MODEL") or resolve_model_alias("nl")
-    # Resolved together with the route: when the call goes to the bundled
-    # gateway the bearer is the gateway's master key, not a provider key.
-    api_key = resolve_api_key(model)
+async def _generate_queries(hypothesis: str, mitre: str | None, *, cfg: Any | None = None) -> dict[str, str] | None:
+    if cfg is None or not getattr(cfg, "allowed", False):
+        return None
+    tenant_model = cfg.model if getattr(cfg, "model_from_tenant", False) else None
+    model = tenant_model or os.getenv("LLM_MODEL") or resolve_model_alias("nl")
+    # Gateway auth is the master key. The tenant provider key travels in the body.
+    if at_bundled_gateway(getattr(cfg, "base_url", None)):
+        api_key = resolve_api_key(model)
+        upstream_api_key = cfg.api_key
+        completions_url = chat_completions_url(model)
+    else:
+        api_key = cfg.api_key
+        upstream_api_key = None
+        completions_url = completions_url_for_base(cfg.base_url) if cfg.base_url else chat_completions_url(model)
     if not api_key:
         return None
     user_msg = f"HYPOTHESIS: {hypothesis}"
     if mitre:
         user_msg += f"\nMITRE TECHNIQUE: {mitre}"
     user_msg += "\nGenerate ES|QL, SPL, and KQL hunt queries."
-    completions_url = chat_completions_url(model)
     enforce_airgap_for_url(completions_url)
     try:
         body = await safe_chat_completions_request(  # T2.3
@@ -177,6 +192,7 @@ async def _generate_queries(hypothesis: str, mitre: str | None) -> dict[str, str
             timeout=45.0,
             temperature=0.2,
             response_format={"type": "json_object"},
+            upstream_api_key=upstream_api_key,
         )
         return json.loads(body["choices"][0]["message"]["content"])
     except LLMContractViolation as exc:
@@ -271,7 +287,12 @@ async def create_hunt(
     # the deterministic query templates so hunt creation still succeeds offline
     # rather than surfacing a 500. Mirrors the phishing submit/retriage pattern.
     try:
-        queries = await _generate_queries(body.hypothesis, mitre) or _fallback_queries(body.hypothesis)
+        saved = await resolve_llm_config(db, user.tenant_id)
+    except Exception as exc:  # noqa: BLE001 — hunt creation must not 500 when the credential read fails
+        logger.warning("hunts.credential_resolve_failed err=%s", type(exc).__name__)
+        saved = None
+    try:
+        queries = await _generate_queries(body.hypothesis, mitre, cfg=saved) or _fallback_queries(body.hypothesis)
     except AirgapViolation:
         queries = _fallback_queries(body.hypothesis)
     hunt_id = uuid.uuid4()

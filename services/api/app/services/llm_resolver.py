@@ -16,12 +16,14 @@ that ``get_tenant_db`` already establishes for the request.
 
 Resolution rules (must match the agents resolver exactly)
 ---------------------------------------------------------
-1.  Pull the env baseline (``OPENAI_BASE_URL`` / ``OPENAI_MODEL`` /
-    ``OPENAI_API_KEY``, plus the modern ``LLM_*`` aliases).
+1.  Pull the env baseline for base URL and model (``OPENAI_BASE_URL`` /
+    ``LLM_GATEWAY_URL``, model aliases). Provider API keys in the
+    environment are not credentials.
 2.  Look up the enabled ``tenant_llm_credentials`` row. Hosted providers
     use their own default endpoint/model when the tenant leaves them blank.
-    An environment credential is inherited only for the same API endpoint;
-    a tenant-selected destination otherwise needs its own usable key.
+    The API key is the decrypted tenant credential only. A missing or
+    undecryptable key is ``llm_not_configured`` unless the saved row is an
+    explicit local endpoint that allows no authentication.
 3.  Apply air-gap policy: when ``AISOC_AIRGAPPED`` is on, only allow
     base URLs permitted by the private-host / explicit-allowlist policy.
 4.  Return an :class:`LlmConfig` describing whether a live call is
@@ -50,8 +52,9 @@ from app.models.llm_credential import TenantLlmCredential
 from app.security.credential_vault import CredentialVaultError, get_vault
 from app.services.llm_credential_transport import is_unroutable
 from app.services.llm_tenant_routing import (
+    LLM_NOT_CONFIGURED,
+    LLM_NOT_CONFIGURED_MESSAGE,
     allows_unauthenticated,
-    deployment_key_for_saved_endpoint,
     tenant_route,
 )
 from app.services.model_aliases import gateway_url, is_gateway_alias, resolve_api_key
@@ -102,6 +105,8 @@ class LlmConfig:
     model_from_tenant: bool = False
     base_url_from_tenant: bool = False
     api_key_from_tenant: bool = False
+    #: ``llm_not_configured`` when the refusal is a missing tenant credential.
+    code: str = ""
 
 
 def _env_baseline() -> tuple[str, str, str | None]:
@@ -210,11 +215,15 @@ async def resolve_llm_config(db: AsyncSession, tenant_id: uuid.UUID) -> LlmConfi
         An :class:`LlmConfig`. Never raises — failures collapse to
         ``allowed=False`` with a populated ``reason``.
     """
-    env_base_url, env_model, env_key = _env_baseline()
+    env_base_url, env_model, _gateway_bearer = _env_baseline()
+    # The third baseline value is gateway auth (LITELLM_MASTER_KEY) when a
+    # gateway is configured. It is not a provider key and must not authorize
+    # a call. Provider keys come only from the tenant credential.
+    env_key = None
 
     base_url = env_base_url
     model = env_model
-    api_key = env_key
+    api_key = None
     tenant_contributed_base_url = False
     tenant_contributed_model = False
     tenant_contributed_key = False
@@ -270,13 +279,7 @@ async def resolve_llm_config(db: AsyncSession, tenant_id: uuid.UUID) -> LlmConfi
             if decrypted is not None:
                 api_key = decrypted
                 tenant_contributed_key = True
-            # A failed decrypt may use an environment key only when it
-            # belongs to this same endpoint. Otherwise the call is refused.
-
-    if not api_key:
-        inherited = deployment_key_for_saved_endpoint(base_url)
-        if inherited:
-            api_key = inherited
+            # A failed decrypt is not filled from an environment key.
 
     source = _classify_source(
         env_base_url=env_base_url,
@@ -297,7 +300,8 @@ async def resolve_llm_config(db: AsyncSession, tenant_id: uuid.UUID) -> LlmConfi
             model=final_model,
             api_key=None,
             source=source,
-            reason="no API key configured for this endpoint (neither tenant BYOK nor matching environment credentials)",
+            reason=LLM_NOT_CONFIGURED_MESSAGE,
+            code=LLM_NOT_CONFIGURED,
             model_from_tenant=tenant_contributed_model,
             base_url_from_tenant=tenant_contributed_base_url,
             api_key_from_tenant=tenant_contributed_key,

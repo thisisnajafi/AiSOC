@@ -40,6 +40,7 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.api.v1.deps import AuthUser, require_permission
@@ -55,6 +56,8 @@ from app.services.explain_rate_limit import (
     ExplainRateLimitDecision,
     get_explain_rate_limiter,
 )
+from app.services.llm_resolver import resolve_llm_config
+from app.services.llm_tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +168,13 @@ async def explain_alert(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Alert not found",
+        )
+
+    llm_cfg = await resolve_llm_config(db, current_user.tenant_id)
+    if llm_cfg.code == LLM_NOT_CONFIGURED:
+        return JSONResponse(
+            status_code=424,
+            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
         )
 
     try:

@@ -261,6 +261,26 @@ def make_chat_model(
     assert_routable(model, base_url)
     if base_url:
         params["base_url"] = base_url
+    # Gateway auth stays LITELLM_MASTER_KEY. A tenant provider key and base
+    # ride in the JSON body; LiteLLM forwards them for this request only
+    # (configurable_clientside_auth_params on each alias). A direct call to
+    # the tenant endpoint uses that key as the bearer instead.
+    provider_key = (override or {}).get("api_key")
+    if at_bundled_gateway(base_url):
+        gateway_key = resolve_api_key(model)
+        if provider_key and provider_key not in {"aisoc-no-auth", gateway_key}:
+            forwarded: dict[str, Any] = {"api_key": provider_key}
+            tenant_base = (override or {}).get("base_url")
+            if tenant_base and not at_bundled_gateway(tenant_base):
+                forwarded["api_base"] = tenant_base
+            params["extra_body"] = {**params.get("extra_body", {}), **forwarded}
+        params["api_key"] = gateway_key or "aisoc-no-auth"
+    elif provider_key:
+        params["api_key"] = provider_key
+    else:
+        # An unset key lets the client library read OPENAI_API_KEY from the
+        # process environment. That is not a tenant credential.
+        params["api_key"] = "aisoc-no-auth"
     # Direct Anthropic supports max_completion_tokens without a legacy duplicate.
     if max_tokens is not None and not direct_anthropic and _needs_legacy_max_tokens(base_url):
         # langchain-openai 1.x renders the typed `max_tokens` field onto the
@@ -282,9 +302,6 @@ def make_chat_model(
         # assignment here silently dropped the knob on exactly the
         # non-OpenAI endpoints it exists for. Caller kwargs still win last.
         params["extra_body"] = {**params.get("extra_body", {}), "max_tokens": max_tokens, **(kwargs.pop("extra_body", None) or {})}
-    api_key = (override or {}).get("api_key") or resolve_api_key(model)
-    if api_key:
-        params["api_key"] = api_key
     # Keep the response headers. The gateway reports what it resolved the
     # alias to and what the call actually cost on them, and without this flag
     # `response_metadata` has no `headers` key at all — so the cost tracker

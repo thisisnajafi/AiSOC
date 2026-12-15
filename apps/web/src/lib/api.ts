@@ -4606,6 +4606,7 @@ export interface ExplainDoneFrame {
 export interface ExplainErrorFrame {
   kind: "error";
   error: string;
+  code?: string;
 }
 
 export type ExplainStreamFrame =
@@ -6410,6 +6411,7 @@ export interface ContextualStreamFrame {
   confidence?: number;
   /** Error frame. */
   error?: string;
+  code?: string;
   /**
    * Whether asking again could succeed. `false` means the deployment has no
    * model configured, which no retry reaches — the frame used to say

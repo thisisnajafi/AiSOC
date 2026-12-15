@@ -70,7 +70,7 @@ from app.security.credential_vault import CredentialVaultError, get_vault
 from app.services import llm_health
 from app.services.llm_runtime import probe as probe_runtime
 from app.services.llm_tenant_routing import allows_unauthenticated, tenant_route
-from app.services.model_aliases import gateway_url, is_gateway_alias, resolve_api_key
+from app.services.model_aliases import gateway_url, is_gateway_alias
 
 router = APIRouter(prefix="/llm", tags=["llm"])
 
@@ -158,8 +158,10 @@ def _env_baseline() -> tuple[str, str, bool]:
         # level up.
         base_url = gateway_url() or ""
         model = model or "aisoc-summary"
-    key_set = bool(resolve_api_key(model))
-    return base_url, model, key_set
+    # Provider keys are not read from the environment. key_set is true only
+    # when a tenant credential decrypts (see tenant_llm_status). The gateway
+    # master key is authentication to LiteLLM, not a provider credential.
+    return base_url, model, False
 
 
 def _redact_base_url(base_url: str) -> str:
@@ -232,8 +234,7 @@ def _compute_status(
         policy_note = (
             "No LLM is configured. The Explain endpoint will return "
             "deterministic OCSF + MITRE summaries and skip natural-language "
-            "narration. Set OPENAI_BASE_URL + OPENAI_API_KEY (or LLM_BASE_URL "
-            "+ LLM_API_KEY) to enable LLM-backed summaries."
+            "narration. Connect GapGPT in AI Estate and save an API key."
         )
     elif airgap_enabled and not airgap_compliant:
         policy_note = (
@@ -245,8 +246,7 @@ def _compute_status(
     elif effective_path == "fallback":
         # key_set is False but base_url may be set — uncommon but possible.
         policy_note = (
-            "No usable credential is configured for this endpoint. Re-enter the tenant key or use a matching deployment route; "
-            "Explain currently falls back to deterministic summaries."
+            "No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI."
         )
     elif is_local:
         policy_note = f"LLM calls are routed to a local provider ({provider}). No external network egress is required for the Explain path."
@@ -351,8 +351,8 @@ async def tenant_llm_status(
         return _compute_status(
             base_url=env_base_url,
             model=env_model,
-            key_set=env_key_set,
-            source="environment",
+            key_set=False,
+            source="environment" if (env_base_url or env_model) else "none",
         )
 
     # Layer tenant overrides on top of env baseline. Track which fields
@@ -361,7 +361,7 @@ async def tenant_llm_status(
     tenant_contributed = False
     env_contributed = False
 
-    base_url, model, tenant_base, tenant_model, inherit_env_key = tenant_route(
+    base_url, model, tenant_base, tenant_model, _inherit_env_key = tenant_route(
         provider=cred.provider,
         base_url=cred.base_url,
         model=cred.model,
@@ -370,7 +370,8 @@ async def tenant_llm_status(
     )
     tenant_contributed = tenant_base or tenant_model
     env_contributed = (not tenant_base and bool(env_base_url)) or (not tenant_model and bool(env_model))
-    env_key_set = env_key_set and inherit_env_key
+    # Provider keys are not inherited from the environment.
+    env_key_set = False
 
     tenant_key_set = False
     if cred.api_key_vault:

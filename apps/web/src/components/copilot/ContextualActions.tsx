@@ -35,6 +35,8 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { isLlmNotConfiguredPayload } from '@/lib/llmError';
 import {
   contextualApi,
   type ContextualActionDescriptor,
@@ -84,6 +86,7 @@ export function ContextualActions({
   className,
   eyebrow,
 }: ContextualActionsProps) {
+  const { t } = useLocale();
   const { data: catalogue } = useSWR<ContextualActionsCatalogue>(
     'contextual-catalogue',
     fetchCatalogue,
@@ -162,7 +165,14 @@ export function ContextualActions({
           controller.signal,
         );
 
-        if (!response.ok || !response.body) {
+        if (!response.ok) {
+          const raw = await response.text().catch(() => '');
+          if (isLlmNotConfiguredPayload(raw)) {
+            throw new Error(t('aiEstate.connection.llmNotConfigured'));
+          }
+          throw new Error(`Agent service responded ${response.status}`);
+        }
+        if (!response.body) {
           throw new Error(`Agent service responded ${response.status}`);
         }
 
@@ -194,7 +204,11 @@ export function ContextualActions({
             }
 
             if (frame.error) {
-              setErrorMsg(frame.error);
+              setErrorMsg(
+                frame.code === 'llm_not_configured'
+                  ? t('aiEstate.connection.llmNotConfigured')
+                  : frame.error,
+              );
               continue;
             }
             if (frame.title && !headerFrame) {
@@ -231,7 +245,7 @@ export function ContextualActions({
         setStreaming(false);
       }
     },
-    [page, entityId, entity, caseId, headerFrame],
+    [page, entityId, entity, caseId, headerFrame, t],
   );
 
   // Cleanup on unmount

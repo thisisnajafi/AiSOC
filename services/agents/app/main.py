@@ -41,7 +41,7 @@ from app.playbook import PlaybookStore
 from app.playbook import sweeper as playbook_sweeper
 from app.security import session_revocation, vaid_plugin
 from app.security.tenant_scope import set_revocation_check
-from app.tools.mitre_full import embed_techniques_into_qdrant, load_attck_corpus
+from app.tools.mitre_full import load_attck_corpus
 from app.workers.business_context import BusinessContextApplier
 from app.workers.business_context import is_enabled as business_context_enabled
 from app.workers.fused_alert_consumer import FusedAlertTriageWorker, worker_enabled
@@ -105,17 +105,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("MITRE ATT&CK corpus load failed at startup", error=str(exc))
 
-    # Embed into Qdrant for RAG (only if configured)
-    qdrant_url = os.getenv("QDRANT_URL", "")
-    openai_key = os.getenv("OPENAI_API_KEY", "")
-    if qdrant_url and openai_key:
-        try:
-            await embed_techniques_into_qdrant(
-                qdrant_url=qdrant_url,
-                openai_api_key=openai_key,
-            )
-        except Exception as exc:
-            logger.warning("ATT&CK Qdrant embedding skipped", error=str(exc))
+    # Embeddings wait for a tenant AI Estate credential. Calling here with
+    # OPENAI_API_KEY produced a 401 before any tenant key existed.
+    if os.getenv("QDRANT_URL", "").strip():
+        logger.warning("ATT&CK embeddings skipped until an AI Estate credential is saved")
 
     # Warm up the investigation-ledger pool. This is best-effort: if the DB is
     # unreachable we keep running, ledger writes just become no-ops.

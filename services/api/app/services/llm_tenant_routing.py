@@ -7,8 +7,13 @@ Provider defaults are the same ones used by the BYOK connection probe.
 from __future__ import annotations
 
 import ipaddress
-import os
 from urllib.parse import urlsplit
+
+#: Stable error code when a tenant has no usable AI Estate credential.
+LLM_NOT_CONFIGURED = "llm_not_configured"
+LLM_NOT_CONFIGURED_MESSAGE = (
+    "No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI."
+)
 
 PROVIDER_DEFAULTS: dict[str, tuple[str, str]] = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
@@ -83,19 +88,16 @@ def airgap_host_allowed(hostname: str, allowlist: list[str]) -> bool:
 
 
 def deployment_key_for_saved_endpoint(base_url: str | None) -> str | None:
-    """Return the deployment key when the tenant saved GapGPT and stored no key.
+    """Provider API keys are never inherited from the process environment.
 
-    The GapGPT base URL is set on the gateway process. This process has the
-    key and an empty base URL, so endpoint equality does not inherit it.
-    Model listing uses the same host rule.
+    A saved base URL, including GapGPT, does not authorize ``OPENAI_API_KEY``,
+    ``ANTHROPIC_API_KEY``, or ``LLM_API_KEY``. The tenant credential is the
+    only provider key. ``base_url`` stays in the signature so both service
+    copies keep the same call shape.
     """
-    try:
-        host = (urlsplit(base_url or "").hostname or "").lower()
-    except ValueError:
+    if base_url is not None and not str(base_url).strip():
         return None
-    if host != "api.gapgpt.app":
-        return None
-    return os.getenv("OPENAI_API_KEY", "").strip() or os.getenv("LLM_API_KEY", "").strip() or None
+    return None
 
 
 def tenant_route(

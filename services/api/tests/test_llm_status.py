@@ -73,19 +73,20 @@ class TestNoConfiguration:
 class TestKeyHandling:
     """The key itself must never leave the process."""
 
-    def test_key_set_true_when_openai_api_key_present(self, monkeypatch: pytest.MonkeyPatch):
-        # NB: the value is intentionally fake; the assertion is that
-        # we report the *presence* of a key, not the value.
+    def test_env_openai_api_key_does_not_count_as_configured(self, monkeypatch: pytest.MonkeyPatch):
+        # A process environment key is not a tenant credential. The snapshot
+        # must not report it as set, and must not echo the value.
         monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
         snap = llm_status()
-        assert snap["key_set"] is True
-        # And the value never appears anywhere in the snapshot.
+        assert snap["key_set"] is False
+        assert snap["effective_path"] == "fallback"
         assert "sk-test-not-a-real-key" not in str(snap)
 
-    def test_key_set_true_when_llm_api_key_alias_present(self, monkeypatch: pytest.MonkeyPatch):
+    def test_env_llm_api_key_alias_does_not_count_as_configured(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("LLM_API_KEY", "anything")
         snap = llm_status()
-        assert snap["key_set"] is True
+        assert snap["key_set"] is False
+        assert snap["effective_path"] == "fallback"
 
     def test_url_credentials_are_redacted_without_changing_the_configured_route(self, monkeypatch: pytest.MonkeyPatch):
         endpoint = "https://username:url-secret@proxy.example/v1?api_key=query-secret#fragment-secret"
@@ -101,10 +102,11 @@ class TestKeyHandling:
 class TestProviderClassification:
     """``provider`` should match what the operator set, not OpenAI by default."""
 
-    def test_openai_default_when_key_set_no_base_url(self, monkeypatch: pytest.MonkeyPatch):
+    def test_openai_key_alone_is_not_a_provider(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("OPENAI_API_KEY", "x")
         snap = llm_status()
-        assert snap["provider"] == "openai"
+        assert snap["provider"] == "none"
+        assert snap["key_set"] is False
 
     def test_explicit_openai_host(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("OPENAI_API_KEY", "x")
@@ -187,7 +189,9 @@ class TestAirgapCompliance:
         snap = llm_status()
         assert snap["airgap_enabled"] is True
         assert snap["airgap_compliant"] is True
-        assert snap["effective_path"] == "live"
+        # An environment placeholder is not a saved credential, so the path
+        # stays on the rule/deterministic tier until AI Estate has a row.
+        assert snap["effective_path"] == "fallback"
         assert snap["is_local"] is True
 
     def test_airgap_on_allows_allowlisted_external_mirror(self, monkeypatch: pytest.MonkeyPatch):
@@ -201,7 +205,7 @@ class TestAirgapCompliance:
         monkeypatch.setenv("OPENAI_BASE_URL", "https://llm-mirror.acme-internal.example.com/v1")
         snap = llm_status()
         assert snap["airgap_compliant"] is True
-        assert snap["effective_path"] == "live"
+        assert snap["effective_path"] == "fallback"
         # Not classified as "local" — it's an internal SaaS mirror.
         assert snap["is_local"] is False
 
@@ -219,22 +223,23 @@ class TestAirgapCompliance:
 class TestEffectivePath:
     """``effective_path`` must mirror the explain agent's _llm_allowed semantics."""
 
-    def test_live_when_key_set_and_no_airgap(self, monkeypatch: pytest.MonkeyPatch):
+    def test_env_key_without_a_tenant_credential_stays_on_fallback(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("OPENAI_API_KEY", "x")
         snap = llm_status()
-        assert snap["effective_path"] == "live"
+        assert snap["effective_path"] == "fallback"
+        assert snap["key_set"] is False
 
     def test_fallback_when_key_unset(self, monkeypatch: pytest.MonkeyPatch):
         snap = llm_status()
         assert snap["effective_path"] == "fallback"
 
-    def test_fallback_when_key_set_but_airgap_blocks(self, monkeypatch: pytest.MonkeyPatch):
+    def test_env_key_does_not_imply_the_openai_default_under_airgap(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(airgap_module.settings, "AISOC_AIRGAPPED", True)
         monkeypatch.setenv("OPENAI_API_KEY", "x")
-        # No base_url + airgap on → would default to api.openai.com → blocked.
         snap = llm_status()
+        assert snap["provider"] == "none"
         assert snap["effective_path"] == "fallback"
-        assert snap["airgap_compliant"] is False
+        assert snap["airgap_compliant"] is True
 
 
 class TestUnauthenticatedTenantStatus:
@@ -283,7 +288,7 @@ class TestUnauthenticatedTenantStatus:
 
         assert snap["key_set"] is False
         assert snap["effective_path"] == "fallback"
-        assert "No usable credential" in str(snap["policy_note"])
+        assert "Connect GapGPT" in str(snap["policy_note"])
 
     @pytest.mark.asyncio
     async def test_no_auth_endpoint_still_obeys_airgap(self, monkeypatch: pytest.MonkeyPatch):

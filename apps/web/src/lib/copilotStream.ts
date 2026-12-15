@@ -2,8 +2,7 @@
  * Consume `/api/v1/copilot/chat/stream` NDJSON and drive a progressive reply.
  */
 
-import type { CopilotChatRequest, CopilotMessage } from '@/lib/api';
-import { copilotApi } from '@/lib/api';
+import { ApiError, copilotApi, type CopilotChatRequest, type CopilotMessage } from '@/lib/api';
 import {
   presentCopilotReply,
   type CopilotProvenance,
@@ -69,7 +68,7 @@ export async function streamCopilotChat(
   const res = await copilotApi.streamChat(req, signal);
   if (!res.ok) {
     const detail = await res.text().catch(() => res.statusText);
-    throw new Error(detail || `Copilot stream failed (${res.status})`);
+    throw new ApiError(detail || `Copilot stream failed (${res.status})`, res.status, detail);
   }
   if (!res.body) {
     throw new Error('Copilot stream returned no body');

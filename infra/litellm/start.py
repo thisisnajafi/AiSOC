@@ -1,11 +1,13 @@
 """Normalize optional environment values before the pinned LiteLLM entrypoint.
 
 Compose interpolates optional values as empty strings. LiteLLM distinguishes
-empty from absent for Bedrock endpoints, bearer tokens and AWS profiles.
-Keep the SDK's native credential/region chain by removing only blank values.
-Provider keys retain explicit empty strings for keyless compatible endpoints;
-normalize whitespace-only keys to that same value instead of unsetting them.
-No credentials are copied into the YAML or printed.
+empty from absent for region and profile settings. Remove only blank values
+of those settings so the SDK's native region chain still works.
+
+Provider API keys are dropped entirely. The tenant AI Estate credential is
+forwarded on each request; OPENAI_API_KEY, ANTHROPIC_API_KEY, and static AWS
+secrets must not authenticate the gateway. No credentials are copied into
+the YAML or printed.
 """
 
 from __future__ import annotations
@@ -15,10 +17,6 @@ import sys
 
 OPTIONAL_ENV = (
     "AISOC_LLM_API_BASE",
-    "AWS_BEARER_TOKEN_BEDROCK",
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_SESSION_TOKEN",
     "AWS_PROFILE",
     "AWS_PROFILE_NAME",
     "AWS_REGION",
@@ -27,6 +25,18 @@ OPTIONAL_ENV = (
     "AWS_CONFIG_FILE",
     "AWS_SHARED_CREDENTIALS_FILE",
     "AWS_EC2_METADATA_DISABLED",
+)
+
+# Dropped even when non-empty. These are provider credentials; the tenant
+# key is supplied per request instead.
+_DROPPED_PROVIDER_SECRETS = (
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "LLM_API_KEY",
+    "AWS_BEARER_TOKEN_BEDROCK",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
 )
 
 
@@ -76,11 +86,8 @@ def main() -> None:
     for name in OPTIONAL_ENV:
         if name in os.environ and not os.environ[name].strip():
             del os.environ[name]
-    # Provider clients accept an explicit empty key for keyless endpoints but
-    # reject an absent key. Do not turn a working custom endpoint into an error.
-    for name in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
-        if name in os.environ and not os.environ[name].strip():
-            os.environ[name] = ""
+    for name in _DROPPED_PROVIDER_SECRETS:
+        os.environ.pop(name, None)
     # Preserve the image's own CLI / optional tracing setup and signal handling.
     entrypoint = "/app/docker/prod_entrypoint.sh"
     os.execv(entrypoint, [entrypoint, *sys.argv[1:]])

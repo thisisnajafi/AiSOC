@@ -40,10 +40,12 @@ def test_blank_optional_settings_are_absent_at_proxy_start(blank):
     assert not (set(names) & env.keys())
 
 
-@pytest.mark.parametrize("blank", ["", " ", "\t\n"])
-def test_blank_provider_keys_preserve_explicit_empty_auth(blank):
-    _, env = launch({"OPENAI_API_KEY": blank, "ANTHROPIC_API_KEY": blank})
-    assert env == {"OPENAI_API_KEY": "", "ANTHROPIC_API_KEY": ""}
+@pytest.mark.parametrize("blank", ["", " ", "\t\n", "sk-fixture"])
+def test_provider_keys_are_dropped_before_proxy_start(blank):
+    _, env = launch({"OPENAI_API_KEY": blank, "ANTHROPIC_API_KEY": blank, "AWS_ACCESS_KEY_ID": blank})
+    assert "OPENAI_API_KEY" not in env
+    assert "ANTHROPIC_API_KEY" not in env
+    assert "AWS_ACCESS_KEY_ID" not in env
 
 
 def test_absent_provider_keys_are_not_created():
@@ -55,29 +57,39 @@ def test_absent_provider_keys_are_not_created():
 def test_cli_and_nonempty_settings_survive_unchanged():
     original = {
         "AISOC_LLM_API_BASE": "https://bedrock-runtime.us-east-1.amazonaws.com",
-        "AWS_BEARER_TOKEN_BEDROCK": "fixture-bearer",
         "AWS_REGION": "us-east-1",
         "AWS_PROFILE": "existing-profile",
         "AWS_CONFIG_FILE": "/root/.aws/config",
         "AWS_SHARED_CREDENTIALS_FILE": "/root/.aws/credentials",
-        "AWS_ACCESS_KEY_ID": "fixture-access",
-        "AWS_SECRET_ACCESS_KEY": "fixture-secret",
-        "AWS_SESSION_TOKEN": "fixture-session",
         "USE_DDTRACE": "true",
         "LITELLM_MASTER_KEY": "fixture-gateway",
         "OPENAI_API_KEY": "fixture-openai",
         "ANTHROPIC_API_KEY": "fixture-anthropic",
+        "AWS_ACCESS_KEY_ID": "fixture-access",
+        "AWS_SECRET_ACCESS_KEY": "fixture-secret",
+        "AWS_SESSION_TOKEN": "fixture-session",
+        "AWS_BEARER_TOKEN_BEDROCK": "fixture-bearer",
     }
     args, env = launch(original)
+    for dropped in (
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_BEARER_TOKEN_BEDROCK",
+    ):
+        assert dropped not in env
+        original.pop(dropped)
     assert env == original
     assert args == ["/app/docker/prod_entrypoint.sh", "--config", "/etc/litellm/config.yaml", "--port", "4000"]
 
 
 @pytest.mark.parametrize("disabled", ["true", "false"])
-def test_metadata_flag_is_independent_of_bearer(disabled):
+def test_metadata_flag_survives_without_a_provider_secret(disabled):
     _, env = launch({"AWS_EC2_METADATA_DISABLED": disabled, "AWS_BEARER_TOKEN_BEDROCK": "fixture-bearer"})
     assert env["AWS_EC2_METADATA_DISABLED"] == disabled
-    assert env["AWS_BEARER_TOKEN_BEDROCK"] == "fixture-bearer"
+    assert "AWS_BEARER_TOKEN_BEDROCK" not in env
 
 
 def test_instance_role_needs_no_explicit_keys_or_profile():
@@ -102,6 +114,7 @@ def test_local_default_and_provider_native_auth_are_preserved():
     for entry in cfg["model_list"]:
         assert "api_key" not in entry["litellm_params"], entry["model_name"]
         assert entry["litellm_params"]["api_base"] == "os.environ/AISOC_LLM_API_BASE"
+        assert "api_base" in entry["litellm_params"]["configurable_clientside_auth_params"]
     gateway = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]["litellm"]
     env = gateway["environment"]
     assert env["AISOC_LLM_API_BASE"] == "${AISOC_LLM_API_BASE-http://ollama:11434}"

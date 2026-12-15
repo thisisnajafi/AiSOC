@@ -23,6 +23,8 @@ export const en = {
     // purpose: the honest-state rule applies to a label as much as to a
     // panel, and "0%" over an unmeasured metric is a number nobody took.
     notMeasured: 'Not measured',
+    llmNotConfigured:
+      'Connect GapGPT in AI Estate before using AI. An administrator must save an API key.',
   },
 
   nav: {
@@ -1044,8 +1046,9 @@ export const en = {
       provider: 'Provider',
       apiKey: 'API key',
       apiKeyStored: ' (one is stored; type a new one to replace it)',
-      apiKeyHint:
-        'Leave this blank to keep the stored key, or to use the key already configured for GapGPT on this deployment.',
+      apiKeyHint: 'Leave this blank to keep the stored key.',
+      llmNotConfigured:
+        'No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI.',
       model: 'Model',
       selectModel: 'Select a model',
       loadPlaceholder: 'Load models from GapGPT',
