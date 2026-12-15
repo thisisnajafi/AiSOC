@@ -23,6 +23,8 @@ export const en = {
     // purpose: the honest-state rule applies to a label as much as to a
     // panel, and "0%" over an unmeasured metric is a number nobody took.
     notMeasured: 'Not measured',
+    copy: 'Copy',
+    copied: 'Copied',
     llmNotConfigured:
       'Connect GapGPT in AI Estate before using AI. An administrator must save an API key.',
   },
@@ -1047,8 +1049,13 @@ export const en = {
       apiKey: 'API key',
       apiKeyStored: ' (one is stored; type a new one to replace it)',
       apiKeyHint: 'Leave this blank to keep the stored key.',
-      llmNotConfigured:
-        'No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI.',
+    llmNotConfigured:
+      'No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI.',
+      llmCredentialUnreadable:
+        "A tenant LLM credential is saved, but the agents service cannot decrypt it. Set AISOC_CREDENTIAL_KEY on the agents service to the same value the API uses, then restart agents.",
+      llmConfigTitle: 'AI is not available',
+      goToAiEstate: 'Go to AI Estate',
+      askAdmin: 'Ask an admin to connect GapGPT in AI Estate',
       model: 'Model',
       selectModel: 'Select a model',
       loadPlaceholder: 'Load models from GapGPT',
@@ -1748,6 +1755,8 @@ export const en = {
     openAria: 'Open FCA AI',
     title: 'FCA AI',
     connected: 'Connected',
+    connectedWithModel: 'Connected · {model}',
+    notConnected: 'Not connected',
     unavailable: 'Copilot unavailable',
     openFull: 'Open full page',
     openFullAria: 'Open Copilot full page',

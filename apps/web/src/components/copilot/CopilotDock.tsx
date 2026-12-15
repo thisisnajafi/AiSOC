@@ -15,15 +15,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
+import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
-import { copilotApi, type CopilotMessage } from '@/lib/api';
+import { copilotApi, deploymentApi, type CopilotMessage } from '@/lib/api';
 import { presentCopilotResponse } from '@/lib/copilotReply';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { isLlmNotConfigured } from '@/lib/llmError';
+import { isLlmNotConfigured, llmStatusIsLive } from '@/lib/llmError';
+import { canWriteSettings } from '@/lib/permissions';
 import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
 import { DirArrow } from '@/components/i18n/DirArrow';
+import {
+  AI_ESTATE_HREF,
+  LlmNotConfiguredCard,
+} from '@/components/ai-estate/LlmNotConfiguredCard';
 
 /** Dock chips: the catalogue string is both the label and the sent prompt. */
 const QUICK_PROMPTS: Array<{ labelKey: string }> = [
@@ -32,16 +38,8 @@ const QUICK_PROMPTS: Array<{ labelKey: string }> = [
   { labelKey: 'copilot.dockSugHighSeverity' },
 ];
 
-/** What the dock says when the copilot could not be reached. */
-function unavailableReply(error: unknown, notConfigured: string): CopilotMessage {
-  if (isLlmNotConfigured(error)) {
-    return {
-      id: `err-${Date.now()}`,
-      role: 'assistant',
-      content: notConfigured,
-      createdAt: new Date().toISOString(),
-    };
-  }
+/** What the dock says when the copilot could not be reached (non-config errors). */
+function unavailableReply(error: unknown): CopilotMessage {
   const detail = error instanceof Error ? error.message : 'the request did not complete';
   return {
     id: `err-${Date.now()}`,
@@ -84,10 +82,16 @@ export function CopilotDock() {
    * may render is `canUseDemoData()`, a property of the build.
    */
   const [offline, setOffline] = useState(false);
+  const [configError, setConfigError] = useState<unknown>(null);
   /** Launcher hint: Windows/Linux show Ctrl; macOS shows ⌘. */
   const [shortcutHint, setShortcutHint] = useState('Ctrl J');
   const pathname = usePathname() ?? '/';
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const llmState = useSWR('copilot.llm-status', () => deploymentApi.getLlmStatus(), {
+    revalidateOnFocus: true,
+    shouldRetryOnError: false,
+  });
+  const llmLive = llmStatusIsLive(llmState.data);
 
   // Hide the dock on the dedicated /copilot page — it would just duplicate UI.
   const onCopilotPage = pathname.startsWith('/copilot');
@@ -153,20 +157,32 @@ export function CopilotDock() {
       setConversationId(res.conversationId);
       setMessages((prev) => [...prev, presentCopilotResponse(res)]);
       setOffline(false);
+      setConfigError(null);
     } catch (err) {
       // The hosted demo has no LLM behind it and says so in the reply body.
       // Everywhere else the failure is reported as a failure: an assistant
       // turn that reads like an answer is worse than no answer.
+      if (isLlmNotConfigured(err) && !canUseDemoData()) {
+        setConfigError(err);
+        setOffline(true);
+        return;
+      }
       const sample = canUseDemoData() ? demoReply(trimmed, pathname) : null;
-      setMessages((prev) => [
-        ...prev,
-        sample ?? unavailableReply(err, t('aiEstate.connection.llmNotConfigured')),
-      ]);
+      setMessages((prev) => [...prev, sample ?? unavailableReply(err)]);
       setOffline(true);
+      setConfigError(null);
     } finally {
       setSending(false);
     }
   };
+
+  const headerStatus = llmLive
+    ? t('copilot.connectedWithModel', {
+        model: (llmState.data?.model || '').trim() || '—',
+      })
+    : offline || (llmState.data !== undefined && !llmLive)
+      ? t('copilot.notConnected')
+      : t('copilot.connected');
 
   return (
     <>
@@ -226,10 +242,22 @@ export function CopilotDock() {
                   <p className="text-sm font-semibold text-fg-primary">
                     {t('copilot.title')}
                   </p>
-                  <p className="text-[11px] text-fg-muted">
-                    {offline
-                      ? t('copilot.unavailable')
-                      : t('copilot.connected')}
+                  <p className="flex flex-wrap items-center gap-1 text-[11px] text-fg-muted">
+                    <span
+                      className={clsx(
+                        'inline-block h-1.5 w-1.5 rounded-full',
+                        llmLive ? 'bg-emerald-400' : 'bg-amber-400',
+                      )}
+                    />
+                    {headerStatus}
+                    {!llmLive && canWriteSettings() ? (
+                      <Link
+                        href={AI_ESTATE_HREF}
+                        className="text-emerald-700 underline-offset-2 hover:underline [[data-theme=dark]_&]:text-emerald-300"
+                      >
+                        {t('aiEstate.connection.goToAiEstate')}
+                      </Link>
+                    ) : null}
                   </p>
                 </div>
               </div>
@@ -343,7 +371,7 @@ export function CopilotDock() {
                   {sending && (
                     <li className="flex justify-start">
                       <div className="rounded-2xl bg-surface-card px-3 py-2 ring-1 ring-surface-border">
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1" aria-label="Assistant is typing">
                           {[0, 1, 2].map((i) => (
                             <motion.span
                               key={i}
@@ -360,6 +388,11 @@ export function CopilotDock() {
                       </div>
                     </li>
                   )}
+                  {configError != null && !sending ? (
+                    <li role="status">
+                      <LlmNotConfiguredCard error={configError} />
+                    </li>
+                  ) : null}
                 </ul>
               )}
             </div>

@@ -21,9 +21,10 @@ Resolution rules (must match the agents resolver exactly)
     environment are not credentials.
 2.  Look up the enabled ``tenant_llm_credentials`` row. Hosted providers
     use their own default endpoint/model when the tenant leaves them blank.
-    The API key is the decrypted tenant credential only. A missing or
-    undecryptable key is ``llm_not_configured`` unless the saved row is an
-    explicit local endpoint that allows no authentication.
+    The API key is the decrypted tenant credential only. A missing key is
+    ``llm_not_configured``; an undecryptable saved key is
+    ``llm_credential_unreadable``. Local/custom endpoints that allow no
+    authentication remain an exception when no vault token is stored.
 3.  Apply air-gap policy: when ``AISOC_AIRGAPPED`` is on, only allow
     base URLs permitted by the private-host / explicit-allowlist policy.
 4.  Return an :class:`LlmConfig` describing whether a live call is
@@ -52,6 +53,8 @@ from app.models.llm_credential import TenantLlmCredential
 from app.security.credential_vault import CredentialVaultError, get_vault
 from app.services.llm_credential_transport import is_unroutable
 from app.services.llm_tenant_routing import (
+    LLM_CREDENTIAL_UNREADABLE,
+    LLM_CREDENTIAL_UNREADABLE_MESSAGE,
     LLM_NOT_CONFIGURED,
     LLM_NOT_CONFIGURED_MESSAGE,
     allows_unauthenticated,
@@ -105,7 +108,7 @@ class LlmConfig:
     model_from_tenant: bool = False
     base_url_from_tenant: bool = False
     api_key_from_tenant: bool = False
-    #: ``llm_not_configured`` when the refusal is a missing tenant credential.
+    #: ``llm_not_configured`` or ``llm_credential_unreadable`` when refused.
     code: str = ""
 
 
@@ -148,14 +151,14 @@ def _airgap_blocks(base_url: str) -> tuple[bool, str]:
 def _decrypt_vault_token(vault_token: str, tenant_id: uuid.UUID) -> str | None:
     """Decrypt a stored ``vault:v1:<base64>`` token; ``None`` on failure.
 
-    The vault may be unconfigured on operator boxes that haven't
-    migrated to BYOK yet (``AISOC_CREDENTIAL_KEY`` not set) — log
-    once and fall back rather than treating it as an error.
+    A missing or mismatched ``AISOC_CREDENTIAL_KEY`` means the saved
+    tenant credential is unreadable — callers surface
+    ``llm_credential_unreadable``, not an environment provider-key fallback.
     """
     try:
         vault = get_vault()
     except CredentialVaultError as exc:
-        logger.warning(
+        logger.error(
             "explain.llm_resolve_vault_disabled tenant=%s reason=%s",
             tenant_id,
             exc,
@@ -164,7 +167,7 @@ def _decrypt_vault_token(vault_token: str, tenant_id: uuid.UUID) -> str | None:
     try:
         return vault.decrypt(vault_token)
     except CredentialVaultError as exc:
-        logger.warning(
+        logger.error(
             "explain.llm_resolve_decrypt_failed tenant=%s error=%s",
             tenant_id,
             exc,
@@ -279,7 +282,21 @@ async def resolve_llm_config(db: AsyncSession, tenant_id: uuid.UUID) -> LlmConfi
             if decrypted is not None:
                 api_key = decrypted
                 tenant_contributed_key = True
-            # A failed decrypt is not filled from an environment key.
+            else:
+                final_base = base_url or _DEFAULT_OPENAI_BASE
+                final_model = model or _DEFAULT_OPENAI_MODEL
+                return LlmConfig(
+                    allowed=False,
+                    base_url=final_base,
+                    model=final_model,
+                    api_key=None,
+                    source="tenant",
+                    reason=LLM_CREDENTIAL_UNREADABLE_MESSAGE,
+                    code=LLM_CREDENTIAL_UNREADABLE,
+                    model_from_tenant=tenant_contributed_model,
+                    base_url_from_tenant=tenant_contributed_base_url,
+                    api_key_from_tenant=False,
+                )
 
     source = _classify_source(
         env_base_url=env_base_url,

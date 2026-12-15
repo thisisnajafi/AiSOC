@@ -136,8 +136,8 @@ async def _reply_with_saved_model(
     from app.security.llm_resolver import resolve_llm_config
 
     saved = await resolve_llm_config(str(tenant_id))
-    if saved.code == "llm_not_configured":
-        return _fallback_reply("llm_not_configured"), "template", "llm_not_configured", None
+    if saved.code in {"llm_not_configured", "llm_credential_unreadable"}:
+        return _fallback_reply(saved.code), "template", saved.code, None
     with bind_saved_model(saved):
         return await _get_openai_reply(history, message, reads=reads, context=context)
 
@@ -187,6 +187,10 @@ def _fallback_reply(reason: str, *, model: str | None = None, detail: str | None
         from app.llm.tenant_routing import LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
 
         return LLM_NOT_CONFIGURED_MESSAGE
+    if reason == "llm_credential_unreadable":
+        from app.llm.tenant_routing import LLM_CREDENTIAL_UNREADABLE_MESSAGE  # noqa: PLC0415
+
+        return LLM_CREDENTIAL_UNREADABLE_MESSAGE
     if reason == NO_MODEL:
         return (
             "I can't answer this: no language model is configured for this deployment.\n\n"
@@ -240,6 +244,10 @@ def _notice_for(reason: str | None) -> str | None:
         from app.llm.tenant_routing import LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
 
         return LLM_NOT_CONFIGURED_MESSAGE
+    if reason == "llm_credential_unreadable":
+        from app.llm.tenant_routing import LLM_CREDENTIAL_UNREADABLE_MESSAGE  # noqa: PLC0415
+
+        return LLM_CREDENTIAL_UNREADABLE_MESSAGE
     if reason == NO_MODEL:
         return "No language model is configured, so nothing answered this question. This is not analysis of your environment."
     if reason == CALL_FAILED:
@@ -486,14 +494,25 @@ async def chat(
     reply_text, reply_source, reply_reason, length_notice = await _reply_with_saved_model(
         tenant_id, history, req.message, reads=reads, context=req.context
     )
-    if reply_reason == "llm_not_configured":
+    if reply_reason in {"llm_not_configured", "llm_credential_unreadable"}:
         from fastapi.responses import JSONResponse  # noqa: PLC0415
 
-        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
+        from app.llm.tenant_routing import (  # noqa: PLC0415
+            LLM_CREDENTIAL_UNREADABLE,
+            LLM_CREDENTIAL_UNREADABLE_MESSAGE,
+            LLM_NOT_CONFIGURED,
+            LLM_NOT_CONFIGURED_MESSAGE,
+        )
 
+        code = reply_reason
+        message = (
+            LLM_CREDENTIAL_UNREADABLE_MESSAGE
+            if code == LLM_CREDENTIAL_UNREADABLE
+            else LLM_NOT_CONFIGURED_MESSAGE
+        )
         return JSONResponse(
             status_code=424,
-            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
+            content={"code": code if code in {LLM_NOT_CONFIGURED, LLM_CREDENTIAL_UNREADABLE} else LLM_NOT_CONFIGURED, "message": message},
         )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
     notice = _notice_for(reply_reason)
@@ -578,14 +597,25 @@ async def chat_stream(
     reply_text, reply_source, reply_reason, length_notice = await _reply_with_saved_model(
         tenant_id, history, req.message, reads=reads, context=req.context
     )
-    if reply_reason == "llm_not_configured":
+    if reply_reason in {"llm_not_configured", "llm_credential_unreadable"}:
         from fastapi.responses import JSONResponse  # noqa: PLC0415
 
-        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
+        from app.llm.tenant_routing import (  # noqa: PLC0415
+            LLM_CREDENTIAL_UNREADABLE,
+            LLM_CREDENTIAL_UNREADABLE_MESSAGE,
+            LLM_NOT_CONFIGURED,
+            LLM_NOT_CONFIGURED_MESSAGE,
+        )
 
+        code = reply_reason
+        message = (
+            LLM_CREDENTIAL_UNREADABLE_MESSAGE
+            if code == LLM_CREDENTIAL_UNREADABLE
+            else LLM_NOT_CONFIGURED_MESSAGE
+        )
         return JSONResponse(
             status_code=424,
-            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
+            content={"code": code if code in {LLM_NOT_CONFIGURED, LLM_CREDENTIAL_UNREADABLE} else LLM_NOT_CONFIGURED, "message": message},
         )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
     notice = _notice_for(reply_reason)

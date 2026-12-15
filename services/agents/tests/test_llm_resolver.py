@@ -594,6 +594,9 @@ class TestResolveWithTenant:
         assert cfg.base_url == "http://tenant-llm.example/v1"
         assert cfg.model == "tenant-model"
         assert cfg.source == "tenant"
+        assert cfg.code == "llm_credential_unreadable"
+        assert "AISOC_CREDENTIAL_KEY" in cfg.reason
+        assert cfg.code != "llm_not_configured"
 
     @pytest.mark.asyncio
     async def test_vault_disabled_does_not_forward_env_key_to_another_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -623,6 +626,9 @@ class TestResolveWithTenant:
         assert cfg.api_key is None
         assert cfg.base_url == "http://tenant-llm.example/v1"
         assert cfg.source == "tenant"
+        assert cfg.code == "llm_credential_unreadable"
+        assert cfg.code != "llm_not_configured"
+        assert "sk-env-fallback" not in (cfg.reason or "")
 
     @pytest.mark.asyncio
     async def test_no_tenant_row_uses_env_baseline(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -856,4 +862,37 @@ class TestEstateCredentialOnly:
         assert cfg.allowed is True
         assert cfg.api_key == "sk-tenant"
         assert cfg.base_url == "https://api.gapgpt.app/v1"
+        assert cfg.model == "gpt-4o-mini"
         assert cfg.api_key != "sk-env-must-not-be-used"
+
+    @pytest.mark.asyncio
+    async def test_gapgpt_custom_row_decrypts_with_shared_vault_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Encrypt like the API vault, resolve like agents — same AISOC_CREDENTIAL_KEY."""
+        from cryptography.fernet import Fernet as _Fernet  # noqa: PLC0415
+
+        key = _Fernet.generate_key()
+        monkeypatch.setenv("AISOC_CREDENTIAL_KEY", key.decode("ascii"))
+        monkeypatch.delenv("AISOC_CREDENTIAL_KEY_ROTATION_FROM", raising=False)
+        _reset_vault()
+
+        # Same token format the API CredentialVault writes (vault:v1:…).
+        from app.security.credential_vault import get_vault  # noqa: PLC0415
+
+        vault = get_vault()
+        assert vault is not None
+        ciphertext = vault.encrypt("sk-gapgpt-test")
+        row = {
+            "provider": "custom",
+            "base_url": "https://api.gapgpt.app/v1",
+            "model": "claude-haiku-4-5",
+            "api_key_vault": ciphertext,
+            "settings": {},
+            "enabled": True,
+        }
+        _stub_ledger(monkeypatch, _make_pool_with_row(row))
+        cfg = await _import_resolver().resolve_llm_config("tenant-a")
+        assert cfg.allowed is True
+        assert cfg.api_key == "sk-gapgpt-test"
+        assert cfg.base_url == "https://api.gapgpt.app/v1"
+        assert cfg.model == "claude-haiku-4-5"
+        assert cfg.code == ""

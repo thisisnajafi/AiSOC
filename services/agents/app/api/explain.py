@@ -776,13 +776,13 @@ async def explain(req: ExplainRequest, request: Request, principal: ScopedPrinci
     # effect (env / tenant / fallback). The resolver is async-safe and
     # already falls back to env-only if the database or vault is down.
     llm_config = await resolve_llm_config(req.tenant_id)
-    if llm_config.code == "llm_not_configured":
+    if llm_config.code in {"llm_not_configured", "llm_credential_unreadable"}:
         # One NDJSON frame and a non-500 status. The drawer reads `code`
-        # without treating a missing credential as an internal failure.
+        # without treating a missing/unreadable credential as an internal failure.
         body = _frame(
             {
                 "kind": "error",
-                "code": "llm_not_configured",
+                "code": llm_config.code,
                 "error": llm_config.reason,
             }
         )

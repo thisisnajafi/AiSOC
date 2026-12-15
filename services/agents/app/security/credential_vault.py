@@ -172,10 +172,10 @@ _vault_state: dict[str, object] = {"singleton": None, "warned_missing_key": Fals
 def get_vault() -> CredentialVault | None:
     """Return the process-wide vault, lazily constructed from env vars.
 
-    Returns ``None`` (with a single warning log line per process) when
-    ``AISOC_CREDENTIAL_KEY`` is missing. Callers should treat that as
-    "BYOK decryption not configured" and fall through to the environment
-    baseline rather than failing the request.
+    Returns ``None`` (with a single error log line per process) when
+    ``AISOC_CREDENTIAL_KEY`` is missing. Callers must treat that as
+    "tenant BYOK ciphertext cannot be read" — there is no environment
+    provider-key fallback.
     """
     if _vault_state["singleton"] is not None:
         return _vault_state["singleton"]  # type: ignore[return-value]
@@ -185,10 +185,12 @@ def get_vault() -> CredentialVault | None:
         primary = (os.getenv("AISOC_CREDENTIAL_KEY") or "").strip().encode("ascii")
         if not primary:
             if not _vault_state["warned_missing_key"]:
-                logger.warning(
-                    "AISOC_CREDENTIAL_KEY not set; tenant LLM BYOK overrides "
-                    "will be ignored and explain will use the environment "
-                    "baseline only"
+                logger.error(
+                    "AISOC_CREDENTIAL_KEY not set; tenant LLM BYOK credentials "
+                    "cannot be decrypted. Copilot, explain, triage and hunt will "
+                    "return llm_credential_unreadable for tenants that have a "
+                    "saved AI Estate credential. Pass the same key the API uses "
+                    "into the agents service environment."
                 )
                 _vault_state["warned_missing_key"] = True
             return None

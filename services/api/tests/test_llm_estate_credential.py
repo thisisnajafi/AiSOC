@@ -64,3 +64,24 @@ async def test_saved_credential_is_the_key_for_the_request(monkeypatch: pytest.M
     assert cfg.api_key == "sk-tenant"
     assert cfg.base_url == "https://api.gapgpt.app/v1"
     assert cfg.api_key != "sk-env-must-not-be-used"
+
+
+@pytest.mark.asyncio
+async def test_unreadable_saved_credential_is_not_llm_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A vault token that cannot be decrypted is llm_credential_unreadable."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+    monkeypatch.setattr(llm_resolver, "_decrypt_vault_token", lambda *_: None)
+    row = SimpleNamespace(
+        provider="custom",
+        base_url="https://api.gapgpt.app/v1",
+        model="claude-haiku-4-5",
+        api_key_vault="vault:v1:opaque",
+        enabled=True,
+    )
+    cfg = await llm_resolver.resolve_llm_config(database(row), uuid.uuid4())
+    assert cfg.allowed is False
+    assert cfg.code == "llm_credential_unreadable"
+    assert cfg.code != "llm_not_configured"
+    assert cfg.api_key is None
+    assert "AISOC_CREDENTIAL_KEY" in cfg.reason
+    assert "sk-env-must-not-be-used" not in cfg.reason

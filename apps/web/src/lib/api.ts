@@ -7242,6 +7242,11 @@ export interface LlmStatus {
   recent_failures: number;
   /** Operator-readable summary of the window, including what to do about it. */
   recent_note: string;
+  /**
+   * Where the resolved values came from: ``environment``, ``tenant``,
+   * ``mixed``, or ``none``. Optional for older payloads.
+   */
+  source?: string;
 }
 
 // ─── BYOK per-tenant LLM credentials (WS-H2) ────────────────────────────────

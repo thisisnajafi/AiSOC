@@ -22,6 +22,8 @@ export const fa: Translation<Messages> = {
     export: 'خروجی',
     unknown: 'نامشخص',
     notMeasured: 'اندازه‌گیری نشده',
+    copy: 'کپی',
+    copied: 'کپی شد',
     llmNotConfigured:
       'برای استفاده از AI، GapGPT را در AI Estate وصل کنید. یک مدیر باید API key را ذخیره کند.',
   },
@@ -1011,6 +1013,11 @@ export const fa: Translation<Messages> = {
       apiKeyHint: 'خالی بگذارید تا کلید ذخیره‌شده بماند.',
       llmNotConfigured:
         'برای این سازمان هیچ اعتبارنامه LLM ذخیره نشده است. پیش از استفاده از AI، GapGPT را در AI Estate متصل کنید.',
+      llmCredentialUnreadable:
+        'یک اعتبارنامه LLM برای این سازمان ذخیره شده، اما سرویس agents نمی‌تواند آن را بخواند. AISOC_CREDENTIAL_KEY را روی سرویس agents با همان مقدار API تنظیم کنید و agents را restart کنید.',
+      llmConfigTitle: 'AI در دسترس نیست',
+      goToAiEstate: 'رفتن به AI Estate',
+      askAdmin: 'از یک مدیر بخواهید GapGPT را در AI Estate متصل کند',
       model: 'مدل',
       selectModel: 'یک مدل انتخاب کنید',
       loadPlaceholder: 'مدل‌ها را از GapGPT بارگذاری کنید',
@@ -1965,6 +1972,8 @@ export const fa: Translation<Messages> = {
     openAria: 'باز کردن FCA AI',
     title: 'FCA AI',
     connected: 'متصل',
+    connectedWithModel: 'متصل · {model}',
+    notConnected: 'متصل نیست',
     unavailable: 'Copilot در دسترس نیست',
     openFull: 'باز کردن صفحه کامل',
     openFullAria: 'باز کردن صفحه کامل Copilot',
