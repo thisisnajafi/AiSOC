@@ -617,6 +617,7 @@ function EntityChip({ entity }: { entity: RelatedEntity }) {
  * hidden and an honest empty state when nothing matches.
  */
 function ResponseRunbooksSection({ alertId }: { alertId: string }) {
+  const { t } = useLocale();
   const { data, error } = useSWR(
     ['alerts', alertId, 'runbooks'] as const,
     () => alertsApi.runbooks(alertId),
@@ -625,17 +626,13 @@ function ResponseRunbooksSection({ alertId }: { alertId: string }) {
 
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Response runbooks" count={data?.chunks.length} />
+      <SectionHeader title={t('rail.responseRunbooks')} count={data?.chunks.length} />
       {error ? (
-        <p className="text-xs text-gray-500">
-          The knowledge base didn&apos;t answer, so no runbook match is shown.
-        </p>
+        <p className="text-xs text-gray-500">{t('rail.runbooksKbFailed')}</p>
       ) : !data ? (
-        <p className="text-xs text-gray-600">Matching runbooks…</p>
+        <p className="text-xs text-gray-600">{t('rail.runbooksMatching')}</p>
       ) : data.chunks.length === 0 ? (
-        <p className="text-xs text-gray-500">
-          No runbook, playbook or SOP in the library matches this alert.
-        </p>
+        <p className="text-xs text-gray-500">{t('rail.runbooksEmpty')}</p>
       ) : (
         <>
           <ol className="space-y-2.5">
@@ -645,20 +642,27 @@ function ResponseRunbooksSection({ alertId }: { alertId: string }) {
                 className="rounded border border-gray-800/60 bg-gray-900/40 p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-gray-200 truncate" title={c.title}>
+                  <p
+                    className="text-xs font-medium text-gray-200 truncate"
+                    title={c.title}
+                    dir="auto"
+                  >
                     {c.title}
                   </p>
-                  <span className="shrink-0 text-[10px] font-mono text-gray-500 uppercase">
+                  <span className="shrink-0 text-[10px] font-mono text-gray-500 uppercase" dir="ltr">
                     {c.doc_kind}
                     {c.score != null && ` · ${c.score.toFixed(2)}`}
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-gray-400 whitespace-pre-wrap line-clamp-6">
+                <p className="mt-1.5 text-xs text-gray-400 whitespace-pre-wrap line-clamp-6" dir="auto">
                   {c.content}
                 </p>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-gray-600">
-                    chunk {c.chunk_index + 1}/{c.chunk_total}
+                  <span className="text-[10px] text-gray-600" dir="ltr">
+                    {t('rail.runbooksChunk', {
+                      index: c.chunk_index + 1,
+                      total: c.chunk_total,
+                    })}
                   </span>
                   {c.source_url && (
                     <a
@@ -667,7 +671,7 @@ function ResponseRunbooksSection({ alertId }: { alertId: string }) {
                       rel="noreferrer"
                       className="text-[10px] text-blue-400 hover:text-blue-300"
                     >
-                      open source document
+                      {t('rail.runbooksOpenSource')}
                     </a>
                   )}
                 </div>
@@ -676,7 +680,10 @@ function ResponseRunbooksSection({ alertId }: { alertId: string }) {
           </ol>
           {data.query && (
             <p className="mt-2 text-[10px] text-gray-600">
-              Matched on: <span className="font-mono">{data.query}</span>
+              {t('rail.runbooksMatchedOn')}{' '}
+              <span className="font-mono" dir="ltr">
+                {data.query}
+              </span>
             </p>
           )}
         </>
@@ -720,6 +727,7 @@ function TimelineBrush({
   brushedId: string | null;
   onBrush: (id: string | null) => void;
 }) {
+  const { t } = useLocale();
   const parsed = events
     .map((event) => ({ event, at: new Date(event.timestamp).getTime() }))
     .filter((entry) => Number.isFinite(entry.at));
@@ -731,7 +739,8 @@ function TimelineBrush({
     <div
       className="relative mb-3 h-6"
       role="group"
-      aria-label="Event timeline — hover or focus a point to highlight its row"
+      aria-label={t('rail.timelineBrushAria')}
+      dir="ltr"
     >
       <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gray-700/70" />
       {parsed.map(({ event, at }) => {
@@ -757,7 +766,7 @@ function TimelineBrush({
                 ? 'scale-125 border-blue-300 bg-blue-400 shadow-glow-brand-sm'
                 : 'border-gray-600 bg-gray-700 hover:border-blue-400/70 hover:bg-blue-500/50',
             )}
-            style={{ left: `${((at - min) / span) * 94 + 3}%` }}
+            style={{ insetInlineStart: `${((at - min) / span) * 94 + 3}%` }}
           />
         );
       })}

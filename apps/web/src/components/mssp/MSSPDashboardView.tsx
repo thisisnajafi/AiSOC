@@ -31,13 +31,6 @@ import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type TenantFilter = 'all' | 'critical' | 'sla' | 'no-connectors';
 
-const FILTERS: { key: TenantFilter; label: string; hint: string }[] = [
-  { key: 'all', label: 'All', hint: 'Every tenant in the portfolio' },
-  { key: 'critical', label: 'Critical alerts', hint: 'At least one open critical alert' },
-  { key: 'sla', label: 'SLA breached', hint: 'At least one case past its SLA' },
-  { key: 'no-connectors', label: 'No connectors', hint: 'No data source connected' },
-];
-
 function matches(tenant: PortfolioTenant, filter: TenantFilter): boolean {
   switch (filter) {
     case 'all':
@@ -62,13 +55,6 @@ function formatMinutes(value: number | null): string {
   return `${(value / 60).toFixed(1)}h`;
 }
 
-function formatTimestamp(value: string | null): string {
-  if (!value) return 'No events yet';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleString();
-}
-
 const SEVERITY_STYLES: Record<string, string> = {
   critical: 'bg-red-500/20 text-red-300',
   high: 'bg-orange-500/20 text-orange-300',
@@ -83,101 +69,6 @@ function connectorTone(tenant: PortfolioTenant): string {
   if (tenant.connectors.stale > 0) return 'text-amber-400';
   return 'text-green-400';
 }
-
-/** Portfolio grid columns for the shared virtualized table (Phase 2). */
-const PORTFOLIO_COLUMNS: VirtualColumn<PortfolioTenant>[] = [
-  {
-    key: 'tenant',
-    header: 'Tenant',
-    sortValue: (t) => t.name.toLowerCase(),
-    accessor: (t) => (
-      <span className="font-medium text-white">
-        {t.name}
-        {!t.is_active && <span className="ml-2 text-xs text-gray-500">(inactive)</span>}
-        {t.synthetic_alerts > 0 && (
-          <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-300">
-            {t.synthetic_alerts} seeded
-          </span>
-        )}
-      </span>
-    ),
-  },
-  {
-    key: 'open_alerts',
-    header: 'Open alerts',
-    width: '110px',
-    align: 'right',
-    sortValue: (t) => t.open_alerts,
-    accessor: (t) => <span className="text-gray-300">{t.open_alerts}</span>,
-  },
-  {
-    key: 'critical',
-    header: 'Critical',
-    width: '90px',
-    align: 'right',
-    sortValue: (t) => t.critical_alerts,
-    accessor: (t) => (
-      <span className={clsx('font-medium', t.critical_alerts > 0 ? 'text-red-400' : 'text-gray-500')}>
-        {t.critical_alerts}
-      </span>
-    ),
-  },
-  {
-    key: 'untriaged',
-    header: 'Untriaged',
-    width: '100px',
-    align: 'right',
-    sortValue: (t) => t.untriaged_alerts,
-    accessor: (t) => <span className="text-gray-300">{t.untriaged_alerts}</span>,
-  },
-  {
-    key: 'open_cases',
-    header: 'Open cases',
-    width: '110px',
-    align: 'right',
-    sortValue: (t) => t.open_cases,
-    accessor: (t) => <span className="text-gray-300">{t.open_cases}</span>,
-  },
-  {
-    key: 'past_sla',
-    header: 'Past SLA',
-    width: '100px',
-    align: 'right',
-    sortValue: (t) => t.sla_breached_cases,
-    accessor: (t) => (
-      <span className={clsx(t.sla_breached_cases > 0 ? 'text-amber-400' : 'text-gray-500')}>
-        {t.sla_breached_cases}
-      </span>
-    ),
-  },
-  {
-    key: 'mttr',
-    header: 'MTTR',
-    width: '90px',
-    align: 'right',
-    sortValue: (t) => t.mttr_minutes ?? -1,
-    accessor: (t) => <span className="text-gray-300">{formatMinutes(t.mttr_minutes)}</span>,
-  },
-  {
-    key: 'connectors',
-    header: 'Connectors',
-    width: '110px',
-    align: 'right',
-    sortValue: (t) => (t.connectors.total === 0 ? -1 : t.connectors.healthy / t.connectors.total),
-    accessor: (t) => (
-      <span className={connectorTone(t)}>
-        {t.connectors.total === 0 ? 'None' : `${t.connectors.healthy}/${t.connectors.total}`}
-      </span>
-    ),
-  },
-  {
-    key: 'last_event',
-    header: 'Last event',
-    width: '180px',
-    sortValue: (t) => t.last_event_at ?? '',
-    accessor: (t) => <span className="text-gray-400">{formatTimestamp(t.last_event_at)}</span>,
-  },
-];
 
 /**
  * CSV of exactly the rows on screen, built from data already in memory.
@@ -209,24 +100,24 @@ function downloadCsv(rows: PortfolioTenant[]): void {
     const text = String(value);
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  const body = rows.map((t) =>
+  const body = rows.map((row) =>
     [
-      t.name,
-      t.slug,
-      t.is_active,
-      t.open_alerts,
-      t.critical_alerts,
-      t.high_alerts,
-      t.untriaged_alerts,
-      t.synthetic_alerts,
-      t.open_cases,
-      t.sla_breached_cases,
-      t.mttr_minutes,
-      t.connectors.total,
-      t.connectors.healthy,
-      t.connectors.stale,
-      t.connectors.error,
-      t.last_event_at,
+      row.name,
+      row.slug,
+      row.is_active,
+      row.open_alerts,
+      row.critical_alerts,
+      row.high_alerts,
+      row.untriaged_alerts,
+      row.synthetic_alerts,
+      row.open_cases,
+      row.sla_breached_cases,
+      row.mttr_minutes,
+      row.connectors.total,
+      row.connectors.healthy,
+      row.connectors.stale,
+      row.connectors.error,
+      row.last_event_at,
     ]
       .map(escape)
       .join(','),
@@ -242,25 +133,146 @@ function downloadCsv(rows: PortfolioTenant[]): void {
   URL.revokeObjectURL(url);
 }
 
-function summaryCards(portfolio: Portfolio): { label: string; value: string; hint?: string }[] {
-  const s = portfolio.summary;
-  return [
-    { label: 'Tenants', value: String(s.tenants), hint: `${s.tenants_active} active` },
-    { label: 'Open alerts', value: String(s.open_alerts), hint: `${s.critical_alerts} critical, ${s.high_alerts} high` },
-    { label: 'Untriaged', value: String(s.untriaged_alerts), hint: 'Awaiting a first verdict' },
-    { label: 'Open cases', value: String(s.open_cases), hint: `${s.sla_breached_cases} past SLA` },
-    { label: 'MTTR', value: formatMinutes(s.mttr_minutes), hint: 'Cases closed in the last 30 days' },
-    {
-      label: 'Connectors',
-      value: `${s.connectors_healthy}/${s.connectors_total}`,
-      hint: s.connectors_total === 0 ? 'None connected' : `${s.connectors_stale} stale, ${s.connectors_error} error`,
-    },
-  ];
-}
-
 export default function MSSPDashboardView() {
   const { t } = useLocale();
   const [filter, setFilter] = useState<TenantFilter>('all');
+
+  const filters = useMemo(
+    () =>
+      [
+        { key: 'all' as const, label: t('mssp.filterAll'), hint: t('mssp.filterAllHint') },
+        {
+          key: 'critical' as const,
+          label: t('mssp.filterCritical'),
+          hint: t('mssp.filterCriticalHint'),
+        },
+        { key: 'sla' as const, label: t('mssp.filterSla'), hint: t('mssp.filterSlaHint') },
+        {
+          key: 'no-connectors' as const,
+          label: t('mssp.filterNoConnectors'),
+          hint: t('mssp.filterNoConnectorsHint'),
+        },
+      ] satisfies { key: TenantFilter; label: string; hint: string }[],
+    [t],
+  );
+
+  const formatTimestamp = (value: string | null): string => {
+    if (!value) return t('mssp.noEventsYet');
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '—';
+    return parsed.toLocaleString();
+  };
+
+  const portfolioColumns = useMemo<VirtualColumn<PortfolioTenant>[]>(
+    () => [
+      {
+        key: 'tenant',
+        header: t('mssp.colTenant'),
+        sortValue: (row) => row.name.toLowerCase(),
+        accessor: (row) => (
+          <span className="font-medium text-white" dir="auto">
+            {row.name}
+            {!row.is_active && (
+              <span className="ms-2 text-xs text-gray-500">{t('mssp.inactive')}</span>
+            )}
+            {row.synthetic_alerts > 0 && (
+              <span className="ms-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-300">
+                {t('mssp.seeded', { n: row.synthetic_alerts })}
+              </span>
+            )}
+          </span>
+        ),
+      },
+      {
+        key: 'open_alerts',
+        header: t('mssp.colOpenAlerts'),
+        width: '110px',
+        align: 'right',
+        sortValue: (row) => row.open_alerts,
+        accessor: (row) => <span className="text-gray-300">{row.open_alerts}</span>,
+      },
+      {
+        key: 'critical',
+        header: t('mssp.colCritical'),
+        width: '90px',
+        align: 'right',
+        sortValue: (row) => row.critical_alerts,
+        accessor: (row) => (
+          <span
+            className={clsx(
+              'font-medium',
+              row.critical_alerts > 0 ? 'text-red-400' : 'text-gray-500',
+            )}
+          >
+            {row.critical_alerts}
+          </span>
+        ),
+      },
+      {
+        key: 'untriaged',
+        header: t('mssp.colUntriaged'),
+        width: '100px',
+        align: 'right',
+        sortValue: (row) => row.untriaged_alerts,
+        accessor: (row) => <span className="text-gray-300">{row.untriaged_alerts}</span>,
+      },
+      {
+        key: 'open_cases',
+        header: t('mssp.colOpenCases'),
+        width: '110px',
+        align: 'right',
+        sortValue: (row) => row.open_cases,
+        accessor: (row) => <span className="text-gray-300">{row.open_cases}</span>,
+      },
+      {
+        key: 'past_sla',
+        header: t('mssp.colPastSla'),
+        width: '100px',
+        align: 'right',
+        sortValue: (row) => row.sla_breached_cases,
+        accessor: (row) => (
+          <span className={clsx(row.sla_breached_cases > 0 ? 'text-amber-400' : 'text-gray-500')}>
+            {row.sla_breached_cases}
+          </span>
+        ),
+      },
+      {
+        key: 'mttr',
+        header: t('mssp.colMttr'),
+        width: '90px',
+        align: 'right',
+        sortValue: (row) => row.mttr_minutes ?? -1,
+        accessor: (row) => (
+          <span className="text-gray-300">{formatMinutes(row.mttr_minutes)}</span>
+        ),
+      },
+      {
+        key: 'connectors',
+        header: t('mssp.colConnectors'),
+        width: '110px',
+        align: 'right',
+        sortValue: (row) =>
+          row.connectors.total === 0 ? -1 : row.connectors.healthy / row.connectors.total,
+        accessor: (row) => (
+          <span className={connectorTone(row)}>
+            {row.connectors.total === 0
+              ? t('mssp.none')
+              : `${row.connectors.healthy}/${row.connectors.total}`}
+          </span>
+        ),
+      },
+      {
+        key: 'last_event',
+        header: t('mssp.colLastEvent'),
+        width: '180px',
+        sortValue: (row) => row.last_event_at ?? '',
+        accessor: (row) => (
+          <span className="text-gray-400">{formatTimestamp(row.last_event_at)}</span>
+        ),
+      },
+    ],
+    [t],
+  );
 
   // No `fallbackData`: supplying it disables SWR revalidation, so a placeholder
   // becomes what the view permanently shows rather than a first paint.
@@ -276,9 +288,54 @@ export default function MSSPDashboardView() {
   );
 
   const tenants = useMemo(() => portfolio?.tenants ?? [], [portfolio]);
-  const visible = useMemo(() => tenants.filter((t) => matches(t, filter)), [tenants, filter]);
+  const visible = useMemo(() => tenants.filter((row) => matches(row, filter)), [tenants, filter]);
 
   const notAMember = portfolioError instanceof ApiError && portfolioError.status === 403;
+
+  const summaryCards = (p: Portfolio): { label: string; value: string; hint?: string }[] => {
+    const s = p.summary;
+    return [
+      {
+        label: t('mssp.summaryTenants'),
+        value: String(s.tenants),
+        hint: t('mssp.summaryTenantsHint', { n: s.tenants_active }),
+      },
+      {
+        label: t('mssp.summaryOpenAlerts'),
+        value: String(s.open_alerts),
+        hint: t('mssp.summaryOpenAlertsHint', {
+          critical: s.critical_alerts,
+          high: s.high_alerts,
+        }),
+      },
+      {
+        label: t('mssp.summaryUntriaged'),
+        value: String(s.untriaged_alerts),
+        hint: t('mssp.summaryUntriagedHint'),
+      },
+      {
+        label: t('mssp.summaryOpenCases'),
+        value: String(s.open_cases),
+        hint: t('mssp.summaryOpenCasesHint', { n: s.sla_breached_cases }),
+      },
+      {
+        label: t('mssp.summaryMttr'),
+        value: formatMinutes(s.mttr_minutes),
+        hint: t('mssp.summaryMttrHint'),
+      },
+      {
+        label: t('mssp.summaryConnectors'),
+        value: `${s.connectors_healthy}/${s.connectors_total}`,
+        hint:
+          s.connectors_total === 0
+            ? t('mssp.summaryNoneConnected')
+            : t('mssp.summaryConnectorsHint', {
+                stale: s.connectors_stale,
+                error: s.connectors_error,
+              }),
+      },
+    ];
+  };
 
   const header = (
     <div>
@@ -323,7 +380,7 @@ export default function MSSPDashboardView() {
       <div className="space-y-8 p-6 max-w-7xl mx-auto">
         {header}
         <p className="text-sm text-gray-500" role="status">
-          Loading portfolio…
+          {t('mssp.loadingPortfolio')}
         </p>
       </div>
     );
@@ -337,8 +394,7 @@ export default function MSSPDashboardView() {
 
       {portfolio.summary.synthetic_alerts > 0 && (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm text-amber-300">
-          {portfolio.summary.synthetic_alerts} seeded demo alert(s) are counted separately and excluded from the
-          figures above.
+          {t('mssp.seededBanner', { n: portfolio.summary.synthetic_alerts })}
         </p>
       )}
 
@@ -356,7 +412,7 @@ export default function MSSPDashboardView() {
         <div className="px-5 py-4 border-b border-gray-800/60 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-white">{t('mssp.tenantsHeading')}</h2>
           <div className="flex items-center gap-3">
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <button
                 key={f.key}
                 type="button"
@@ -377,7 +433,7 @@ export default function MSSPDashboardView() {
               onClick={() => downloadCsv(visible)}
               className="text-sm px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 text-white transition-colors"
             >
-              Export CSV
+              {t('mssp.exportCsv')}
             </button>
           </div>
         </div>
@@ -387,27 +443,27 @@ export default function MSSPDashboardView() {
             icon={EmptyStateIcons.shield}
             title={
               portfolio.portfolio_wide
-                ? 'This organisation manages no tenants yet'
-                : 'You have not been granted access to any tenants'
+                ? t('mssp.orgNoTenantsTitle')
+                : t('mssp.grantNoTenantsTitle')
             }
             description={
               portfolio.portfolio_wide
-                ? 'Once a tenant accepts an invitation from this organisation, its posture appears here.'
-                : 'Your role reaches only the tenants explicitly granted to you, and none have been. An organisation owner can grant them from their settings.'
+                ? t('mssp.orgNoTenantsHint')
+                : t('mssp.grantNoTenantsHint')
             }
           />
         ) : visible.length === 0 ? (
           <EmptyState
             icon={EmptyStateIcons.shield}
             title={t('mssp.noMatchTitle')}
-            description="Every tenant in the portfolio is outside the selected filter."
+            description={t('mssp.noMatchHint')}
             action={
               <button
                 type="button"
                 onClick={() => setFilter('all')}
                 className="rounded-lg bg-gray-800 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
               >
-                Show all tenants
+                {t('mssp.showAllTenants')}
               </button>
             }
           />
@@ -416,12 +472,17 @@ export default function MSSPDashboardView() {
              primitive — an MSSP with hundreds of children scrolls smoothly,
              every numeric column sorts, and keyboard rows come free. */
           <VirtualDataTable<PortfolioTenant>
-            ariaLabel="Tenant portfolio"
-            columns={PORTFOLIO_COLUMNS}
+            ariaLabel={t('mssp.tableAria')}
+            columns={portfolioColumns}
             data={visible}
-            rowKey={(t) => t.tenant_id}
+            rowKey={(row) => row.tenant_id}
             height={Math.min(560, Math.max(visible.length, 3) * 44 + 8)}
             showDensityToggle={visible.length > 10}
+            densityLabel={t('virtualTable.density')}
+            densityComfortableLabel={t('virtualTable.comfortable')}
+            densityCompactLabel={t('virtualTable.compact')}
+            rowsAriaTemplate={t('virtualTable.rowsAria')}
+            emptyMessage={t('virtualTable.noData')}
             className="[&>div]:rounded-none [&>div]:border-0"
           />
         )}
@@ -434,19 +495,19 @@ export default function MSSPDashboardView() {
         {alertsError ? (
           <ErrorState
             title={t('mssp.alertsLoadFailed')}
-            description="The alert feed did not answer. No placeholder is being shown in its place."
+            description={t('mssp.alertsLoadFailedHint')}
             error={alertsError}
             className="m-5"
           />
         ) : !alerts ? (
           <p className="px-5 py-6 text-sm text-gray-500" role="status">
-            Loading alerts…
+            {t('mssp.loadingAlerts')}
           </p>
         ) : alerts.length === 0 ? (
           <EmptyState
             icon={EmptyStateIcons.alert}
             title={t('mssp.noAlertsTitle')}
-            description="No tenant in this portfolio has an open alert right now."
+            description={t('mssp.noAlertsHint')}
           />
         ) : (
           <ul className="divide-y divide-gray-800/40">
@@ -460,11 +521,19 @@ export default function MSSPDashboardView() {
                 >
                   {a.severity}
                 </span>
-                <Link href={`/alerts/${a.alert_id}`} className="text-sm text-gray-200 hover:text-white truncate">
+                <Link
+                  href={`/alerts/${a.alert_id}`}
+                  className="text-sm text-gray-200 hover:text-white truncate"
+                  dir="auto"
+                >
                   {a.title}
                 </Link>
-                <span className="ml-auto text-xs text-gray-500 shrink-0">{a.tenant_name}</span>
-                <span className="text-xs text-gray-600 shrink-0">{formatTimestamp(a.event_time ?? a.created_at)}</span>
+                <span className="ms-auto text-xs text-gray-500 shrink-0" dir="auto">
+                  {a.tenant_name}
+                </span>
+                <span className="text-xs text-gray-600 shrink-0">
+                  {formatTimestamp(a.event_time ?? a.created_at)}
+                </span>
               </li>
             ))}
           </ul>

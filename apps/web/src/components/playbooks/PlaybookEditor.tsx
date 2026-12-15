@@ -27,6 +27,7 @@ import type { Playbook, PlaybookStep, StepType } from './types';
 import { STEP_TYPE_META } from './stepColors';
 import { AUTHORABLE_STEP_TYPES, defaultParamsFor } from './stepSchemas';
 import { ContextualActions } from '@/components/copilot/ContextualActions';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { useHistoryState } from '@/hooks/useHistoryState';
 import { apiFetch, authedFetcher } from '@/lib/api';
 
@@ -104,6 +105,7 @@ const EMPTY_PLAYBOOK: Playbook = {
 };
 
 export function PlaybookEditor({ playbookId }: PlaybookEditorProps) {
+  const { t } = useLocale();
   const router = useRouter();
   const isNew = playbookId === 'new';
 
@@ -371,9 +373,9 @@ export function PlaybookEditor({ playbookId }: PlaybookEditorProps) {
           <button
             onClick={() => setShowPreview(true)}
             className="text-xs px-3 py-1.5 rounded border border-purple-800 text-purple-300 hover:bg-purple-900/30 transition-colors"
-            title="Dry-run this draft — unsaved edits included — on a chosen past alert's context"
+            title={t('playbooks.previewVsAlertTitle')}
           >
-            Preview vs alert
+            {t('playbooks.previewVsAlert')}
           </button>
           <button
             onClick={handleRun}

@@ -66,6 +66,17 @@ export interface VirtualDataTableProps<T> {
   ariaLabel: string;
   /** Rows rendered beyond the viewport on each side. */
   overscan?: number;
+  /** Density toolbar label (defaults to English "Density"). */
+  densityLabel?: string;
+  /** Label for the comfortable density option. */
+  densityComfortableLabel?: string;
+  /** Label for the compact density option. */
+  densityCompactLabel?: string;
+  /**
+   * Template for the scroll body's aria-label. `{label}` is replaced with
+   * `ariaLabel`. Defaults to the English keyboard hint.
+   */
+  rowsAriaTemplate?: string;
 }
 
 const ROW_HEIGHT: Record<VirtualDensity, number> = {
@@ -90,8 +101,8 @@ const CELL_PAD: Record<VirtualDensity, string> = {
 
 function alignClass(align?: 'left' | 'center' | 'right'): string {
   if (align === 'center') return 'text-center justify-center';
-  if (align === 'right') return 'text-right justify-end';
-  return 'text-left justify-start';
+  if (align === 'right') return 'text-end justify-end';
+  return 'text-start justify-start';
 }
 
 export function VirtualDataTable<T>({
@@ -110,6 +121,10 @@ export function VirtualDataTable<T>({
   stickyFirstColumn = false,
   ariaLabel,
   overscan = 12,
+  densityLabel = 'Density',
+  densityComfortableLabel = 'comfortable',
+  densityCompactLabel = 'compact',
+  rowsAriaTemplate = '{label} rows. Use arrow keys or J and K to move, Enter to open.',
 }: VirtualDataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [densityState, setDensityState] = useState<VirtualDensity>('comfortable');
@@ -246,9 +261,14 @@ export function VirtualDataTable<T>({
       {showDensityToggle && (
         <div className="flex items-center justify-end gap-1 pb-2">
           <span className="text-[11px] uppercase tracking-wider text-gray-500">
-            Density
+            {densityLabel}
           </span>
-          {(['comfortable', 'compact'] as const).map((option) => (
+          {(
+            [
+              ['comfortable', densityComfortableLabel],
+              ['compact', densityCompactLabel],
+            ] as const
+          ).map(([option, label]) => (
             <button
               key={option}
               type="button"
@@ -261,7 +281,7 @@ export function VirtualDataTable<T>({
                   : 'text-gray-500 hover:bg-gray-800/60 hover:text-gray-300',
               ].join(' ')}
             >
-              {option}
+              {label}
             </button>
           ))}
         </div>
@@ -296,7 +316,7 @@ export function VirtualDataTable<T>({
                     CELL_PAD[density],
                     alignClass(column.align),
                     stickyFirstColumn && columnIndex === 0
-                      ? 'sticky left-0 z-20 bg-gray-900/95'
+                      ? 'sticky start-0 z-20 bg-gray-900/95'
                       : '',
                   ].join(' ')}
                 >
@@ -325,7 +345,7 @@ export function VirtualDataTable<T>({
           ref={scrollRef}
           role="rowgroup"
           tabIndex={0}
-          aria-label={`${ariaLabel} rows. Use arrow keys or J and K to move, Enter to open.`}
+          aria-label={rowsAriaTemplate.replace('{label}', ariaLabel)}
           onKeyDown={onKeyDown}
           className="overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
           style={{ height }}
@@ -363,7 +383,7 @@ export function VirtualDataTable<T>({
                       onRowClick?.(row);
                     }}
                     className={[
-                      'absolute left-0 top-0 grid w-full border-b border-gray-800/40 transition-colors',
+                      'absolute start-0 top-0 grid w-full border-b border-gray-800/40 transition-colors',
                       onRowClick ? 'cursor-pointer' : '',
                       isSelected
                         ? 'bg-blue-500/10'
@@ -386,7 +406,7 @@ export function VirtualDataTable<T>({
                           CELL_PAD[density],
                           alignClass(column.align),
                           stickyFirstColumn && columnIndex === 0
-                            ? 'sticky left-0 z-10 bg-inherit'
+                            ? 'sticky start-0 z-10 bg-inherit'
                             : '',
                         ].join(' ')}
                       >
@@ -434,7 +454,7 @@ export function VirtualDataTable<T>({
                           CELL_PAD[density],
                           alignClass(column.align),
                           stickyFirstColumn && columnIndex === 0
-                            ? 'sticky left-0 z-10 bg-inherit'
+                            ? 'sticky start-0 z-10 bg-inherit'
                             : '',
                         ].join(' ')}
                       >

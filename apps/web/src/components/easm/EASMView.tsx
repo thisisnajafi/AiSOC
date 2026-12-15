@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { VirtualDataTable, type VirtualColumn } from '@aisoc/ui';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
@@ -28,12 +28,12 @@ interface Certificate {
   status: 'valid' | 'expiring' | 'expired';
 }
 
-const RISK_CONFIG: Record<RiskLevel, { label: string; className: string }> = {
-  critical: { label: 'Critical', className: 'text-red-400 bg-red-500/10 border-red-500/20' },
-  high: { label: 'High', className: 'text-orange-400 bg-orange-500/10 border-orange-500/20' },
-  medium: { label: 'Medium', className: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20' },
-  low: { label: 'Low', className: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
-  info: { label: 'Info', className: 'text-gray-400 bg-gray-500/10 border-gray-500/20' },
+const RISK_CLASS: Record<RiskLevel, string> = {
+  critical: 'text-red-400 bg-red-500/10 border-red-500/20',
+  high: 'text-orange-400 bg-orange-500/10 border-orange-500/20',
+  medium: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+  low: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+  info: 'text-gray-400 bg-gray-500/10 border-gray-500/20',
 };
 
 const STATUS_COLOR: Record<Asset['status'], string> = {
@@ -46,14 +46,6 @@ const CERT_STATUS_COLOR: Record<Certificate['status'], string> = {
   valid: 'text-green-400 bg-green-500/10 border-green-500/20',
   expiring: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
   expired: 'text-red-400 bg-red-500/10 border-red-500/20',
-};
-
-const TYPE_LABELS: Record<AssetType, string> = {
-  domain: 'Domain',
-  ip: 'IP Address',
-  cert: 'Certificate',
-  subdomain: 'Subdomain',
-  service: 'Service',
 };
 
 const MOCK_ASSETS: Asset[] = [
@@ -85,103 +77,7 @@ const SUMMARY = {
   riskScore: 72,
 };
 
-// Column contracts for the shared virtualized grid (UI program Phase 2).
 const RISK_ORDER: Record<RiskLevel, number> = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
-
-const ASSET_COLUMNS: VirtualColumn<Asset>[] = [
-  {
-    key: 'asset',
-    header: 'Asset',
-    sortValue: (a) => a.asset,
-    accessor: (a) => <span className="font-mono text-xs text-gray-200">{a.asset}</span>,
-  },
-  {
-    key: 'type',
-    header: 'Type',
-    width: '130px',
-    sortValue: (a) => a.type,
-    accessor: (a) => <span className="text-xs text-gray-400">{TYPE_LABELS[a.type]}</span>,
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    width: '120px',
-    sortValue: (a) => a.status,
-    accessor: (a) => (
-      <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', STATUS_COLOR[a.status])}>
-        {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
-      </span>
-    ),
-  },
-  {
-    key: 'risk',
-    header: 'Risk',
-    width: '110px',
-    sortValue: (a) => RISK_ORDER[a.risk],
-    accessor: (a) => (
-      <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', RISK_CONFIG[a.risk].className)}>
-        {RISK_CONFIG[a.risk].label}
-      </span>
-    ),
-  },
-  {
-    key: 'lastSeen',
-    header: 'Last Seen',
-    width: '120px',
-    accessor: (a) => <span className="text-xs text-gray-500">{a.lastSeen}</span>,
-  },
-];
-
-const CERT_COLUMNS: VirtualColumn<Certificate>[] = [
-  {
-    key: 'domain',
-    header: 'Domain',
-    sortValue: (c) => c.domain,
-    accessor: (c) => <span className="font-mono text-xs text-gray-200">{c.domain}</span>,
-  },
-  {
-    key: 'issuer',
-    header: 'Issuer',
-    width: '150px',
-    sortValue: (c) => c.issuer,
-    accessor: (c) => <span className="text-xs text-gray-400">{c.issuer}</span>,
-  },
-  {
-    key: 'expiry',
-    header: 'Expiry Date',
-    width: '130px',
-    sortValue: (c) => c.expiryDate,
-    accessor: (c) => <span className="text-xs text-gray-400">{c.expiryDate}</span>,
-  },
-  {
-    key: 'remaining',
-    header: 'Days Remaining',
-    width: '150px',
-    sortValue: (c) => c.daysRemaining,
-    accessor: (c) => (
-      <span
-        className={clsx(
-          'text-xs font-medium',
-          c.daysRemaining <= 0 ? 'text-red-400' : c.daysRemaining <= 30 ? 'text-amber-400' : 'text-green-400',
-        )}
-      >
-        {c.daysRemaining <= 0 ? `${Math.abs(c.daysRemaining)}d overdue` : `${c.daysRemaining}d`}
-      </span>
-    ),
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    width: '110px',
-    sortValue: (c) => c.status,
-    accessor: (c) => (
-      <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', CERT_STATUS_COLOR[c.status])}>
-        {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
-      </span>
-    ),
-  },
-];
-
 
 /**
  * Honest state for a surface that has no backend yet.
@@ -209,6 +105,158 @@ function NotYetWired({ title, description }: { title: string; description: strin
 export function EASMView() {
   const { t } = useLocale();
   const [assetFilter, setAssetFilter] = useState<Asset['status'] | 'all'>('all');
+
+  const typeLabels: Record<AssetType, string> = useMemo(
+    () => ({
+      domain: t('easm.typeDomain'),
+      ip: t('easm.typeIp'),
+      cert: t('easm.typeCert'),
+      subdomain: t('easm.typeSubdomain'),
+      service: t('easm.typeService'),
+    }),
+    [t],
+  );
+
+  const statusLabels: Record<Asset['status'], string> = useMemo(
+    () => ({
+      healthy: t('easm.statusHealthy'),
+      warning: t('easm.statusWarning'),
+      critical: t('easm.statusCritical'),
+    }),
+    [t],
+  );
+
+  const certStatusLabels: Record<Certificate['status'], string> = useMemo(
+    () => ({
+      valid: t('easm.certValid'),
+      expiring: t('easm.certExpiring'),
+      expired: t('easm.certExpired'),
+    }),
+    [t],
+  );
+
+  const assetColumns: VirtualColumn<Asset>[] = useMemo(
+    () => [
+      {
+        key: 'asset',
+        header: t('easm.colAsset'),
+        sortValue: (a) => a.asset,
+        accessor: (a) => (
+          <span className="font-mono text-xs text-gray-200" dir="ltr">
+            {a.asset}
+          </span>
+        ),
+      },
+      {
+        key: 'type',
+        header: t('easm.colType'),
+        width: '130px',
+        sortValue: (a) => a.type,
+        accessor: (a) => <span className="text-xs text-gray-400">{typeLabels[a.type]}</span>,
+      },
+      {
+        key: 'status',
+        header: t('easm.colStatus'),
+        width: '120px',
+        sortValue: (a) => a.status,
+        accessor: (a) => (
+          <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', STATUS_COLOR[a.status])}>
+            {statusLabels[a.status]}
+          </span>
+        ),
+      },
+      {
+        key: 'risk',
+        header: t('easm.colRisk'),
+        width: '110px',
+        sortValue: (a) => RISK_ORDER[a.risk],
+        accessor: (a) => (
+          <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', RISK_CLASS[a.risk])}>
+            {t(`severity.${a.risk}`)}
+          </span>
+        ),
+      },
+      {
+        key: 'lastSeen',
+        header: t('easm.colLastSeen'),
+        width: '120px',
+        accessor: (a) => (
+          <span className="text-xs text-gray-500" dir="auto">
+            {a.lastSeen}
+          </span>
+        ),
+      },
+    ],
+    [t, typeLabels, statusLabels],
+  );
+
+  const certColumns: VirtualColumn<Certificate>[] = useMemo(
+    () => [
+      {
+        key: 'domain',
+        header: t('easm.colDomain'),
+        sortValue: (c) => c.domain,
+        accessor: (c) => (
+          <span className="font-mono text-xs text-gray-200" dir="ltr">
+            {c.domain}
+          </span>
+        ),
+      },
+      {
+        key: 'issuer',
+        header: t('easm.colIssuer'),
+        width: '150px',
+        sortValue: (c) => c.issuer,
+        accessor: (c) => (
+          <span className="text-xs text-gray-400" dir="auto">
+            {c.issuer}
+          </span>
+        ),
+      },
+      {
+        key: 'expiry',
+        header: t('easm.colExpiry'),
+        width: '130px',
+        sortValue: (c) => c.expiryDate,
+        accessor: (c) => (
+          <span className="text-xs text-gray-400" dir="ltr">
+            {c.expiryDate}
+          </span>
+        ),
+      },
+      {
+        key: 'remaining',
+        header: t('easm.colDaysRemaining'),
+        width: '150px',
+        sortValue: (c) => c.daysRemaining,
+        accessor: (c) => (
+          <span
+            className={clsx(
+              'text-xs font-medium',
+              c.daysRemaining <= 0 ? 'text-red-400' : c.daysRemaining <= 30 ? 'text-amber-400' : 'text-green-400',
+            )}
+            dir="ltr"
+          >
+            {c.daysRemaining <= 0
+              ? t('easm.daysOverdue', { n: Math.abs(c.daysRemaining) })
+              : `${c.daysRemaining}d`}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: t('easm.colStatus'),
+        width: '110px',
+        sortValue: (c) => c.status,
+        accessor: (c) => (
+          <span className={clsx('rounded border px-2 py-0.5 text-xs font-medium', CERT_STATUS_COLOR[c.status])}>
+            {certStatusLabels[c.status]}
+          </span>
+        ),
+      },
+    ],
+    [t, certStatusLabels],
+  );
 
   // No discovery backend exists for this surface yet, so everything below is
   // seeded sample data. It stays in the hosted demo and is withheld elsewhere
@@ -257,7 +305,9 @@ export function EASMView() {
           },
         ].map((card) => (
           <div key={card.key} className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
-            <p className={clsx('text-2xl font-bold', card.color)}>{card.value}</p>
+            <p className={clsx('text-2xl font-bold', card.color)} dir="ltr">
+              {card.value}
+            </p>
             <p className="text-xs text-gray-500 mt-0.5">{card.label}</p>
           </div>
         ))}
@@ -312,7 +362,7 @@ export function EASMView() {
         ) : (
           <VirtualDataTable<Asset>
             ariaLabel={t('easm.assetDiscovery')}
-            columns={ASSET_COLUMNS}
+            columns={assetColumns}
             data={filteredAssets}
             rowKey={(asset) => asset.id}
             height={Math.min(480, Math.max(filteredAssets.length, 3) * 44 + 8)}
@@ -329,7 +379,7 @@ export function EASMView() {
         </div>
         <VirtualDataTable<Certificate>
           ariaLabel={t('easm.certMonitor')}
-          columns={CERT_COLUMNS}
+          columns={certColumns}
           data={MOCK_CERTIFICATES}
           rowKey={(cert) => cert.id}
           height={Math.min(360, Math.max(MOCK_CERTIFICATES.length, 3) * 44 + 8)}

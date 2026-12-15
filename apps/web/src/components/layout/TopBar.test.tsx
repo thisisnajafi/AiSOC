@@ -114,9 +114,13 @@ describe('account menu (#2150)', () => {
     vi.spyOn(authApi, 'currentUser').mockReturnValue(ACCOUNT);
     renderTopBar();
 
-    expect(await screen.findByRole('button', { name: `Account menu for ${ACCOUNT.email}` })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: translate('fa', 'topBar.accountMenuFor', { email: ACCOUNT.email }),
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText('DH')).toBeInTheDocument();
-    expect(screen.queryByText('SOC Analyst')).not.toBeInTheDocument();
+    expect(screen.queryByText(translate('fa', 'topBar.socAnalyst'))).not.toBeInTheDocument();
     expect(screen.queryByText('SO')).not.toBeInTheDocument();
   });
 
@@ -124,17 +128,24 @@ describe('account menu (#2150)', () => {
     vi.spyOn(authApi, 'currentUser').mockReturnValue(ACCOUNT);
     renderTopBar();
 
-    const trigger = await screen.findByRole('button', { name: `Account menu for ${ACCOUNT.email}` });
+    const trigger = await screen.findByRole('button', {
+      name: translate('fa', 'topBar.accountMenuFor', { email: ACCOUNT.email }),
+    });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('menu', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: translate('fa', 'topBar.account') })).toBeInTheDocument();
     expect(screen.getByText(ACCOUNT.email)).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('menuitem', { name: translate('fa', 'nav.settings') })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
 
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('menu', { name: 'Account' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('menu', { name: translate('fa', 'topBar.account') }),
+    ).not.toBeInTheDocument();
   });
 
   it('signs out: server revocation first, then a full navigation to /login', async () => {
@@ -144,8 +155,12 @@ describe('account menu (#2150)', () => {
     vi.stubGlobal('location', { ...window.location, assign });
     renderTopBar();
 
-    await userEvent.click(await screen.findByRole('button', { name: `Account menu for ${ACCOUNT.email}` }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: translate('fa', 'topBar.accountMenuFor', { email: ACCOUNT.email }),
+      }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: translate('fa', 'topBar.signOut') }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
     expect(logout).toHaveBeenCalledTimes(1);
@@ -159,8 +174,12 @@ describe('account menu (#2150)', () => {
     vi.stubGlobal('location', { ...window.location, assign });
     renderTopBar();
 
-    await userEvent.click(await screen.findByRole('button', { name: `Account menu for ${ACCOUNT.email}` }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: translate('fa', 'topBar.accountMenuFor', { email: ACCOUNT.email }),
+      }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: translate('fa', 'topBar.signOut') }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
   });
@@ -169,8 +188,12 @@ describe('account menu (#2150)', () => {
     vi.spyOn(authApi, 'currentUser').mockReturnValue(null);
     renderTopBar();
 
-    expect(await screen.findByRole('button', { name: 'Account menu' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    expect(screen.getByText('Not signed in')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: translate('fa', 'topBar.accountMenu') }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: translate('fa', 'topBar.accountMenu') }),
+    );
+    expect(screen.getByText(translate('fa', 'topBar.notSignedIn'))).toBeInTheDocument();
   });
 });

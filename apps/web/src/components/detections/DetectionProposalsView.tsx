@@ -68,13 +68,16 @@ function fmtPct(n?: number): string {
  * "everything was rejected".
  */
 function ProposalMetricsStrip() {
+  const { t } = useLocale();
   const { data, error } = useSWR('detection-proposal-metrics', () =>
     detectionProposalsApi.metrics(),
   );
   if (error) {
     return (
       <div className="rounded-lg border border-gray-800 bg-gray-900/40 px-4 py-3 text-xs text-gray-500">
-        Proposal metrics unavailable ({String((error as Error).message ?? error)}).
+        {t('detectionProposals.metricsUnavailable', {
+          error: String((error as Error).message ?? error),
+        })}
       </div>
     );
   }
@@ -83,39 +86,54 @@ function ProposalMetricsStrip() {
   const acc = data.acceptance;
   const lat = data.decision_latency_hours;
   const noise = data.backtest_noise;
+  const notMeasured = t('detectionProposals.notMeasured');
 
   const tile = (label: string, value: string, sub: string) => (
     <div className="flex-1 min-w-[160px] rounded-lg border border-gray-800 bg-gray-900/40 px-4 py-3">
       <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold text-gray-100">{value}</div>
-      <div className="text-[11px] text-gray-500">{sub}</div>
+      <div className="mt-0.5 text-lg font-semibold text-gray-100" dir="auto">
+        {value}
+      </div>
+      <div className="text-[11px] text-gray-500" dir="auto">
+        {sub}
+      </div>
     </div>
   );
 
   return (
     <div className="flex flex-wrap gap-3" data-testid="proposal-metrics">
       {tile(
-        'Acceptance',
-        acc.rate === null ? 'not measured' : fmtPct(acc.rate),
+        t('detectionProposals.metricAcceptance'),
+        acc.rate === null ? notMeasured : fmtPct(acc.rate),
         acc.rate === null
           ? acc.not_measured ?? ''
-          : `${acc.accepted} accepted / ${acc.decided} decided`,
+          : t('detectionProposals.acceptedDecided', {
+              accepted: acc.accepted,
+              decided: acc.decided,
+            }),
       )}
       {tile(
-        'Decision latency',
-        lat.median === null ? 'not measured' : `${lat.median}h median`,
+        t('detectionProposals.metricDecisionLatency'),
+        lat.median === null ? notMeasured : t('detectionProposals.medianHours', { n: lat.median }),
         lat.median === null
           ? lat.not_measured ?? ''
-          : `p90 ${lat.p90}h over ${lat.decided} decided`,
+          : t('detectionProposals.p90Over', { p90: lat.p90 ?? '', decided: lat.decided }),
       )}
       {tile(
-        'Backtest noise',
-        noise.median_hit_rate === null ? 'not measured' : fmtPct(noise.median_hit_rate),
+        t('detectionProposals.metricBacktestNoise'),
+        noise.median_hit_rate === null ? notMeasured : fmtPct(noise.median_hit_rate),
         noise.median_hit_rate === null
           ? noise.not_measured ?? ''
-          : `median would-fire rate · max ${fmtPct(noise.max_hit_rate ?? undefined)} · ${noise.proposals_with_backtest} backtested`,
+          : t('detectionProposals.backtestSummary', {
+              max: fmtPct(noise.max_hit_rate ?? undefined),
+              n: noise.proposals_with_backtest,
+            }),
       )}
-      {tile('Gap → proposal', 'not measured', data.gap_to_proposal.not_measured)}
+      {tile(
+        t('detectionProposals.metricGapToProposal'),
+        notMeasured,
+        data.gap_to_proposal.not_measured,
+      )}
     </div>
   );
 }
@@ -126,17 +144,31 @@ function ProposalMetricsStrip() {
  * rule are different authorities.
  */
 function CoverageGapsPanel() {
+  const { t } = useLocale();
   const { data, error } = useSWR('detection-coverage-gaps', () =>
     detectionProposalsApi.coverageGaps(8),
   );
   if (error) {
     return (
       <div className="rounded-lg border border-gray-800 bg-gray-900/40 px-4 py-3 text-xs text-gray-500">
-        Coverage gaps unavailable ({String((error as Error).message ?? error)}).
+        {t('detectionProposals.gapsUnavailable', {
+          error: String((error as Error).message ?? error),
+        })}
       </div>
     );
   }
   if (!data) return <Skeleton className="h-20 w-full" />;
+
+  const gapsRankedLabel =
+    data.total_gaps === 1 && data.connected_connectors.length === 1
+      ? t('detectionProposals.gapsRankedOne', {
+          gaps: data.total_gaps,
+          sources: data.connected_connectors.length,
+        })
+      : t('detectionProposals.gapsRanked', {
+          gaps: data.total_gaps,
+          sources: data.connected_connectors.length,
+        });
 
   return (
     <div
@@ -145,16 +177,14 @@ function CoverageGapsPanel() {
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium text-gray-200">
-          Where your connected sources lack rules
+          {t('detectionProposals.gapsTitle')}
         </h2>
-        <span className="text-[11px] text-gray-500">
-          {data.total_gaps} gap{data.total_gaps === 1 ? '' : 's'} ranked over{' '}
-          {data.connected_connectors.length} connected source
-          {data.connected_connectors.length === 1 ? '' : 's'}
-        </span>
+        <span className="text-[11px] text-gray-500">{gapsRankedLabel}</span>
       </div>
       {data.gaps.length === 0 ? (
-        <p className="mt-2 text-xs text-gray-500">{data.note}</p>
+        <p className="mt-2 text-xs text-gray-500" dir="auto">
+          {data.note}
+        </p>
       ) : (
         <ul className="mt-2 divide-y divide-gray-800/60">
           {data.gaps.map((g) => (
@@ -162,19 +192,29 @@ function CoverageGapsPanel() {
               key={`${g.connector_id}:${g.family}:${g.kind}`}
               className="flex items-start gap-3 py-2"
             >
-              <span className="mt-0.5 rounded bg-gray-800 px-1.5 py-0.5 text-[10px] text-gray-300">
+              <span
+                className="mt-0.5 rounded bg-gray-800 px-1.5 py-0.5 text-[10px] text-gray-300"
+                dir="ltr"
+              >
                 {g.product}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-sm text-gray-200">{g.family}</div>
-                <div className="text-[11px] text-gray-500">{g.reason}</div>
+                <div className="text-sm text-gray-200" dir="auto">
+                  {g.family}
+                </div>
+                <div className="text-[11px] text-gray-500" dir="auto">
+                  {g.reason}
+                </div>
               </div>
               <Link
                 href="/detection/new"
                 className="shrink-0 rounded border border-blue-800 px-2 py-1 text-[11px] text-blue-300 hover:bg-blue-900/30"
-                title={`Open the rule editor. This gap: ${g.product} / ${g.family}.`}
+                title={t('detectionProposals.openRuleEditorTitle', {
+                  product: g.product,
+                  family: g.family,
+                })}
               >
-                Open rule editor
+                {t('detectionProposals.openRuleEditor')}
               </Link>
             </li>
           ))}
@@ -212,9 +252,7 @@ export function DetectionProposalsView() {
     const positives = (p.positive_fixtures ?? []) as Array<Record<string, unknown>>;
     const negatives = (p.negative_fixtures ?? []) as Array<Record<string, unknown>>;
     if (positives.length === 0) {
-      toast.error(
-        'This proposal carries no positive fixtures, so there is nothing to prove it fires on. Add one before approving.',
-      );
+      toast.error(t('detectionProposals.toastNoFixtures'));
       return false;
     }
     try {
@@ -225,9 +263,7 @@ export function DetectionProposalsView() {
       return true;
     } catch (err) {
       console.warn('Candidate-rule evaluation failed', err);
-      toast.error(
-        'The candidate rule did not pass its own fixtures: it must fire on every positive and stay silent on every negative.',
-      );
+      toast.error(t('detectionProposals.toastEvalFailed'));
       return false;
     }
   };
@@ -244,11 +280,15 @@ export function DetectionProposalsView() {
     }
     try {
       await detectionProposalsApi.decide(p.id, { decision });
-      toast.success(decision === 'approve' ? 'Approved' : 'Rejected');
+      toast.success(
+        decision === 'approve'
+          ? t('detectionProposals.toastApproved')
+          : t('detectionProposals.toastRejected'),
+      );
       mutate();
     } catch (err) {
       console.warn(`Decide ${decision} failed`, err);
-      toast.error(`Could not ${decision} proposal`);
+      toast.error(t('detectionProposals.toastDecideFailed', { decision }));
     }
   };
 
@@ -261,24 +301,24 @@ export function DetectionProposalsView() {
       if (result?.github_pr_url) {
         toast.success(
           <span>
-            Promoted to active rule —{' '}
+            {t('detectionProposals.toastPromotedPr')}{' '}
             <a
               href={result.github_pr_url}
               target="_blank"
               rel="noopener noreferrer"
               className="underline"
             >
-              Open PR
+              {t('detectionProposals.openPr')}
             </a>
           </span>,
         );
       } else {
-        toast.success('Promoted to active rule');
+        toast.success(t('detectionProposals.toastPromoted'));
       }
       mutate();
     } catch (err) {
       console.warn('Promote failed', err);
-      toast.error('Promote blocked — check eval gate');
+      toast.error(t('detectionProposals.toastPromoteBlocked'));
     }
   };
 
@@ -438,7 +478,9 @@ export function DetectionProposalsView() {
                               : 'text-red-300',
                           )}
                         >
-                          {p.eval_result.passed ? 'PASS' : 'FAIL'}
+                          {p.eval_result.passed
+                            ? t('detectionProposals.gatePass')
+                            : t('detectionProposals.gateFail')}
                         </div>
                       </div>
                     </div>

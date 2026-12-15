@@ -13,9 +13,10 @@
  * and `?`) converge on the same truth.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SPRING, tabFade, useConsoleVariants } from '@/lib/motion';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 export const SHOW_SHORTCUTS_EVENT = 'aisoc:show-shortcuts';
 
@@ -29,35 +30,6 @@ interface ShortcutGroup {
   rows: ShortcutRow[];
 }
 
-const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  {
-    heading: 'Global',
-    rows: [
-      { keys: ['⌘', 'K'], action: 'Open the command palette' },
-      { keys: ['⌘', 'J'], action: 'Ask the Copilot (floating dock)' },
-      { keys: ['?'], action: 'Show this overlay' },
-      { keys: ['Esc'], action: 'Close the open panel' },
-    ],
-  },
-  {
-    heading: 'Alert queue',
-    rows: [
-      { keys: ['J', '/', 'K'], action: 'Move the selection down / up (the rail follows)' },
-      { keys: ['↓', '/', '↑'], action: 'Same as J / K' },
-      { keys: ['Enter'], action: "Open the selected alert's full detail" },
-      { keys: ['Esc'], action: 'Clear the selection and close the rail' },
-    ],
-  },
-  {
-    heading: 'Data tables',
-    rows: [
-      { keys: ['J', '/', 'K'], action: 'Move the active row' },
-      { keys: ['Home', '/', 'End'], action: 'Jump to the first / last row' },
-      { keys: ['Enter'], action: 'Open the active row' },
-    ],
-  },
-];
-
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (target.closest('input, textarea, select, [contenteditable="true"], .monaco-editor')) {
@@ -67,9 +39,43 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function ShortcutOverlay() {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const variants = useConsoleVariants(tabFade);
+
+  // Literal t('shortcuts.*') calls so the i18n reader gate can see them.
+  const groups = useMemo<ShortcutGroup[]>(
+    () => [
+      {
+        heading: t('shortcuts.groupGlobal'),
+        rows: [
+          { keys: ['⌘', 'K'], action: t('shortcuts.openPalette') },
+          { keys: ['⌘', 'J'], action: t('shortcuts.askCopilot') },
+          { keys: ['?'], action: t('shortcuts.showOverlay') },
+          { keys: ['Esc'], action: t('shortcuts.closePanel') },
+        ],
+      },
+      {
+        heading: t('shortcuts.groupAlertQueue'),
+        rows: [
+          { keys: ['J', '/', 'K'], action: t('shortcuts.moveSelection') },
+          { keys: ['↓', '/', '↑'], action: t('shortcuts.sameAsJk') },
+          { keys: ['Enter'], action: t('shortcuts.openSelected') },
+          { keys: ['Esc'], action: t('shortcuts.clearSelection') },
+        ],
+      },
+      {
+        heading: t('shortcuts.groupDataTables'),
+        rows: [
+          { keys: ['J', '/', 'K'], action: t('shortcuts.moveRow') },
+          { keys: ['Home', '/', 'End'], action: t('shortcuts.jumpEnds') },
+          { keys: ['Enter'], action: t('shortcuts.openRow') },
+        ],
+      },
+    ],
+    [t],
+  );
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -111,11 +117,11 @@ export function ShortcutOverlay() {
           className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[14vh]"
           role="dialog"
           aria-modal="true"
-          aria-label="Keyboard shortcuts"
+          aria-label={t('shortcuts.aria')}
         >
           <button
             type="button"
-            aria-label="Close keyboard shortcuts"
+            aria-label={t('shortcuts.closeAria')}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={close}
           />
@@ -128,18 +134,18 @@ export function ShortcutOverlay() {
             className="surface-glass relative w-full max-w-lg overflow-hidden rounded-xl border shadow-2xl shadow-black/50"
           >
             <div className="flex items-center justify-between border-b border-gray-800/60 px-5 py-3">
-              <h2 className="text-sm font-semibold text-gray-100">Keyboard shortcuts</h2>
+              <h2 className="text-sm font-semibold text-gray-100">{t('shortcuts.title')}</h2>
               <button
                 ref={closeButtonRef}
                 type="button"
                 onClick={close}
                 className="rounded px-2 py-0.5 text-xs text-gray-500 transition-colors hover:bg-gray-800/60 hover:text-gray-300"
               >
-                Close
+                {t('shortcuts.close')}
               </button>
             </div>
             <div className="max-h-[60vh] space-y-5 overflow-y-auto px-5 py-4">
-              {SHORTCUT_GROUPS.map((group) => (
+              {groups.map((group) => (
                 <section key={group.heading}>
                   <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                     {group.heading}
@@ -150,8 +156,8 @@ export function ShortcutOverlay() {
                         key={`${group.heading}:${row.action}`}
                         className="flex items-center justify-between gap-4 text-sm text-gray-300"
                       >
-                        <span>{row.action}</span>
-                        <span className="flex shrink-0 items-center gap-0.5">
+                        <span dir="auto">{row.action}</span>
+                        <span className="flex shrink-0 items-center gap-0.5" dir="ltr">
                           {row.keys.map((key, keyIndex) =>
                             key === '/' ? (
                               <span key={keyIndex} className="px-0.5 text-[10px] text-gray-600">
@@ -174,7 +180,7 @@ export function ShortcutOverlay() {
               ))}
             </div>
             <p className="border-t border-gray-800/60 px-5 py-2 text-[11px] text-gray-600">
-              Every shortcut listed is wired — the alert-queue keys work when the queue has focus.
+              {t('shortcuts.footer')}
             </p>
           </motion.div>
         </motion.div>

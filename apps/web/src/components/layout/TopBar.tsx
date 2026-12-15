@@ -289,7 +289,11 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
               onClick={() => setAccountMenuOpen((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={accountMenuOpen}
-              aria-label={user ? `Account menu for ${user.email}` : 'Account menu'}
+              aria-label={
+                user
+                  ? t('topBar.accountMenuFor', { email: user.email })
+                  : t('topBar.accountMenu')
+              }
               className="flex items-center gap-2 rounded p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
             >
               <span className="w-8 h-8 shrink-0 rounded-full bg-brand-600 flex items-center justify-center text-xs font-bold text-white">
@@ -300,7 +304,9 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
                   {user ? user.username || user.email.split('@')[0] : t('topBar.socAnalyst')}
                 </span>
                 {user && (
-                  <span className="block text-xs text-fg-subtle">{userRole ?? user.role}</span>
+                  <span className="block text-xs text-fg-subtle" dir="auto">
+                    {userRole ?? user.role}
+                  </span>
                 )}
               </span>
             </button>
@@ -308,14 +314,18 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
             {accountMenuOpen && (
               <div
                 role="menu"
-                aria-label="Account"
+                aria-label={t('topBar.account')}
                 className="absolute end-0 top-full mt-2 w-64 rounded-lg border border-surface-border bg-surface-raised shadow-xl z-50 py-1"
               >
                 <div className="px-3 py-2 border-b border-surface-border">
-                  <p className="text-sm font-medium text-fg-primary truncate">
-                    {user?.email ?? t('topBar.socAnalyst')}
+                  <p className="text-sm font-medium text-fg-primary truncate" dir="auto">
+                    {user?.email ?? t('topBar.notSignedIn')}
                   </p>
-                  {user && <p className="text-xs text-fg-subtle">{userRole ?? user.role}</p>}
+                  {user && (
+                    <p className="text-xs text-fg-subtle" dir="auto">
+                      {userRole ?? user.role}
+                    </p>
+                  )}
                 </div>
                 <Link
                   href="/settings"
@@ -332,7 +342,7 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
                   disabled={signingOut}
                   className="block w-full text-start px-3 py-2 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg-primary disabled:opacity-60"
                 >
-                  {signingOut ? 'Signing out…' : 'Sign out'}
+                  {signingOut ? t('topBar.signingOut') : t('topBar.signOut')}
                 </button>
               </div>
             )}

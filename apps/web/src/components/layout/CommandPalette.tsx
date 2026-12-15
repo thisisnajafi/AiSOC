@@ -199,8 +199,8 @@ export function CommandPalette() {
         },
         {
           id: 'action:shortcuts',
-          label: 'Show keyboard shortcuts',
-          hint: 'The full keyboard surface',
+          label: t('palette.showShortcuts'),
+          hint: t('palette.showShortcutsHint'),
           shortcut: ['?'],
           keywords: ['keyboard', 'shortcuts', 'keys', 'help'],
           perform: () => {
@@ -220,8 +220,8 @@ export function CommandPalette() {
       viewItems.push(
         {
           id: 'view:alerts:entities',
-          label: 'Alerts: switch to Entities view',
-          hint: 'Risk-based entity queue',
+          label: t('palette.alertsEntitiesView'),
+          hint: t('palette.alertsEntitiesHint'),
           keywords: ['rba', 'entity', 'queue', 'risk'],
           perform: () => {
             window.dispatchEvent(
@@ -232,8 +232,8 @@ export function CommandPalette() {
         },
         {
           id: 'view:alerts:alerts',
-          label: 'Alerts: switch to Alerts view',
-          hint: 'Raw alert grid + investigation rail',
+          label: t('palette.alertsAlertsView'),
+          hint: t('palette.alertsAlertsHint'),
           keywords: ['grid', 'queue', 'rail', 'list'],
           perform: () => {
             window.dispatchEvent(
@@ -245,7 +245,7 @@ export function CommandPalette() {
       );
     }
     const viewGroup: PaletteGroup | null = viewItems.length
-      ? { id: 'view', heading: 'On this page', items: viewItems }
+      ? { id: 'view', heading: t('palette.onThisPage'), items: viewItems }
       : null;
 
     const recentGroup: PaletteGroup | null = recent.length

@@ -26,6 +26,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, alertsApi } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import type { Playbook } from './types';
 
 interface PreviewStepResult {
@@ -72,6 +73,7 @@ export default function PreviewAgainstAlertDialog({
   onClose: () => void;
   playbook: Playbook;
 }) {
+  const { t } = useLocale();
   const [alerts, setAlerts] = useState<PickerAlert[] | null>(null);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string>('');
@@ -100,13 +102,18 @@ export default function PreviewAgainstAlertDialog({
         if (cancelled) return;
         setAlerts([]);
         setAlertsError(
-          `Could not load recent alerts (${err instanceof Error ? err.message : String(err)}).`,
+          t('playbooks.previewAgainstLoadAlertsFailed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
         );
       }
     })();
     return () => {
       cancelled = true;
     };
+    // `t` is intentionally omitted: locale switches must not re-fetch the
+    // alert list (the picker rows are titles, not chrome).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const visible = useMemo(() => {
@@ -152,23 +159,19 @@ export default function PreviewAgainstAlertDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       role="dialog"
       aria-modal="true"
-      aria-label="Preview playbook against a past alert"
+      aria-label={t('playbooks.previewAgainstAria')}
     >
       <div className="w-[640px] max-w-[92vw] max-h-[84vh] overflow-y-auto rounded-xl border border-gray-800 bg-gray-950 p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-white text-base font-semibold">
-              Preview against a past alert
+              {t('playbooks.previewAgainstTitle')}
             </h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Dry-runs the playbook as it stands here — unsaved edits included —
-              on the context a real alert would supply. No step dispatches,
-              nothing is stored.
-            </p>
+            <p className="text-xs text-gray-500 mt-1">{t('playbooks.previewAgainstHint')}</p>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close preview dialog"
+            aria-label={t('playbooks.previewAgainstCloseAria')}
             className="text-gray-600 hover:text-gray-300 text-sm"
           >
             ✕
@@ -178,25 +181,29 @@ export default function PreviewAgainstAlertDialog({
         {/* Alert picker */}
         <div className="mt-4">
           <label htmlFor="preview-alert-filter" className="text-xs text-gray-400">
-            Choose the alert to rehearse on
+            {t('playbooks.previewAgainstChooseAlert')}
           </label>
           <input
             id="preview-alert-filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter by title…"
+            placeholder={t('playbooks.previewAgainstFilterPlaceholder')}
             className="mt-1 w-full rounded border border-gray-800 bg-gray-900 px-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-blue-700"
           />
           <div className="mt-2 max-h-44 overflow-y-auto rounded border border-gray-800 divide-y divide-gray-800/60">
             {alerts === null && (
-              <div className="px-3 py-3 text-xs text-gray-500">Loading recent alerts…</div>
+              <div className="px-3 py-3 text-xs text-gray-500">
+                {t('playbooks.previewAgainstLoadingAlerts')}
+              </div>
             )}
             {alerts !== null && alertsError && (
-              <div className="px-3 py-3 text-xs text-red-400">{alertsError}</div>
+              <div className="px-3 py-3 text-xs text-red-400" dir="auto">
+                {alertsError}
+              </div>
             )}
             {alerts !== null && !alertsError && visible.length === 0 && (
               <div className="px-3 py-3 text-xs text-gray-500">
-                No alerts to pick from — connect a data source or adjust the filter.
+                {t('playbooks.previewAgainstNoAlerts')}
               </div>
             )}
             {visible.map((a) => (
@@ -210,8 +217,10 @@ export default function PreviewAgainstAlertDialog({
                   checked={selected === a.id}
                   onChange={() => setSelected(a.id)}
                 />
-                <span className="text-gray-200 truncate flex-1">{a.title}</span>
-                <span className="text-[10px] uppercase tracking-wide text-gray-500">
+                <span className="text-gray-200 truncate flex-1" dir="auto">
+                  {a.title}
+                </span>
+                <span className="text-[10px] uppercase tracking-wide text-gray-500" dir="ltr">
                   {a.severity}
                 </span>
               </label>
@@ -225,19 +234,19 @@ export default function PreviewAgainstAlertDialog({
             onClick={onClose}
             className="text-xs px-3 py-1.5 rounded border border-gray-700 text-gray-400 hover:bg-gray-800"
           >
-            Close
+            {t('playbooks.previewAgainstClose')}
           </button>
           <button
             onClick={handlePreview}
             disabled={!selected || running}
             className="text-xs px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-40"
           >
-            {running ? 'Previewing…' : 'Run preview'}
+            {running ? t('playbooks.previewAgainstRunning') : t('playbooks.previewAgainstRun')}
           </button>
         </div>
 
         {error && (
-          <div className="mt-3 rounded border border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">
+          <div className="mt-3 rounded border border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300" dir="auto">
             {error}
           </div>
         )}
@@ -245,18 +254,24 @@ export default function PreviewAgainstAlertDialog({
         {result && (
           <div className="mt-4">
             <div className="text-xs text-gray-400">
-              Previewed on{' '}
-              <span className="text-gray-200">{result.alert.title}</span>{' '}
-              — run status{' '}
+              {t('playbooks.previewAgainstOn')}{' '}
+              <span className="text-gray-200" dir="auto">
+                {result.alert.title}
+              </span>{' '}
+              — {t('playbooks.previewAgainstRunStatus')}{' '}
               <span
                 className={
                   result.run.status === 'completed' ? 'text-green-400' : 'text-amber-300'
                 }
+                dir="ltr"
               >
                 {result.run.status}
               </span>
               {result.run.error ? (
-                <span className="text-red-400"> · {result.run.error}</span>
+                <span className="text-red-400" dir="auto">
+                  {' '}
+                  · {result.run.error}
+                </span>
               ) : null}
             </div>
 
@@ -268,18 +283,22 @@ export default function PreviewAgainstAlertDialog({
                 >
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded border ${stepBadgeClass(s.status)}`}
+                    dir="ltr"
                   >
                     {s.status ?? 'unknown'}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm text-gray-200 truncate">
-                      {s.name || s.step_id || `step ${i + 1}`}
+                    <div className="text-sm text-gray-200 truncate" dir="auto">
+                      {s.name || s.step_id || t('playbooks.previewAgainstStepFallback', { n: i + 1 })}
                       {s.type ? (
-                        <span className="text-gray-500 text-xs"> · {s.type}</span>
+                        <span className="text-gray-500 text-xs" dir="ltr">
+                          {' '}
+                          · {s.type}
+                        </span>
                       ) : null}
                     </div>
                     {s.result && Object.keys(s.result).length > 0 && (
-                      <pre className="mt-1 text-[11px] text-gray-400 whitespace-pre-wrap break-all">
+                      <pre className="mt-1 text-[11px] text-gray-400 whitespace-pre-wrap break-all" dir="ltr">
                         {JSON.stringify(s.result, null, 1)}
                       </pre>
                     )}
@@ -290,9 +309,9 @@ export default function PreviewAgainstAlertDialog({
 
             <details className="mt-3">
               <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-300">
-                Context the playbook read
+                {t('playbooks.previewAgainstContext')}
               </summary>
-              <pre className="mt-1 rounded border border-gray-800 bg-gray-900/50 px-3 py-2 text-[11px] text-gray-400 whitespace-pre-wrap break-all">
+              <pre className="mt-1 rounded border border-gray-800 bg-gray-900/50 px-3 py-2 text-[11px] text-gray-400 whitespace-pre-wrap break-all" dir="ltr">
                 {JSON.stringify(result.context, null, 1)}
               </pre>
             </details>
