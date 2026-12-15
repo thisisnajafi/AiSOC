@@ -16,6 +16,7 @@ export type StreamFrame = {
   messageId?: string;
   source?: CopilotProvenance['source'];
   notice?: string | null;
+  notices?: CopilotProvenance['notices'];
   grounding?: CopilotProvenance['grounding'];
   data_access?: CopilotProvenance['data_access'];
   citations?: CopilotMessage['citations'];
@@ -43,7 +44,7 @@ function mapStoredMessage(raw: Record<string, unknown>): CopilotMessage {
     createdAt,
     citations: raw.citations as CopilotMessage['citations'],
     suggestions: raw.suggestions as string[] | undefined,
-    notices: raw.notices as string[] | undefined,
+    notice: typeof raw.notice === 'string' ? raw.notice : null,
   };
 }
 
@@ -96,12 +97,14 @@ export async function streamCopilotChat(
     if (
       frame.source !== undefined ||
       frame.notice !== undefined ||
+      frame.notices !== undefined ||
       frame.grounding !== undefined ||
       frame.data_access !== undefined
     ) {
       meta = {
         source: frame.source ?? meta.source,
         notice: frame.notice ?? meta.notice,
+        notices: frame.notices ?? meta.notices,
         grounding: frame.grounding ?? meta.grounding,
         data_access: frame.data_access ?? meta.data_access,
       };
@@ -114,6 +117,7 @@ export async function streamCopilotChat(
       frame.conversationId ||
       frame.source !== undefined ||
       frame.notice !== undefined ||
+      frame.notices !== undefined ||
       frame.grounding !== undefined ||
       frame.data_access !== undefined
     ) {

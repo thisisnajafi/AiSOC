@@ -2085,6 +2085,18 @@ export const fa: Translation<Messages> = {
     statusPending: 'هنوز تماس گرفته نشده',
     composerHint:
       'Enter برای ارسال، Shift+Enter برای خط جدید. پاسخ‌ها می‌توانند شامل اقداماتی باشند که از داخل chat اجرا می‌کنید.',
+    noticeGeneralKnowledge:
+      'برای این پاسخ دادهٔ محیط خوانده نشد؛ این یک investigation از estate شما نیست.',
+    noticeUnsupportedClaim:
+      'توسط هیچ‌چیزی که به این پاسخ داده شده پشتیبانی نمی‌شود: {claims}. قبل از اقدام Verify کنید.',
+    noticeDataAccessFailed:
+      'برخی داده‌ها بررسی نشدند. خواندن ناموفق به‌معنای نبود activity نیست.',
+    noticeEvidenceTruncated:
+      'Evidence ناقص مانده است. این پاسخ همهٔ رکوردهای منطبق را پوشش نمی‌دهد.',
+    noticeIncomplete:
+      'این پاسخ ناقص به‌نظر می‌رسد (در میانهٔ قالب‌بندی قطع شده). از Copilot بخواهید ادامه دهد.',
+    noticeTemplate:
+      'این پاسخ از یک template داخلی آمده، نه از یک language model، و تحلیل محیط شما نیست.',
   },
 
   palette: {

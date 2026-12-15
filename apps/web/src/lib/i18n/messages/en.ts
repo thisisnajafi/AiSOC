@@ -1857,6 +1857,18 @@ export const en = {
     statusPending: 'Not yet contacted',
     composerHint:
       'Press Enter to send, Shift+Enter for newline. Responses can include actions you can run from inside the chat.',
+    noticeGeneralKnowledge:
+      'No environment data was read for this reply; it is not an investigation of your estate.',
+    noticeUnsupportedClaim:
+      'Not supported by anything this answer was given: {claims}. Verify before acting.',
+    noticeDataAccessFailed:
+      'Some data could not be checked. A failed read is not evidence of no activity.',
+    noticeEvidenceTruncated:
+      'Evidence was truncated. This answer does not cover all matching records.',
+    noticeIncomplete:
+      'This reply looks incomplete (stopped mid-formatting). Ask the copilot to continue.',
+    noticeTemplate:
+      'This reply came from a built-in template, not a language model, and is not analysis of your environment.',
   },
 
   /**

@@ -26,7 +26,7 @@ import {
   type CopilotMessage,
   type LlmStatus,
 } from '@/lib/api';
-import { presentCopilotResponse } from '@/lib/copilotReply';
+import { presentCopilotResponse, type PresentedCopilotMessage } from '@/lib/copilotReply';
 import {
   normalizeConversationMessages,
   streamCopilotChat,
@@ -38,6 +38,7 @@ import { isLlmNotConfigured, llmStatusIsLive } from '@/lib/llmError';
 import { canWriteSettings } from '@/lib/permissions';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
+import { CopilotNotices } from '@/components/copilot/CopilotNotices';
 import {
   AI_ESTATE_HREF,
   LlmNotConfiguredCard,
@@ -288,7 +289,7 @@ const STATUS_DOT: Record<CopilotStatusTone, string> = {
 
 export function CopilotView() {
   const { t, dir } = useLocale();
-  const [messages, setMessages] = useState<CopilotMessage[]>([]);
+  const [messages, setMessages] = useState<PresentedCopilotMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -683,17 +684,7 @@ export function CopilotView() {
                       )}
                     >
                       {m.role === 'assistant' && m.notices && m.notices.length > 0 ? (
-                        <ul className="mb-2 space-y-1 border-b border-surface-border pb-2">
-                          {m.notices.map((n) => (
-                            <li
-                              key={n}
-                              dir="ltr"
-                              className="text-[11px] leading-snug text-amber-800 [[data-theme=dark]_&]:text-amber-200 ltr-isolate"
-                            >
-                              {n}
-                            </li>
-                          ))}
-                        </ul>
+                        <CopilotNotices notices={m.notices} />
                       ) : null}
                       {m.role === 'assistant' ? (
                         <div className="overflow-visible pb-1">

@@ -42,6 +42,7 @@ something that cannot reliably tell which half was wrong.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -52,7 +53,44 @@ __all__ = [
     "GroundedAnswer",
     "EvidenceSource",
     "ground_answer",
+    "is_known_mitre_technique",
 ]
+
+#: Claims from ``_extract`` are lowercased; ATT&CK IDs are ``T####`` / ``T####.###``.
+_MITRE_CLAIM_RE = re.compile(r"^t\d{4}(?:\.\d{3})?$", re.IGNORECASE)
+
+
+def is_known_mitre_technique(claim: str) -> bool:
+    """True when ``claim`` is an ATT&CK technique ID present in the local catalog.
+
+    Copilot answers often name techniques from general ATT&CK knowledge (the
+    corpus this service already ships). Those IDs are not estate facts that
+    need a ledger citation. Unknown IDs (for example ``T9999``) stay
+    checkable and are flagged when nothing supports them.
+
+    Matching is case-insensitive. A sub-technique is known when the corpus
+    has that ID or its parent technique (stub corpora list parents only).
+    """
+    if not claim or not _MITRE_CLAIM_RE.fullmatch(claim):
+        return False
+    tid = claim.upper()
+    try:
+        from app.tools.mitre_full import get_technique
+
+        if get_technique(tid).get("found"):
+            return True
+        if "." in tid and get_technique(tid.split(".", 1)[0]).get("found"):
+            return True
+    except Exception:
+        pass
+    # Builtin table is always importable even before the STIX corpus loads.
+    from app.tools.mitre import _MITRE_TECHNIQUES
+
+    if tid in _MITRE_TECHNIQUES:
+        return True
+    if "." in tid and tid.split(".", 1)[0] in _MITRE_TECHNIQUES:
+        return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -130,6 +168,12 @@ def ground_answer(answer: str, sources: list[EvidenceSource]) -> GroundedAnswer:
     Returns rather than raises on an ungrounded answer: refusing to show
     it would hide the model's actual output from the person best placed
     to judge it. The label is what carries the warning.
+
+    MITRE technique IDs that exist in the local ATT&CK catalog and are not
+    in any source are general knowledge, not unsupported estate claims —
+    naming ``T1566`` is not the same as inventing an IP. IDs absent from
+    the catalog stay uncited when nothing supports them. Catalog IDs that
+    *do* appear in a source are still cited normally.
     """
     claims = _extract(answer or "")
     if not claims:
@@ -144,8 +188,15 @@ def ground_answer(answer: str, sources: list[EvidenceSource]) -> GroundedAnswer:
         refs = tuple(ref for ref, found in by_source if claim in found)
         if refs:
             citations.append(Citation(claim=claim, refs=refs))
+        elif is_known_mitre_technique(claim):
+            # Local ATT&CK catalog — not an unsupported estate invention.
+            continue
         else:
             uncited.append(claim)
+
+    if not citations and not uncited:
+        # Every checkable token was a catalog-backed technique ID.
+        return GroundedAnswer(no_claims=True)
 
     return GroundedAnswer(citations=tuple(citations), uncited=tuple(uncited))
 

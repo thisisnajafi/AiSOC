@@ -6409,10 +6409,11 @@ export interface CopilotMessage {
   /** Optional structured suggestions the UI can render as buttons. */
   suggestions?: string[];
   /**
-   * Honesty banners from provenance (no data read, template fallback, …).
-   * Rendered beside the bubble — not spliced into `content`.
+   * Legacy single English honesty banner from the agents service.
+   * The console normalizes this (and structured ``notices`` on the response)
+   * via ``presentCopilotReply`` — do not render ``notice`` raw.
    */
-  notices?: string[];
+  notice?: string | null;
 }
 
 export interface CopilotConversation {
@@ -6437,6 +6438,11 @@ export interface CopilotChatRequest {
 export interface CopilotChatResponse {
   conversationId: string;
   reply: CopilotMessage;
+  source?: 'llm' | 'template' | null;
+  notice?: string | null;
+  notices?: Array<string | { kind: string; claims?: string[]; text?: string }>;
+  grounding?: { uncited?: string[] } | null;
+  data_access?: Array<{ status: string; truncated?: boolean }>;
 }
 
 export const copilotApi = {

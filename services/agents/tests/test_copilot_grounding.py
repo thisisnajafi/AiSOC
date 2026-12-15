@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.api.copilot_grounding import (
     EvidenceSource,
     ground_answer,
+    is_known_mitre_technique,
     sources_from_context,
     sources_from_ledger,
 )
@@ -129,6 +130,73 @@ class TestTheContextTheConsoleSends:
         shape is worse than one that grounds against less."""
         assert sources_from_context(None) == []
         assert sources_from_context({"alert": "not-a-dict"}) == []
+
+
+class TestCatalogMitreIsNotUnsupported:
+    """ATT&CK IDs in the local corpus are general knowledge, not inventions."""
+
+    def test_a_catalog_technique_is_not_uncited(self) -> None:
+        result = ground_answer("Phishing maps to T1566 in MITRE ATT&CK.", [])
+        assert "t1566" not in result.uncited
+        assert result.no_claims
+
+    def test_technique_ids_are_matched_case_insensitively(self) -> None:
+        assert is_known_mitre_technique("t1566")
+        assert is_known_mitre_technique("T1566")
+        result = ground_answer("See t1566 for phishing.", [])
+        assert result.uncited == ()
+        assert result.no_claims
+
+    def test_a_sub_technique_is_known_via_its_parent(self) -> None:
+        assert is_known_mitre_technique("T1566.001")
+        result = ground_answer("Spearphishing uses T1566.001.", [])
+        assert "t1566.001" not in result.uncited
+        assert result.no_claims
+
+    def test_a_nonexistent_technique_stays_uncited(self) -> None:
+        assert not is_known_mitre_technique("T9999")
+        result = ground_answer("The actor used T9999.", [])
+        assert result.uncited == ("t9999",)
+        assert not result.fully_cited
+
+    def test_catalog_mitre_beside_an_invented_ip_only_flags_the_ip(self) -> None:
+        result = ground_answer("T1566 from 203.0.113.99.", [])
+        assert result.uncited == ("203.0.113.99",)
+        assert "t1566" not in result.uncited
+
+
+class TestProvenanceNoticeKinds:
+    def test_general_knowledge_kind_is_emitted_when_uncited_without_reads(self) -> None:
+        from app.api import copilot as copilot_api
+
+        grounding = {"uncited": ["203.0.113.99"], "no_claims": False}
+        notice, notices = copilot_api._provenance_notices(
+            reply_source="llm",
+            reply_reason=None,
+            reads_calls=[],
+            grounding=grounding,
+            length_notice=None,
+        )
+        kinds = [n["kind"] for n in notices]
+        assert "general_knowledge" in kinds
+        assert "unsupported_claim" in kinds
+        assert notice == copilot_api.GENERAL_KNOWLEDGE_NOTICE
+        unsupported = next(n for n in notices if n["kind"] == "unsupported_claim")
+        assert unsupported["claims"] == ["203.0.113.99"]
+
+    def test_catalog_only_mitre_does_not_emit_general_knowledge(self) -> None:
+        from app.api import copilot as copilot_api
+
+        grounding = ground_answer("T1566 is phishing.", []).as_dict()
+        _notice, notices = copilot_api._provenance_notices(
+            reply_source="llm",
+            reply_reason=None,
+            reads_calls=[],
+            grounding=grounding,
+            length_notice=None,
+        )
+        assert notices == []
+
 
 
 class TestItUsesOneDefinitionOfCheckable:

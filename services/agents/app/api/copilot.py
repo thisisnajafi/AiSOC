@@ -68,6 +68,18 @@ router = APIRouter(prefix="/api/v1/copilot", tags=["copilot"], dependencies=[Dep
 # ---------------------------------------------------------------------------
 
 
+#: Stable notice kinds the console styles and translates. English ``notice``
+#: strings remain for older clients; new UIs key off ``kind``.
+NOTICE_GENERAL_KNOWLEDGE = "general_knowledge"
+NOTICE_UNSUPPORTED_CLAIM = "unsupported_claim"
+NOTICE_DATA_ACCESS_FAILED = "data_access_failed"
+NOTICE_EVIDENCE_TRUNCATED = "evidence_truncated"
+
+GENERAL_KNOWLEDGE_NOTICE = (
+    "No environment data was read for this reply; it is not an investigation of your estate."
+)
+
+
 class CopilotMessage(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     role: str  # "user" | "assistant"
@@ -75,6 +87,8 @@ class CopilotMessage(BaseModel):
     timestamp: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     source: Literal["llm", "template"] | None = None
     notice: str | None = None
+    #: Structured honesty notices (``kind`` + optional ``claims`` / ``text``).
+    notices: list[dict[str, Any]] = Field(default_factory=list)
     grounding: dict[str, Any] | None = None
     data_access: list[dict[str, Any]] = Field(default_factory=list)
 
@@ -98,6 +112,8 @@ class CopilotChatResponse(BaseModel):
     #: a provider failure and a prompt rejected before the request was sent.
     template_reason: Literal["no_model_configured", "model_call_failed", "input_contract_rejected"] | None = None
     notice: str | None = None
+    #: Structured honesty notices for the console (kind + optional claims).
+    notices: list[dict[str, Any]] = Field(default_factory=list)
     #: Which factual claims in `reply` cite a record, and which cite
     #: nothing (parity 3.6). The console renders the label beside the
     #: answer: an analyst has no other way to tell a claim drawn from the
@@ -262,6 +278,57 @@ def _notice_for(reason: str | None) -> str | None:
             "No completed analysis is available; any completed reads are listed separately."
         )
     return None
+
+
+def _provenance_notices(
+    *,
+    reply_source: str,
+    reply_reason: str | None,
+    reads_calls: list[dict[str, Any]],
+    grounding: dict[str, Any] | None,
+    length_notice: str | None,
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """Build the legacy ``notice`` string and structured ``notices`` list.
+
+    ``general_knowledge`` is a muted label in the console (no estate read).
+    ``unsupported_claim`` stays a real warning. Older clients keep reading
+    the English ``notice`` field.
+    """
+    notices: list[dict[str, Any]] = []
+    template_notice = _notice_for(reply_reason)
+    if template_notice:
+        notices.append({"kind": "template", "text": template_notice})
+
+    uncited = list((grounding or {}).get("uncited") or [])
+    # A model turn with no tool calls is often conversational. The no-data
+    # banner is only warranted when the answer also asserts checkable estate
+    # facts that nothing grounded.
+    if reply_source == "llm" and not reads_calls and uncited:
+        notices.append({"kind": NOTICE_GENERAL_KNOWLEDGE})
+
+    if uncited:
+        notices.append({"kind": NOTICE_UNSUPPORTED_CLAIM, "claims": uncited})
+
+    if any(call.get("status") != "ok" for call in reads_calls):
+        notices.append({"kind": NOTICE_DATA_ACCESS_FAILED})
+    if any(call.get("truncated") for call in reads_calls):
+        notices.append({"kind": NOTICE_EVIDENCE_TRUNCATED})
+    if length_notice:
+        notices.append({"kind": "length", "text": length_notice})
+
+    # Legacy single string for older consoles (structured ``notices`` is preferred).
+    notice: str | None = template_notice
+    if any(n.get("kind") == NOTICE_GENERAL_KNOWLEDGE for n in notices):
+        notice = GENERAL_KNOWLEDGE_NOTICE
+    elif any(n.get("kind") == NOTICE_DATA_ACCESS_FAILED for n in notices):
+        read_notice = (
+            "Some requested data could not be checked. "
+            "Do not interpret a failed read as absence of activity."
+        )
+        notice = f"{notice} {read_notice}" if notice else read_notice
+    if length_notice:
+        notice = f"{notice} {length_notice}".strip() if notice else length_notice
+    return notice, notices
 
 
 def _is_rejected_turn(message: dict[str, Any], reply: dict[str, Any]) -> bool:
@@ -515,22 +582,13 @@ async def chat(
             content={"code": code if code in {LLM_NOT_CONFIGURED, LLM_CREDENTIAL_UNREADABLE} else LLM_NOT_CONFIGURED, "message": message},
         )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
-    notice = _notice_for(reply_reason)
-    # A model turn with no tool calls is often conversational (ask for a
-    # hostname, explain a concept). The no-data banner is only warranted when
-    # the answer also asserts checkable estate facts that nothing grounded.
-    if reply_source == "llm" and not reads.calls:
-        uncited = (grounding or {}).get("uncited") or []
-        if uncited:
-            notice = (
-                "No environment data was read for this reply; "
-                "it is not an investigation of your estate."
-            )
-    elif any(call["status"] != "ok" for call in reads.calls):
-        read_notice = "Some requested data could not be checked. Do not interpret a failed read as absence of activity."
-        notice = f"{notice} {read_notice}" if notice else read_notice
-    if length_notice:
-        notice = f"{notice} {length_notice}".strip() if notice else length_notice
+    notice, notices = _provenance_notices(
+        reply_source=reply_source,
+        reply_reason=reply_reason,
+        reads_calls=reads.calls,
+        grounding=grounding,
+        length_notice=length_notice,
+    )
 
     assistant_msg: dict[str, Any] = {
         "id": str(uuid.uuid4()),
@@ -539,6 +597,7 @@ async def chat(
         "source": reply_source,
         "template_reason": reply_reason,
         "notice": notice,
+        "notices": notices,
         "grounding": grounding,
         "data_access": reads.calls,
         "timestamp": datetime.now(UTC).isoformat(),
@@ -566,6 +625,7 @@ async def chat(
         template_reason=reply_reason,
         grounding=grounding,
         notice=notice,
+        notices=notices,
         data_access=reads.calls,
     )
 
@@ -618,19 +678,13 @@ async def chat_stream(
             content={"code": code if code in {LLM_NOT_CONFIGURED, LLM_CREDENTIAL_UNREADABLE} else LLM_NOT_CONFIGURED, "message": message},
         )
     grounding = ground_answer(reply_text, reads.sources).as_dict() if reply_source == "llm" else None
-    notice = _notice_for(reply_reason)
-    if reply_source == "llm" and not reads.calls:
-        uncited = (grounding or {}).get("uncited") or []
-        if uncited:
-            notice = (
-                "No environment data was read for this reply; "
-                "it is not an investigation of your estate."
-            )
-    elif any(call["status"] != "ok" for call in reads.calls):
-        read_notice = "Some requested data could not be checked. Do not interpret a failed read as absence of activity."
-        notice = f"{notice} {read_notice}" if notice else read_notice
-    if length_notice:
-        notice = f"{notice} {length_notice}".strip() if notice else length_notice
+    notice, notices = _provenance_notices(
+        reply_source=reply_source,
+        reply_reason=reply_reason,
+        reads_calls=reads.calls,
+        grounding=grounding,
+        length_notice=length_notice,
+    )
 
     msg_id = str(uuid.uuid4())
     assistant_msg: dict[str, Any] = {
@@ -640,6 +694,7 @@ async def chat_stream(
         "source": reply_source,
         "template_reason": reply_reason,
         "notice": notice,
+        "notices": notices,
         "grounding": grounding,
         "data_access": reads.calls,
         "timestamp": datetime.now(UTC).isoformat(),
@@ -668,6 +723,7 @@ async def chat_stream(
                     "source": reply_source,
                     "template_reason": reply_reason,
                     "notice": notice,
+                    "notices": notices,
                     "grounding": grounding,
                     "data_access": reads.calls,
                     # Id is known before tokens — console can pin the chat in
