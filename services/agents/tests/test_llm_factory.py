@@ -107,8 +107,8 @@ def test_api_key_is_the_master_key_when_we_pick_the_gateway(monkeypatch):
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gateway")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-provider")
     assert resolve_api_key("aisoc-triage") == "sk-gateway"
-    # …and the provider key for a model that goes straight to the provider.
-    assert resolve_api_key("gpt-4o-mini") == "sk-provider"
+    # A concrete model is not the bundled gateway, so no provider key is read.
+    assert resolve_api_key("gpt-4o-mini") is None
 
 
 def test_api_key_is_the_operators_when_they_set_the_base_url(monkeypatch):
@@ -116,7 +116,7 @@ def test_api_key_is_the_operators_when_they_set_the_base_url(monkeypatch):
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-gateway")
     monkeypatch.setenv("OPENAI_BASE_URL", "http://my-vllm:8000/v1")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-provider")
-    assert resolve_api_key("aisoc-triage") == "sk-provider"
+    assert resolve_api_key("aisoc-triage") is None
 
 
 # ── chat_completions_url ─────────────────────────────────────────────────────
@@ -312,3 +312,31 @@ def test_preflight_quiet_about_a_third_party_gateway(monkeypatch):
     monkeypatch.setenv("AISOC_MODEL_PIN_TRIAGE", "Qwen2.5-32B-Instruct")
     monkeypatch.setenv("OPENAI_MODEL", "Qwen2.5-32B-Instruct")
     assert preflight_llm() == []
+
+
+def test_tenant_key_is_the_bearer_on_a_direct_endpoint(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+    monkeypatch.setenv("LLM_GATEWAY_URL", "http://litellm:4000/v1")
+    monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-aisoc-local")
+    with llm_override(api_key="sk-tenant", base_url="https://api.gapgpt.app/v1", model="gpt-4o-mini"):
+        llm = make_chat_model("triage")
+    assert llm.openai_api_key.get_secret_value() == "sk-tenant"
+    assert "sk-env-must-not-be-used" not in str(llm.extra_body or {})
+
+
+def test_tenant_key_is_forwarded_per_request_at_the_gateway(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+    monkeypatch.setenv("LLM_GATEWAY_URL", "http://litellm:4000/v1")
+    monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-aisoc-local")
+    with llm_override(api_key="sk-tenant", base_url="http://litellm:4000/v1"):
+        llm = make_chat_model("triage")
+    assert llm.openai_api_key.get_secret_value() == "sk-aisoc-local"
+    assert (llm.extra_body or {}).get("api_key") == "sk-tenant"
+    assert "sk-env-must-not-be-used" not in str(llm.extra_body)
+
+
+def test_env_provider_key_is_not_the_client_key(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.gapgpt.app/v1")
+    llm = make_chat_model("summary")
+    assert llm.openai_api_key.get_secret_value() == "aisoc-no-auth"

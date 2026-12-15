@@ -376,15 +376,10 @@ def _fallback_response(system: str, user: str) -> str:
     # genuine analysis in a screenshot.
     return (
         "## Heads up: LLM not configured\n\n"
-        "This deployment of AiSOC does not have `OPENAI_API_KEY` configured, "
-        "so the contextual Copilot cannot reach a language model right now. "
-        "You're seeing a deterministic placeholder response.\n\n"
-        "**To enable real contextual answers:**\n\n"
-        "1. Set `OPENAI_API_KEY` in your `.env` file — the gateway reads it\n"
-        "2. Bring up the `full` profile so the LiteLLM gateway runs; "
-        "`LLM_GATEWAY_URL` already points every service at it\n"
-        "3. Restart the `aisoc-agents` service\n\n"
-        "See the LLM-gateway docs for self-hosted model alternatives (Ollama, vLLM, Together)."
+        "This tenant has no AI Estate credential, so the contextual Copilot "
+        "cannot reach a language model right now.\n\n"
+        "Connect GapGPT in AI Estate and save an API key. "
+        "An environment `OPENAI_API_KEY` is not used."
     )
 
 
@@ -412,6 +407,15 @@ async def run_action(
     started = time.monotonic()
     system, user = _build_messages(req)
     saved = await resolve_llm_config(str(scoped_tenant_or_403(principal)))
+    if saved.code == "llm_not_configured":
+        from fastapi.responses import JSONResponse  # noqa: PLC0415
+
+        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
+
+        return JSONResponse(
+            status_code=424,
+            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
+        )
     model = saved.model if saved.model_from_tenant else resolve_model_alias("copilot")
 
     # Same question _call_llm asks, so the flag the UI reads and the branch
@@ -480,6 +484,20 @@ async def run_action_stream(
 ) -> StreamingResponse:
     system, user = _build_messages(req)
     saved = await resolve_llm_config(str(scoped_tenant_or_403(principal)))
+    if saved.code == "llm_not_configured":
+        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
+
+        body = (
+            json.dumps(
+                {
+                    "kind": "error",
+                    "code": LLM_NOT_CONFIGURED,
+                    "error": LLM_NOT_CONFIGURED_MESSAGE,
+                }
+            )
+            + "\n"
+        ).encode()
+        return StreamingResponse(iter([body]), media_type="application/x-ndjson", status_code=424)
     model = saved.model if saved.model_from_tenant else resolve_model_alias("copilot")
     title = _TITLES.get((req.page, req.action), f"{req.page} · {req.action}")
     suggestions = _FOLLOW_UPS.get((req.page, req.action), [])

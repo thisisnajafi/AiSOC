@@ -888,6 +888,9 @@ async def enhance_with_llm(
     model: str | None = None,
     timeout: float = 30.0,
     fallback: TranslatedQuery | None = None,
+    upstream_api_key: str | None = None,
+    upstream_api_base: str | None = None,
+    url: str | None = None,
 ) -> TranslatedQuery:
     """Try to obtain a richer translation from an LLM, falling back on errors.
 
@@ -935,10 +938,12 @@ async def enhance_with_llm(
             api_key=api_key,
             model=resolved_model,
             messages=messages,
-            url=chat_completions_url(resolved_model),
+            url=url or chat_completions_url(resolved_model),
             timeout=timeout,
             response_format={"type": "json_object"},
             temperature=0,
+            upstream_api_key=upstream_api_key,
+            upstream_api_base=upstream_api_base,
         )
         content = payload["choices"][0]["message"]["content"]
         parsed = json.loads(content)

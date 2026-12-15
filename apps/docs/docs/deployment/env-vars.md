@@ -303,7 +303,7 @@ Source: [`services/agents/app/`](https://github.com/beenuar/AiSOC/tree/main/serv
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OPENAI_API_KEY` | — | Provider key. With the bundled gateway running, the *gateway* uses this to reach the upstream model; AiSOC itself authenticates with `LITELLM_MASTER_KEY`. |
+| `OPENAI_API_KEY` | unused | Not read. Save the provider key in AI Estate. AiSOC authenticates to the gateway with `LITELLM_MASTER_KEY`, and the gateway forwards the tenant key on each request. |
 | `LLM_GATEWAY_URL` | `http://litellm:4000/v1` (set by compose) | In-network URL of the bundled LiteLLM gateway. Both resolvers read it for any `aisoc-<role>` alias — an alias resolves nowhere else. A concrete `AISOC_MODEL_PIN_<ROLE>` is left pointing at its provider. |
 | `LITELLM_MASTER_KEY` | `sk-aisoc-local` in compose | Bearer AiSOC sends when it routes to the gateway itself. Resolved *with* the URL, so a provider key is never sent to the gateway (it rejects one). |
 | `AISOC_LITELLM_REQUEST_TIMEOUT` | `60` (seconds, set by compose) | How long the gateway waits on one generation before giving up. Raise it when the bundled local model is doing CPU-only inference and long generations are timing out; the Settings → Deployment & AI panel reports **Degraded** when recent calls are failing, which is the signal to turn this up. Compose must always pass a value — an unset variable resolves to `None` inside the gateway, which then serves `/health/liveliness` 200 while failing every completion. |
@@ -647,10 +647,9 @@ AISOC_CORS_ORIGINS=http://localhost:3000
 JWT_SECRET=$(openssl rand -hex 32)
 
 # --- Agents ---
-# The gateway reads OPENAI_API_KEY; AiSOC authenticates to the gateway with
-# LITELLM_MASTER_KEY. Routing is already wired — compose sets LLM_GATEWAY_URL
-# on api and agents, and both resolvers read it.
-OPENAI_API_KEY=sk-...
+# AiSOC authenticates to the gateway with LITELLM_MASTER_KEY. The provider
+# key is saved in AI Estate, not in this file. Routing is already wired —
+# compose sets LLM_GATEWAY_URL on api and agents, and both resolvers read it.
 LITELLM_MASTER_KEY=$(openssl rand -hex 32)
 ENRICHMENT_SERVICE_URL=http://enrichment:8011
 

@@ -40,13 +40,15 @@ Resolution rules (must match :func:`tenant_llm_status` in services/api)
 For each of the three fields we resolve in this order:
 
 1. Tenant row (when present and enabled), including the selected hosted
-   provider's default endpoint/model for blank fields.
-2. Process env vars (``OPENAI_*`` / ``LLM_*``). An environment API key
-   can be inherited only when it belongs to the same endpoint.
+   provider's default endpoint/model for blank fields. The API key comes
+   only from this row.
+2. Process env vars for the base URL and model (``OPENAI_BASE_URL`` /
+   ``LLM_GATEWAY_URL``, model pins). ``OPENAI_API_KEY``,
+   ``ANTHROPIC_API_KEY``, and ``LLM_API_KEY`` are not credentials.
 3. Platform default — the bundled gateway and the ``summary`` alias when a
    gateway is configured, ``https://api.openai.com`` / ``gpt-4o-mini``
-   otherwise — so the explain path always has a deterministic config to log
-   against, even when it ultimately decides ``allowed=False``.
+   otherwise — so the explain path always has a config to log against,
+   even when it decides ``allowed=False``.
 
 Whichever field came from the tenant row is recorded so the resolver
 can label the resolved config with a ``source`` of ``"tenant"``,
@@ -61,10 +63,10 @@ Failure modes
 -------------
 
 This module is on the explain hot path, so every failure is best-
-effort: a missing ``DATABASE_URL``, an unreachable database, or a
-tenant row with ``enabled=false`` degrades to the environment baseline.
-A missing vault key or corrupt ciphertext can use an environment key only
-for the same endpoint; a different tenant endpoint is refused. The reason for the degradation is logged once at
+effort: a missing ``DATABASE_URL``, an unreachable database, a disabled
+row, or a key that cannot be decrypted returns ``allowed=False`` with
+``code="llm_not_configured"``. An environment provider key is not a
+fallback. The reason is logged once at
 ``warning`` so an operator can spot misconfiguration, but the alert
 drawer never errors out — it just renders the deterministic
 fallback summary, exactly the same surface analysts already see when
@@ -86,9 +88,10 @@ import structlog
 from app.llm.credential_transport import is_unroutable
 from app.llm.routing import gateway_url, is_gateway_alias, resolve_api_key
 from app.llm.tenant_routing import (
+    LLM_NOT_CONFIGURED,
+    LLM_NOT_CONFIGURED_MESSAGE,
     airgap_host_allowed,
     allows_unauthenticated,
-    deployment_key_for_saved_endpoint,
     tenant_route,
 )
 from app.security.credential_vault import CredentialVaultError, get_vault
@@ -161,6 +164,8 @@ class LlmConfig:
     model_from_tenant: bool = False
     base_url_from_tenant: bool = False
     api_key_from_tenant: bool = False
+    #: ``llm_not_configured`` when the refusal is a missing tenant credential.
+    code: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -329,11 +334,15 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
         missing) are logged at ``warning`` with the tenant ref so an
         operator can find the offending row.
     """
-    env_base_url, env_model, env_key = _env_baseline()
+    env_base_url, env_model, _gateway_bearer = _env_baseline()
+    # The third baseline value is gateway auth (LITELLM_MASTER_KEY) when a
+    # gateway is configured. It is not a provider key and must not authorize
+    # a call. Provider keys come only from the tenant credential.
+    env_key = None
 
     base_url = env_base_url
     model = env_model
-    api_key = env_key
+    api_key = None
     tenant_contributed_base_url = False
     tenant_contributed_model = False
     tenant_contributed_key = False
@@ -402,14 +411,9 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
                     if api_key is not None:
                         tenant_contributed_key = True
                     else:
-                        # Fall back only to an environment key belonging to
-                        # this endpoint; a different destination has no key.
-                        api_key = env_key
-
-    if not api_key:
-        inherited = deployment_key_for_saved_endpoint(base_url)
-        if inherited:
-            api_key = inherited
+                        # A key that cannot be decrypted is not replaced from
+                        # the environment.
+                        api_key = None
 
     source = _classify_source(
         env_base_url=env_base_url,
@@ -430,7 +434,8 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
             model=final_model,
             api_key=None,
             source=source if source != "none" else "none",
-            reason="no API key configured for this endpoint (neither tenant BYOK nor matching environment credentials)",
+            reason=LLM_NOT_CONFIGURED_MESSAGE,
+            code=LLM_NOT_CONFIGURED,
             model_from_tenant=tenant_contributed_model,
             base_url_from_tenant=tenant_contributed_base_url,
             api_key_from_tenant=tenant_contributed_key,
@@ -449,6 +454,15 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
             base_url_from_tenant=tenant_contributed_base_url,
             api_key_from_tenant=tenant_contributed_key,
         )
+
+    if tenant_contributed_key and api_key:
+        # One lazy attempt. Startup does not call the embedding API.
+        try:
+            from app.tools.mitre_full import schedule_attack_embeddings  # noqa: PLC0415
+
+            schedule_attack_embeddings(api_key, final_base)
+        except Exception as exc:  # noqa: BLE001 — embedding must not block a chat call
+            logger.warning("ATT&CK embedding schedule failed", error=type(exc).__name__)
 
     return LlmConfig(
         allowed=True,

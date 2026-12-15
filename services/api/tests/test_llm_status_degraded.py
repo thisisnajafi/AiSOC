@@ -85,7 +85,7 @@ def test_no_observed_calls_reports_unknown_not_healthy() -> None:
     """An absence of evidence is reported as such, never as a green light."""
     status = llm_status()
     assert status["recent_health"] == "unknown"
-    assert status["effective_path"] == "live", "configuration is still live — only the outcome is unknown"
+    assert status["effective_path"] == "fallback", "an environment key is not a tenant credential"
 
 
 async def test_a_timing_out_provider_is_reported_degraded() -> None:

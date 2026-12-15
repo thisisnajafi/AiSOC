@@ -1809,13 +1809,22 @@ class FusedAlertTriageWorker:
             alert_summary=state.alert_summary or "",
             raw_alert=state.raw_alert or {},
         )
+        cfg = await self._resolve_tenant_llm(state.tenant_id)
+        if cfg is None:
+            # No tenant credential: do not call the model. The durable verdict
+            # from the rule tier stays as it is.
+            logger.info("auto_triage_worker.escalation_skipped_no_credential", run_id=str(state.run_id))
+            return
         try:
+            from app.llm.factory import bind_saved_model  # noqa: PLC0415
+
             async with CostTracker(
                 run_id=str(state.run_id),
                 tenant_id=str(state.tenant_id),
                 persist=writer.persists_cost,
             ):
-                await run_escalation(state, budget=default_budget(), seq_start=1)
+                with bind_saved_model(cfg):
+                    await run_escalation(state, budget=default_budget(), seq_start=1)
             _METRICS["escalated"] += 1
         except Exception as exc:  # noqa: BLE001 — escalation is best-effort over a durable verdict
             logger.warning("auto_triage_worker.escalation_failed", run_id=str(state.run_id), error=str(exc))
@@ -1827,10 +1836,9 @@ class FusedAlertTriageWorker:
         except Exception as exc:  # noqa: BLE001 — resolver failure => deterministic
             logger.debug("auto_triage_worker.llm_resolve_failed", error=str(exc))
             return None
-        # The resolver's env baseline now resolves the bearer that pairs with
-        # the route it chose, so a deployment doing exactly what the compose
-        # file sets up — gateway URL and master key, provider key held by the
-        # gateway — reports a usable key here instead of "none configured".
+        # allowed is true only for a tenant AI Estate credential (or a saved
+        # local endpoint that deliberately has no key). An environment
+        # provider key does not count.
         return cfg if cfg.allowed else None
 
     async def _llm_triage(self, state: InvestigationState) -> tuple[InvestigationState, str]:

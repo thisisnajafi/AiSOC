@@ -103,6 +103,8 @@ async def safe_chat_completions_request(
     credential_settings: Mapping[str, Any] | None = None,
     extra_headers: dict[str, str] | None = None,
     client: httpx.AsyncClient | None = None,
+    upstream_api_key: str | None = None,
+    upstream_api_base: str | None = None,
     **extra_body: Any,
 ) -> dict[str, Any]:
     """Validate ``messages``, then POST them to a chat-completions endpoint.
@@ -128,6 +130,12 @@ async def safe_chat_completions_request(
     validated = LLMInputContract.validate(messages)
 
     payload: dict[str, Any] = {"model": model, "messages": validated, **extra_body}
+    # Gateway auth is ``api_key`` (the Authorization bearer). The tenant
+    # provider key and base are separate fields LiteLLM forwards upstream.
+    if upstream_api_key:
+        payload["api_key"] = upstream_api_key
+    if upstream_api_base:
+        payload["api_base"] = upstream_api_base
 
     # Serialised here rather than handed to httpx as `json=`, because one
     # family signs these exact bytes. A signature computed over a body that

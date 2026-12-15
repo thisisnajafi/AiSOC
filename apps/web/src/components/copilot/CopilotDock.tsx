@@ -21,6 +21,7 @@ import { copilotApi, type CopilotMessage } from '@/lib/api';
 import { presentCopilotResponse } from '@/lib/copilotReply';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { isLlmNotConfigured } from '@/lib/llmError';
 import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
 import { DirArrow } from '@/components/i18n/DirArrow';
 
@@ -32,7 +33,15 @@ const QUICK_PROMPTS: Array<{ labelKey: string }> = [
 ];
 
 /** What the dock says when the copilot could not be reached. */
-function unavailableReply(error: unknown): CopilotMessage {
+function unavailableReply(error: unknown, notConfigured: string): CopilotMessage {
+  if (isLlmNotConfigured(error)) {
+    return {
+      id: `err-${Date.now()}`,
+      role: 'assistant',
+      content: notConfigured,
+      createdAt: new Date().toISOString(),
+    };
+  }
   const detail = error instanceof Error ? error.message : 'the request did not complete';
   return {
     id: `err-${Date.now()}`,
@@ -149,7 +158,10 @@ export function CopilotDock() {
       // Everywhere else the failure is reported as a failure: an assistant
       // turn that reads like an answer is worse than no answer.
       const sample = canUseDemoData() ? demoReply(trimmed, pathname) : null;
-      setMessages((prev) => [...prev, sample ?? unavailableReply(err)]);
+      setMessages((prev) => [
+        ...prev,
+        sample ?? unavailableReply(err, t('aiEstate.connection.llmNotConfigured')),
+      ]);
       setOffline(true);
     } finally {
       setSending(false);

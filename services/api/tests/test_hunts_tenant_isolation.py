@@ -250,7 +250,8 @@ async def test_run_hunt_cross_tenant_returns_404() -> None:
 @pytest.mark.asyncio
 async def test_create_hunt_binds_tenant_id(monkeypatch: pytest.MonkeyPatch) -> None:
     user = _user()
-    db = _mk_db([_row(title="phish recon")])
+    # The first execute is the AI Estate credential lookup; the insert is second.
+    db = _mk_db([None, _row(title="phish recon")])
 
     async def _no_llm(*_a: Any, **_kw: Any) -> None:
         return None
@@ -262,6 +263,8 @@ async def test_create_hunt_binds_tenant_id(monkeypatch: pytest.MonkeyPatch) -> N
         user=user,
     )
     assert result.title == "phish recon"
-    sql, params = db.executed[0]
+    inserts = [(sql, params) for sql, params in db.executed if "insert into aisoc_hunts" in sql.lower()]
+    assert inserts, "the hunt insert did not run"
+    sql, params = inserts[0]
     assert "tenant_id" in sql
     assert params["tenant_id"] == user.tenant_id

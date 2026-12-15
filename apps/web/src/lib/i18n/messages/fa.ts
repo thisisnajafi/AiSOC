@@ -22,6 +22,8 @@ export const fa: Translation<Messages> = {
     export: 'خروجی',
     unknown: 'نامشخص',
     notMeasured: 'اندازه‌گیری نشده',
+    llmNotConfigured:
+      'برای استفاده از AI، GapGPT را در AI Estate وصل کنید. یک مدیر باید API key را ذخیره کند.',
   },
 
   nav: {
@@ -1006,8 +1008,9 @@ export const fa: Translation<Messages> = {
       provider: 'ارائه‌دهنده',
       apiKey: 'کلید API',
       apiKeyStored: ' (یکی ذخیره شده؛ برای جایگزینی، کلید جدید بنویسید)',
-      apiKeyHint:
-        'خالی بگذارید تا کلید ذخیره‌شده بماند، یا از کلیدی استفاده شود که از قبل برای GapGPT روی این استقرار تنظیم شده.',
+      apiKeyHint: 'خالی بگذارید تا کلید ذخیره‌شده بماند.',
+      llmNotConfigured:
+        'برای این سازمان هیچ اعتبارنامه LLM ذخیره نشده است. پیش از استفاده از AI، GapGPT را در AI Estate متصل کنید.',
       model: 'مدل',
       selectModel: 'یک مدل انتخاب کنید',
       loadPlaceholder: 'مدل‌ها را از GapGPT بارگذاری کنید',

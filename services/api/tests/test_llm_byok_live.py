@@ -231,8 +231,8 @@ async def test_no_stored_key_reaches_only_the_selected_endpoint(live_byok, same_
     snap = await _status(live_byok)
     cfg = await _resolve(live_byok)
     assert snap["base_url"] == endpoint and snap["effective_path"] == "live"
-    assert snap["key_set"] is same_gateway
-    assert cfg.allowed and cfg.api_key == ("gateway-live-fixture-key" if same_gateway else None)
+    assert snap["key_set"] is False
+    assert cfg.allowed and cfg.api_key is None
     result = await live_byok["client"].post("/api/v1/llm/credentials/test", headers=live_byok["headers"][0])
     assert result.status_code == 200, result.text
     assert result.json()["outcome"] == "ok", result.text
@@ -240,7 +240,7 @@ async def test_no_stored_key_reaches_only_the_selected_endpoint(live_byok, same_
     request = live_byok["requests"][0]
     assert request["path"] == ("/gateway/v1/chat/completions" if same_gateway else "/tenant/v1/chat/completions")
     assert request["body"]["model"] == model
-    assert request["headers"]["authorization"] == "Bearer " + ("gateway-live-fixture-key" if same_gateway else "aisoc-no-auth")
+    assert request["headers"]["authorization"] == "Bearer aisoc-no-auth"
     assert "foreign-provider-fixture-key" not in str(request)
     if not same_gateway:
         assert "gateway-live-fixture-key" not in str(request)
@@ -282,7 +282,8 @@ async def test_disabled_row_returns_to_gateway_without_cross_tenant_override(liv
     snap = await _status(live_byok)
     cfg = await _resolve(live_byok)
     assert (snap["base_url"], snap["model"], snap["source"]) == (live_byok["gateway"], "aisoc-summary", "environment")
-    assert (cfg.base_url, cfg.model, cfg.api_key) == (live_byok["gateway"], "aisoc-summary", "gateway-live-fixture-key")
+    assert (cfg.base_url, cfg.model, cfg.api_key) == (live_byok["gateway"], "aisoc-summary", None)
+    assert cfg.allowed is False and cfg.code == "llm_not_configured"
     assert not live_byok["requests"]
 
 

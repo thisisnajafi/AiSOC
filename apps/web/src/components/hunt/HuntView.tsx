@@ -46,6 +46,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { demoFallback } from '@/lib/demoFallback';
+import { isLlmNotConfigured } from '@/lib/llmError';
 
 // Monaco is heavy and SSR-incompatible; load it client-side only.
 const MonacoEditor = dynamic(
@@ -798,7 +799,11 @@ export function HuntView() {
         }
       } catch (agentErr) {
         console.error('agent hunt failed', agentErr);
-        toast.error(t('hunt.couldNotTranslate'));
+        toast.error(
+          isLlmNotConfigured(agentErr)
+            ? t('aiEstate.connection.llmNotConfigured')
+            : t('hunt.couldNotTranslate'),
+        );
       }
     } finally {
       setNlPending(false);

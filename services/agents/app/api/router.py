@@ -182,8 +182,23 @@ async def run_nl_hunt(request: HuntRequest, principal: ScopedPrincipal) -> HuntR
     if not hypothesis:
         raise HTTPException(status_code=422, detail="hypothesis must not be empty")
 
+    from app.llm.factory import bind_saved_model  # noqa: PLC0415
+    from app.security.llm_resolver import resolve_llm_config  # noqa: PLC0415
+
+    saved = await resolve_llm_config(str(tenant_id))
+    if saved.code == "llm_not_configured":
+        from fastapi.responses import JSONResponse  # noqa: PLC0415
+
+        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
+
+        return JSONResponse(
+            status_code=424,
+            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
+        )
+
     run_id = str(uuid4())
-    model = make_chat_model("hunt", json_output=True)
+    with bind_saved_model(saved):
+        model = make_chat_model("hunt", json_output=True)
 
     async def _invoke(messages: list[dict[str, str]]) -> Any:
         # Through `safe_ainvoke`, so the LLM input contract applies here

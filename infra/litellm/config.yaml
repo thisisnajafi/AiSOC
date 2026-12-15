@@ -12,11 +12,13 @@
 # with the role pins in services/agents/app/llm/model_pins.py — the agents test
 # `test_litellm_config.py` asserts they match.
 #
-# Aliases deliberately omit api_key: LiteLLM selects provider-native credentials
-# (OPENAI_API_KEY, ANTHROPIC_API_KEY, Bedrock bearer or the AWS SDK chain).
-# A generic explicit OpenAI key would override Bedrock bearer resolution.
-# The gateway's own LITELLM_MASTER_KEY authenticates AiSOC clients and must
-# never be substituted for an upstream provider credential.
+# Aliases omit a server-side api_key. The provider key and api_base come from
+# the tenant AI Estate credential on each request (LiteLLM client-side
+# credentials: a request-body api_key replaces the deployment key; api_base
+# is listed in configurable_clientside_auth_params). OPENAI_API_KEY,
+# ANTHROPIC_API_KEY, and other provider keys are not read from the
+# environment. The gateway's own LITELLM_MASTER_KEY authenticates AiSOC
+# clients and must never be substituted for an upstream provider credential.
 #
 # ── WHICH MODEL ANSWERS, AND HOW TO CHANGE IT ─────────────────────────────────
 #
@@ -24,18 +26,19 @@
 # one inline, and docker-compose.yml supplies the defaults. Out of the box those
 # defaults point at the **Ollama service bundled in CORE**, running a pinned
 # ~2 GB llama3.2:3b-instruct-q4_K_M sized for CPU-only inference in 8 GB of RAM.
-# That is why a default `make up` can do real AI triage with no API key and no
-# account: the local model is the floor, not a stub.
+# The local model is the floor, not a stub. Alert triage uses it only after a
+# tenant credential exists, or after an explicit local row with no key is saved
+# in AI Estate. With neither, triage stays on the deterministic rule tier.
 #
 # It is a 3B quantized model. It is genuinely doing the work — real tokens, real
 # cost accounting, real generated text — and it is not as good as a frontier
-# model. **To upgrade**, put a provider key in `.env` and set the two model
-# variables beside it:
+# model. **To upgrade**, save the provider key in AI Estate and set the two
+# model variables beside the gateway base:
 #
-#     OPENAI_API_KEY=sk-...
 #     AISOC_LLM_MODEL_FAST=openai/gpt-4o-mini
 #     AISOC_LLM_MODEL_DEEP=openai/gpt-4o
 #     AISOC_LLM_API_BASE=
+#     and save the provider key in AI Estate (it is not an environment variable)
 #
 # then recreate LiteLLM with the same Compose files as the deployment. Keep
 # any active GPU, host-Ollama, ports, or credential overlay, except when
@@ -53,42 +56,49 @@ model_list:
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_TRIAGE
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Recon / enrichment reasoning. ─────────────────────────────────────────────
   - model_name: aisoc-recon
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_RECON
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Deep investigation: the multi-step reasoning path — worth a stronger model.
   - model_name: aisoc-investigation
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_INVESTIGATION
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Contextual copilot: interactive analyst Q&A. ──────────────────────────────
   - model_name: aisoc-copilot
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_COPILOT
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Summaries: alert/incident condensation. ───────────────────────────────────
   - model_name: aisoc-summary
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_SUMMARY
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Reports: analyst-facing write-ups — quality over cost. ────────────────────
   - model_name: aisoc-report
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_REPORT
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Natural-language generation: NL→query / NL→detection translation. ─────────
   - model_name: aisoc-nl
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_NL
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # Gap-closure Phase 8.3. The hunting agent turns a natural-language
   # hypothesis into a structured plan over a closed field vocabulary. It emits
@@ -99,6 +109,7 @@ model_list:
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_HUNT
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # Parity 2.5. The detection-tuning loop rewrites a Sigma rule from an
   # analyst note and the fields of a misfiring alert. It hardcoded
@@ -110,6 +121,7 @@ model_list:
     litellm_params:
       model: os.environ/AISOC_LLM_MODEL_DETECTION
       api_base: os.environ/AISOC_LLM_API_BASE
+      configurable_clientside_auth_params: ["api_base"]
 
   # ── Other backends ────────────────────────────────────────────────────────────
   # The two variables above take any LiteLLM model string, so most swaps need no
@@ -117,8 +129,8 @@ model_list:
   #
   #   self-hosted vLLM   AISOC_LLM_MODEL_DEEP=openai/Qwen2.5-32B-Instruct
   #                      AISOC_LLM_API_BASE=http://vllm:8000/v1
-  #   Anthropic          AISOC_LLM_MODEL_DEEP=anthropic/claude-sonnet-4-6
-  #                      ANTHROPIC_API_KEY=...   (and clear AISOC_LLM_API_BASE)
+#   Anthropic          AISOC_LLM_MODEL_DEEP=anthropic/claude-sonnet-4-6
+#                      save the key in AI Estate (and clear AISOC_LLM_API_BASE)
   #   a bigger local     AISOC_LLM_MODEL_DEEP=ollama_chat/llama3.1:8b
   #                      (pull it first: docker compose exec ollama ollama pull llama3.1:8b)
   #
@@ -223,7 +235,7 @@ router_settings:
   cooldown_time: 30
 
 general_settings:
-  # Clients (the AiSOC services) authenticate to the gateway with this key. Set
-  # it in the environment; AiSOC sends it as its OPENAI_API_KEY when
-  # OPENAI_BASE_URL points here. Never commit a real key.
+  # Clients (the AiSOC services) authenticate to the gateway with this key.
+  # It is not a provider credential. The tenant provider key arrives on each
+  # request body. Never commit a real key.
   master_key: os.environ/LITELLM_MASTER_KEY

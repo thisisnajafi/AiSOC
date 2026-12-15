@@ -69,6 +69,7 @@ import {
 } from '@/lib/api';
 import { clsx } from 'clsx';
 import { useLocale } from '@/components/i18n/LocaleProvider';
+import { isLlmNotConfigured, isLlmNotConfiguredPayload } from '@/lib/llmError';
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
@@ -181,7 +182,16 @@ export function ExplainDrawer({
         signal,
       );
 
-      if (!response.ok || !response.body) {
+      if (!response.ok) {
+        const raw = await response.text().catch(() => '');
+        if (isLlmNotConfiguredPayload(raw)) {
+          throw new Error(t('aiEstate.connection.llmNotConfigured'));
+        }
+        throw new Error(
+          t('explainDrawer.explainHttpError', { status: response.status }),
+        );
+      }
+      if (!response.body) {
         throw new Error(
           t('explainDrawer.explainHttpError', { status: response.status }),
         );
@@ -254,6 +264,16 @@ export function ExplainDrawer({
       // streaming endpoint would (a) ignore the analyst's tenant
       // budget and (b) still get rate-limited on the agents service
       // anyway because both share LLM cost ledger.
+      if (isLlmNotConfigured(err)) {
+        setState((s) => ({
+          ...s,
+          status: 'error',
+          source: 'structured',
+          error: t('aiEstate.connection.llmNotConfigured'),
+        }));
+        return;
+      }
+
       if (err instanceof ApiError && err.status === 429) {
         setState((s) => ({
           ...s,

@@ -136,7 +136,7 @@ class TestEnvBaseline:
         base, model, key = resolver._env_baseline()
         assert base == "https://api.openai.com"
         assert model == "gpt-4o-mini"
-        assert key == "sk-env-1"
+        assert key is None
 
     def test_llm_style_env_is_picked_up_when_openai_unset(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("LLM_API_KEY", "private-llm-key")
@@ -147,7 +147,7 @@ class TestEnvBaseline:
         base, model, key = resolver._env_baseline()
         assert base == "http://llm.internal:4000/v1"
         assert model == "llama3.1-8b"
-        assert key == "private-llm-key"
+        assert key is None
 
     def test_openai_takes_precedence_over_llm_aliases(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("OPENAI_API_KEY", "sk-from-openai")
@@ -161,7 +161,7 @@ class TestEnvBaseline:
         base, model, key = resolver._env_baseline()
         assert base == "https://api.openai.com"
         assert model == "gpt-4o-mini"
-        assert key == "sk-from-openai"
+        assert key is None
 
     def test_aisoc_llm_model_legacy_env_supported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("AISOC_LLM_MODEL", "claude-3.5-sonnet")
@@ -331,12 +331,12 @@ class TestResolveNoTenant:
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config(None)
 
-        assert cfg.allowed is True
-        assert cfg.api_key == "sk-env"
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
         assert cfg.base_url == "http://litellm.internal:4000"
         assert cfg.model == "llama3.1-8b"
-        assert cfg.source == "environment"
-        assert cfg.reason == ""
+        assert "sk-env" not in cfg.reason
 
     @pytest.mark.asyncio
     async def test_default_tenant_ref_skips_db(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -348,8 +348,9 @@ class TestResolveNoTenant:
         # patch it and the test still passes proves the early-exit.
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config("default")
-        assert cfg.allowed is True
-        assert cfg.source == "environment"
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
 
     @pytest.mark.asyncio
     async def test_no_key_anywhere_returns_disallowed_with_reason(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -359,10 +360,10 @@ class TestResolveNoTenant:
         cfg = await resolver.resolve_llm_config(None)
 
         assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
         assert cfg.api_key is None
         assert cfg.base_url == "https://api.openai.com"
         assert cfg.model == "gpt-4o-mini"
-        assert "no api key" in cfg.reason.lower()
 
     @pytest.mark.asyncio
     async def test_airgap_blocks_default_openai_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -373,10 +374,8 @@ class TestResolveNoTenant:
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config(None)
         assert cfg.allowed is False
-        # See note in ``test_airgap_blocks_openai_host``: assert against the full
-        # literal reason to avoid CodeQL's
-        # ``py/incomplete-url-substring-sanitization`` false positive.
-        assert cfg.reason == "AISOC_AIRGAPPED is on and host 'api.openai.com' is not allowed by the egress policy."
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
 
     @pytest.mark.asyncio
     async def test_airgap_allows_private_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -386,7 +385,9 @@ class TestResolveNoTenant:
 
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config(None)
-        assert cfg.allowed is True
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
         assert cfg.source == "environment"
 
 
@@ -555,11 +556,12 @@ class TestResolveWithTenant:
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config("tenant-a")
 
-        # Tenant override ignored; env wins.
-        assert cfg.allowed is True
-        assert cfg.api_key == "sk-env-fallback"
+        # A disabled row is not a credential, and the environment key is not either.
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
         assert cfg.base_url == "http://litellm.internal:4000"
-        assert cfg.source == "environment"
+        assert "sk-env-fallback" not in cfg.reason
 
     @pytest.mark.asyncio
     async def test_corrupt_ciphertext_does_not_forward_env_key_to_another_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -632,9 +634,9 @@ class TestResolveWithTenant:
 
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config("tenant-a")
-        assert cfg.allowed is True
-        assert cfg.api_key == "sk-env"
-        assert cfg.source == "environment"
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
 
     @pytest.mark.asyncio
     async def test_ledger_unavailable_falls_back_to_env_baseline(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -645,9 +647,9 @@ class TestResolveWithTenant:
 
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config("tenant-a")
-        assert cfg.allowed is True
-        assert cfg.api_key == "sk-env"
-        assert cfg.source == "environment"
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
 
     @pytest.mark.asyncio
     async def test_db_query_failure_falls_back_to_env_baseline(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -669,8 +671,9 @@ class TestResolveWithTenant:
 
         resolver = _import_resolver()
         cfg = await resolver.resolve_llm_config("tenant-a")
-        assert cfg.allowed is True
-        assert cfg.source == "environment"
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
 
 
 # ===========================================================================
@@ -792,7 +795,7 @@ class TestGatewayTenantRouting:
         _stub_ledger(monkeypatch, _make_pool_with_row(row))
         cfg = await _import_resolver().resolve_llm_config("tenant-a")
         assert cfg.allowed is True  # explicit no-key custom endpoints are supported
-        assert cfg.api_key == ("gateway-test-key" if same_destination else None)
+        assert cfg.api_key is None
 
 
 @pytest.mark.parametrize("hostname", ["api.anthropic.com", "API.ANTHROPIC.COM", "sub.api.anthropic.com", "api.anthropic.com."])
@@ -811,3 +814,46 @@ def test_airgap_honors_an_explicit_host_allowlist(monkeypatch: pytest.MonkeyPatc
     assert resolver._airgap_blocks("https://api.anthropic.com/v1") == (False, "")
     assert resolver._airgap_blocks("https://unlisted.example/v1")[0] is True
     assert resolver._airgap_blocks("http://ollama:11434/v1") == (False, "")
+
+
+class TestEstateCredentialOnly:
+    """A process environment provider key never authorizes an LLM call."""
+
+    @pytest.mark.asyncio
+    async def test_no_credential_is_llm_not_configured(self) -> None:
+        cfg = await _import_resolver().resolve_llm_config(None)
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
+
+    @pytest.mark.asyncio
+    async def test_env_openai_key_without_a_credential_is_still_not_configured(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-anthropic-must-not-be-used")
+        cfg = await _import_resolver().resolve_llm_config(None)
+        assert cfg.allowed is False
+        assert cfg.code == "llm_not_configured"
+        assert cfg.api_key is None
+        assert "sk-env-must-not-be-used" not in cfg.reason
+
+    @pytest.mark.asyncio
+    async def test_saved_credential_is_the_key_for_the_request(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-be-used")
+        _set_vault_key(monkeypatch)
+        from app.security.credential_vault import get_vault  # noqa: PLC0415
+
+        ciphertext = get_vault().encrypt("sk-tenant")
+        row = {
+            "provider": "custom",
+            "base_url": "https://api.gapgpt.app/v1",
+            "model": "gpt-4o-mini",
+            "api_key_vault": ciphertext,
+            "settings": {},
+            "enabled": True,
+        }
+        _stub_ledger(monkeypatch, _make_pool_with_row(row))
+        cfg = await _import_resolver().resolve_llm_config("tenant-a")
+        assert cfg.allowed is True
+        assert cfg.api_key == "sk-tenant"
+        assert cfg.base_url == "https://api.gapgpt.app/v1"
+        assert cfg.api_key != "sk-env-must-not-be-used"

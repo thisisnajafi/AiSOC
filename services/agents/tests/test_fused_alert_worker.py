@@ -322,9 +322,12 @@ async def test_successful_triage_returns_true_and_commits(monkeypatch):
 
 async def test_non_auto_closed_alert_escalates_to_full_graph(monkeypatch):
     # A critical cred-dump triages to a non-benign verdict (not auto-closed) →
-    # it must enter the full investigation graph.
+    # with a saved tenant credential it must enter the full investigation graph.
     monkeypatch.setenv("AISOC_AGENT_ESCALATE_TO_GRAPH", "1")
-    monkeypatch.setattr(worker_mod, "resolve_llm_config", _fake_llm_config(allowed=False))
+    # Deterministic triage only: the credential gate under test is inside
+    # _maybe_escalate (resolver patched, no network).
+    monkeypatch.setenv("AISOC_DETERMINISTIC", "1")
+    monkeypatch.setattr(worker_mod, "resolve_llm_config", _fake_llm_config(allowed=True))
     called: dict = {}
 
     async def _fake_escalation(state, **kwargs):  # noqa: ANN003
@@ -335,6 +338,25 @@ async def test_non_auto_closed_alert_escalates_to_full_graph(monkeypatch):
     result = await _worker().triage(_fused())
     assert result["verdict"] not in ("false_positive", "benign", "benign_true_positive")
     assert "state" in called  # escalation ran
+
+
+async def test_escalation_skipped_without_tenant_credential(monkeypatch):
+    # No AI Estate credential: stay on the deterministic tier and do not run
+    # the full graph — even when an environment provider key is present.
+    monkeypatch.setenv("AISOC_AGENT_ESCALATE_TO_GRAPH", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env-must-not-authorize-escalation")
+    monkeypatch.setattr(worker_mod, "resolve_llm_config", _fake_llm_config(allowed=False))
+    calls = {"n": 0}
+
+    async def _fake_escalation(state, **kwargs):  # noqa: ANN003
+        calls["n"] += 1
+        return state
+
+    monkeypatch.setattr(worker_mod, "run_escalation", _fake_escalation)
+    result = await _worker().triage(_fused())
+    assert result["verdict"] not in ("false_positive", "benign", "benign_true_positive")
+    assert result["tier"] == "deterministic"
+    assert calls["n"] == 0
 
 
 async def test_high_confidence_auto_closed_does_not_escalate(monkeypatch):

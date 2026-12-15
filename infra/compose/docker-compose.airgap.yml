@@ -82,9 +82,8 @@ services:
       LLM_BASE_URL: "http://ollama:11434/v1"
       LLM_API_KEY: "ollama"          # Ollama ignores the key; the client requires it
       LLM_MODEL: "${AIRGAP_LLM_MODEL:-llama3.2:3b-instruct-q4_K_M}"
-      # Clear external keys so no stray outbound calls can be made
-      OPENAI_API_KEY: ""
-      ANTHROPIC_API_KEY: ""
+      # Provider API keys are not passed. A local model is used only after an
+      # AI Estate row is saved for it.
 
   # `AISOC_AIRGAPPED` is read by seventeen modules across four services, and
   # this overlay used to set it on `agents` alone -- so a deployment that
@@ -99,8 +98,6 @@ services:
   api:
     environment:
       AISOC_AIRGAPPED: "true"
-      OPENAI_API_KEY: ""
-      ANTHROPIC_API_KEY: ""
 
   threatintel:
     environment:
