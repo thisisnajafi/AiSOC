@@ -36,6 +36,58 @@ describe('copilotStatus', () => {
     expect(copilotStatus({ ...base, conversationsLoaded: true }).tone).toBe('ok');
   });
 
+  it('prefers a live LLM status over request history for Connected · model', () => {
+    const status = copilotStatus({
+      ...base,
+      llmLoaded: true,
+      llm: {
+        provider: 'custom',
+        model: 'claude-haiku-4-5',
+        base_url: 'https://api.gapgpt.app/v1',
+        host: 'api.gapgpt.app',
+        key_set: true,
+        airgap_enabled: false,
+        airgap_compliant: true,
+        is_local: false,
+        effective_path: 'live',
+        policy_note: '',
+        recent_health: 'unknown',
+        recent_calls: 0,
+        recent_failures: 0,
+        recent_note: '',
+      },
+    });
+    expect(status.tone).toBe('ok');
+    expect(status.label).toMatch(/Connected · claude-haiku-4-5/);
+  });
+
+  it('shows Not connected when LLM status is loaded but not live', () => {
+    const status = copilotStatus({
+      ...base,
+      conversationsLoaded: true,
+      llmLoaded: true,
+      llm: {
+        provider: 'none',
+        model: '',
+        base_url: '',
+        host: '',
+        key_set: false,
+        airgap_enabled: false,
+        airgap_compliant: true,
+        is_local: false,
+        effective_path: 'fallback',
+        policy_note: '',
+        recent_health: 'unknown',
+        recent_calls: 0,
+        recent_failures: 0,
+        recent_note: '',
+      },
+    });
+    expect(status.tone).toBe('failed');
+    expect(status.label).toMatch(/Not connected/);
+    expect(status.showAiEstateLink).toBe(true);
+  });
+
   it('does not call a backend failure "Demo mode" outside the demo', () => {
     const status = copilotStatus({ ...base, sendError: new ApiError('API 500', 500, '') });
 

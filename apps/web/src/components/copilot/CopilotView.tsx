@@ -18,10 +18,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
+import Link from 'next/link';
 import {
   copilotApi,
+  deploymentApi,
   type CopilotConversation,
   type CopilotMessage,
+  type LlmStatus,
 } from '@/lib/api';
 import { presentCopilotResponse } from '@/lib/copilotReply';
 import {
@@ -31,9 +34,16 @@ import {
 import { Skeleton } from '@/components/ui/Skeleton';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { describeApiFailure } from '@/lib/failure';
-import { isLlmNotConfigured } from '@/lib/llmError';
+import { isLlmNotConfigured, llmStatusIsLive } from '@/lib/llmError';
+import { canWriteSettings } from '@/lib/permissions';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
+import {
+  AI_ESTATE_HREF,
+  LlmNotConfiguredCard,
+} from '@/components/ai-estate/LlmNotConfiguredCard';
+
+export { llmStatusIsLive } from '@/lib/llmError';
 
 // ─── Suggested prompts ───────────────────────────────────────────────────────
 // Title + body both come from the catalogue; the body is what we send, so the
@@ -190,20 +200,16 @@ export interface CopilotStatus {
   label: string;
   /** Long-form explanation for the `title` attribute; empty when there is none. */
   detail: string;
+  /** When tone is failed for missing LLM config, link admins to AI Estate. */
+  showAiEstateLink?: boolean;
 }
 
 /**
- * What the header pill is entitled to claim about the backend.
+ * What the header pill is entitled to claim.
  *
- * It had two states and both were wrong. A green dot reading "Connected"
- * rendered before any request had been made, so it asserted connectivity it
- * had not tested. And **any** error — a 500, an expired session, a dropped
- * connection — flipped it to "Demo mode" on deployments that are not the demo,
- * which tells an operator their platform is in a mode it does not have while
- * the real cause goes unnamed.
- *
- * Three states now, and the middle one is the honest default: nothing has come
- * back yet, so nothing is claimed.
+ * Prefer the tenant LLM status (usable credential + model) over "a chat
+ * request once succeeded". A saved AI Estate credential that agents cannot
+ * decrypt is "Not connected", not a green Connected pill.
  */
 export function copilotStatus(args: {
   sendError: unknown;
@@ -212,28 +218,54 @@ export function copilotStatus(args: {
   everSucceeded: boolean;
   demo: boolean;
   notConfiguredDetail?: string;
+  llm?: LlmStatus | null;
+  llmLoaded?: boolean;
 }): CopilotStatus {
-  const { sendError, conversationsError, conversationsLoaded, everSucceeded, demo } = args;
+  const {
+    sendError,
+    conversationsError,
+    conversationsLoaded,
+    everSucceeded,
+    demo,
+    llm,
+    llmLoaded,
+  } = args;
 
   if (sendError) {
-    const failure = isLlmNotConfigured(sendError)
+    const notConfigured = isLlmNotConfigured(sendError);
+    const failure = notConfigured
       ? (args.notConfiguredDetail ?? 'Connect GapGPT in AI Estate before using AI.')
       : describeApiFailure(sendError, { subject: 'copilot reply' });
     return {
       tone: 'failed',
-      label: demo ? 'Demo reply shown' : 'Last message failed',
+      label: demo ? 'Demo reply shown' : notConfigured ? 'Not connected' : 'Last message failed',
       detail: demo
         ? `The backend did not answer, so the reply below came from a built-in demo script. ${failure}`
         : failure,
+      showAiEstateLink: notConfigured,
     };
   }
   if (conversationsError) {
-    // Listing conversations and answering a question are different endpoints.
-    // One failing does not prove the other is down, so this says what it knows.
     return {
       tone: 'failed',
       label: 'History unavailable',
       detail: describeApiFailure(conversationsError, { subject: 'conversation history' }),
+    };
+  }
+  if (llmLoaded) {
+    if (llmStatusIsLive(llm)) {
+      const model = (llm?.model || '').trim();
+      return {
+        tone: 'ok',
+        label: model ? `Connected · ${model}` : 'Connected',
+        detail: 'A usable tenant LLM credential is configured for AI Estate.',
+      };
+    }
+    return {
+      tone: 'failed',
+      label: 'Not connected',
+      detail: 'No usable LLM credential for this tenant. Connect GapGPT in AI Estate.',
+      showAiEstateLink: true,
     };
   }
   if (everSucceeded || conversationsLoaded) {
@@ -275,9 +307,14 @@ export function CopilotView() {
     () => copilotApi.listConversations(),
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
+  const llmState = useSWR('copilot.llm-status', () => deploymentApi.getLlmStatus(), {
+    revalidateOnFocus: true,
+    shouldRetryOnError: false,
+  });
   const { mutate: mutateConversations } = conversationsState;
   const conversations: CopilotConversation[] =
     conversationsState.data?.conversations ?? [];
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const titleFromPrompt = useCallback((prompt: string) => {
     const trimmed = prompt.trim().replace(/\s+/g, ' ');
@@ -475,14 +512,30 @@ export function CopilotView() {
     everSucceeded,
     demo,
     notConfiguredDetail: notConfigured,
+    llm: llmState.data ?? null,
+    llmLoaded: llmState.data !== undefined || llmState.error !== undefined,
   });
 
   const statusLabel =
     status.tone === 'ok'
-      ? t('copilot.connected')
-      : status.tone === 'failed'
-        ? t('copilot.unavailable')
-        : t('copilot.statusPending');
+      ? llmStatusIsLive(llmState.data) && (llmState.data?.model || '').trim()
+        ? t('copilot.connectedWithModel', { model: llmState.data!.model })
+        : t('copilot.connected')
+      : status.tone === 'failed' && (status.showAiEstateLink || status.label === 'Not connected')
+        ? t('copilot.notConnected')
+        : status.tone === 'failed'
+          ? t('copilot.unavailable')
+          : t('copilot.statusPending');
+
+  const copyAssistant = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1500);
+    } catch {
+      /* clipboard may be denied */
+    }
+  };
 
   return (
     <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
@@ -554,6 +607,14 @@ export function CopilotView() {
           >
             <span className={clsx('inline-block h-2 w-2 rounded-full', STATUS_DOT[status.tone])} />
             {statusLabel}
+            {status.showAiEstateLink && canWriteSettings() ? (
+              <Link
+                href={AI_ESTATE_HREF}
+                className="text-emerald-700 underline-offset-2 hover:underline [[data-theme=dark]_&]:text-emerald-300"
+              >
+                {t('aiEstate.connection.goToAiEstate')}
+              </Link>
+            ) : null}
           </div>
         </div>
 
@@ -613,12 +674,12 @@ export function CopilotView() {
                       </div>
                     )}
                     <div
-                      dir={m.role === 'assistant' ? dir : 'auto'}
+                      dir="auto"
                       className={clsx(
                         'max-w-[85%] min-w-0 overflow-visible rounded-2xl shadow-sm text-start',
                         m.role === 'user'
                           ? 'bg-emerald-500/15 px-4 py-3 text-fg-primary ring-1 ring-emerald-500/30'
-                          : 'bg-surface-card px-5 py-4 sm:px-6 sm:py-5 text-fg-primary ring-1 ring-surface-border',
+                          : 'bg-surface-subtle px-5 py-4 sm:px-6 sm:py-5 text-fg-primary ring-1 ring-surface-border',
                       )}
                     >
                       {m.role === 'assistant' && m.notices && m.notices.length > 0 ? (
@@ -635,7 +696,7 @@ export function CopilotView() {
                         </ul>
                       ) : null}
                       {m.role === 'assistant' ? (
-                        <div className="overflow-visible pb-3">
+                        <div className="overflow-visible pb-1">
                           {m.content ? (
                             <CopilotMarkdown text={m.content} dir={dir} />
                           ) : streamingId === m.id ? (
@@ -646,6 +707,17 @@ export function CopilotView() {
                               aria-hidden
                               className="ms-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-emerald-500 align-middle"
                             />
+                          ) : null}
+                          {m.content && streamingId !== m.id ? (
+                            <div className="mt-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => void copyAssistant(m.id, m.content)}
+                                className="rounded-md px-2 py-0.5 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+                              >
+                                {copiedId === m.id ? t('common.copied') : t('common.copy')}
+                              </button>
+                            </div>
                           ) : null}
                         </div>
                       ) : (
@@ -711,23 +783,36 @@ export function CopilotView() {
                   discloses that case instead. */}
               {error != null && !sending && !demo && (
                 <li role="status" className="flex justify-start">
-                  <div className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-200">
-                    <p>
-                      <span className="font-semibold">No answer:</span>{' '}
-                      {isLlmNotConfigured(error)
-                        ? notConfigured
-                        : describeApiFailure(error, { subject: 'copilot reply' })}
-                    </p>
-                    {failedPrompt && (
-                      <button
-                        type="button"
-                        onClick={() => void send(failedPrompt, { replay: true })}
-                        className="mt-2 rounded border border-amber-400/40 px-2 py-1 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-400/10"
-                      >
-                        Retry that question
-                      </button>
-                    )}
-                  </div>
+                  {isLlmNotConfigured(error) ? (
+                    <div className="w-full space-y-2">
+                      <LlmNotConfiguredCard error={error} />
+                      {failedPrompt ? (
+                        <button
+                          type="button"
+                          onClick={() => void send(failedPrompt, { replay: true })}
+                          className="rounded border border-amber-400/40 px-2 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-400/10 [[data-theme=dark]_&]:text-amber-100"
+                        >
+                          {t('common.retry')}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-900 [[data-theme=dark]_&]:text-amber-200">
+                      <p>
+                        <span className="font-semibold">No answer:</span>{' '}
+                        {describeApiFailure(error, { subject: 'copilot reply' })}
+                      </p>
+                      {failedPrompt && (
+                        <button
+                          type="button"
+                          onClick={() => void send(failedPrompt, { replay: true })}
+                          className="mt-2 rounded border border-amber-400/40 px-2 py-1 text-xs font-medium transition-colors hover:bg-amber-400/10"
+                        >
+                          {t('common.retry')}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </li>
               )}
             </ul>

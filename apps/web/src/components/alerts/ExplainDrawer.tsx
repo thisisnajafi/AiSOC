@@ -69,7 +69,13 @@ import {
 } from '@/lib/api';
 import { clsx } from 'clsx';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { isLlmNotConfigured, isLlmNotConfiguredPayload } from '@/lib/llmError';
+import {
+  LLM_CREDENTIAL_UNREADABLE,
+  isLlmNotConfigured,
+  isLlmNotConfiguredPayload,
+  llmConfigErrorCode,
+} from '@/lib/llmError';
+import { LlmNotConfiguredCard } from '@/components/ai-estate/LlmNotConfiguredCard';
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
@@ -185,7 +191,11 @@ export function ExplainDrawer({
       if (!response.ok) {
         const raw = await response.text().catch(() => '');
         if (isLlmNotConfiguredPayload(raw)) {
-          throw new Error(t('aiEstate.connection.llmNotConfigured'));
+          throw new Error(
+            raw.includes(LLM_CREDENTIAL_UNREADABLE)
+              ? t('aiEstate.connection.llmCredentialUnreadable')
+              : t('aiEstate.connection.llmNotConfigured'),
+          );
         }
         throw new Error(
           t('explainDrawer.explainHttpError', { status: response.status }),
@@ -265,11 +275,15 @@ export function ExplainDrawer({
       // budget and (b) still get rate-limited on the agents service
       // anyway because both share LLM cost ledger.
       if (isLlmNotConfigured(err)) {
+        const code = llmConfigErrorCode(err);
         setState((s) => ({
           ...s,
           status: 'error',
           source: 'structured',
-          error: t('aiEstate.connection.llmNotConfigured'),
+          error:
+            code === LLM_CREDENTIAL_UNREADABLE
+              ? t('aiEstate.connection.llmCredentialUnreadable')
+              : t('aiEstate.connection.llmNotConfigured'),
         }));
         return;
       }
@@ -362,9 +376,14 @@ export function ExplainDrawer({
         />
 
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
-          {state.status === 'error' && (
-            <ErrorBanner message={state.error || t('explainDrawer.unknownError')} />
-          )}
+          {state.status === 'error' &&
+            (isLlmNotConfiguredPayload(state.error) ||
+            state.error === t('aiEstate.connection.llmNotConfigured') ||
+            state.error === t('aiEstate.connection.llmCredentialUnreadable') ? (
+              <LlmNotConfiguredCard message={state.error || undefined} />
+            ) : (
+              <ErrorBanner message={state.error || t('explainDrawer.unknownError')} />
+            ))}
 
           <SummarySection text={state.summary} status={state.status} />
 

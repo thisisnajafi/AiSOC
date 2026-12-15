@@ -922,6 +922,13 @@ services:
       CLICKHOUSE_DATABASE: "${CLICKHOUSE_DATABASE:-aisoc}"
       CLICKHOUSE_USER: "${CLICKHOUSE_USER:-aisoc}"
       CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-aisoc_dev_secret}"
+      # Same vault key the API uses to encrypt tenant LLM credentials in
+      # AI Estate. Without it, agents cannot decrypt the BYOK row and every
+      # Copilot / explain / triage / hunt call answers llm_credential_unreadable
+      # (or used to mis-report llm_not_configured) even though a credential
+      # is saved. The connectors service already carries this for the same reason.
+      AISOC_CREDENTIAL_KEY: ${AISOC_CREDENTIAL_KEY:-}
+      AISOC_CREDENTIAL_KEY_ROTATION_FROM: ${AISOC_CREDENTIAL_KEY_ROTATION_FROM:-}
     # /readyz goes 503 while the triage subscription is detached (and
     # recovers on its own once supervision re-attaches, #1930) — this was
     # the one Kafka-consuming Python service with no healthcheck, so a

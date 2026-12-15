@@ -46,7 +46,12 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useLocale } from '@/components/i18n/LocaleProvider';
 import { demoFallback } from '@/lib/demoFallback';
-import { isLlmNotConfigured } from '@/lib/llmError';
+import {
+  LLM_CREDENTIAL_UNREADABLE,
+  isLlmNotConfigured,
+  llmConfigErrorCode,
+} from '@/lib/llmError';
+import { LlmNotConfiguredCard } from '@/components/ai-estate/LlmNotConfiguredCard';
 
 // Monaco is heavy and SSR-incompatible; load it client-side only.
 const MonacoEditor = dynamic(
@@ -687,6 +692,7 @@ export function HuntView() {
 
   // Natural-language hero state.
   const [nlInput, setNlInput] = useState('');
+  const [llmConfigError, setLlmConfigError] = useState<string | null>(null);
   /** The most recent NL question that was translated; drives the
    *  "Save" behavior so the user can persist either the raw query they
    *  edited or the original question they asked. */
@@ -778,6 +784,7 @@ export function HuntView() {
       setNlExplanation(null);
       try {
         const hunted = await huntApi.runAgentHunt(cleaned);
+        setLlmConfigError(null);
         if (!hunted.checked) {
           // `checked: false` is not "found nothing". Say which it was.
           toast.error(
@@ -799,11 +806,18 @@ export function HuntView() {
         }
       } catch (agentErr) {
         console.error('agent hunt failed', agentErr);
-        toast.error(
-          isLlmNotConfigured(agentErr)
-            ? t('aiEstate.connection.llmNotConfigured')
-            : t('hunt.couldNotTranslate'),
-        );
+        if (isLlmNotConfigured(agentErr)) {
+          const code = llmConfigErrorCode(agentErr);
+          const msg =
+            code === LLM_CREDENTIAL_UNREADABLE
+              ? t('aiEstate.connection.llmCredentialUnreadable')
+              : t('aiEstate.connection.llmNotConfigured');
+          setLlmConfigError(msg);
+          toast.error(msg);
+        } else {
+          setLlmConfigError(null);
+          toast.error(t('hunt.couldNotTranslate'));
+        }
       }
     } finally {
       setNlPending(false);
@@ -1067,6 +1081,10 @@ export function HuntView() {
           </div>
         </div>
       )}
+
+      {llmConfigError ? (
+        <LlmNotConfiguredCard message={llmConfigError} />
+      ) : null}
 
       <div className="grid grid-cols-12 gap-5">
         {/* Sidebar: saved hunts (NL) + saved searches (raw). */}

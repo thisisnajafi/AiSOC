@@ -407,14 +407,12 @@ async def run_action(
     started = time.monotonic()
     system, user = _build_messages(req)
     saved = await resolve_llm_config(str(scoped_tenant_or_403(principal)))
-    if saved.code == "llm_not_configured":
+    if saved.code in {"llm_not_configured", "llm_credential_unreadable"}:
         from fastapi.responses import JSONResponse  # noqa: PLC0415
-
-        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
 
         return JSONResponse(
             status_code=424,
-            content={"code": LLM_NOT_CONFIGURED, "message": LLM_NOT_CONFIGURED_MESSAGE},
+            content={"code": saved.code, "message": saved.reason},
         )
     model = saved.model if saved.model_from_tenant else resolve_model_alias("copilot")
 
@@ -484,15 +482,13 @@ async def run_action_stream(
 ) -> StreamingResponse:
     system, user = _build_messages(req)
     saved = await resolve_llm_config(str(scoped_tenant_or_403(principal)))
-    if saved.code == "llm_not_configured":
-        from app.llm.tenant_routing import LLM_NOT_CONFIGURED, LLM_NOT_CONFIGURED_MESSAGE  # noqa: PLC0415
-
+    if saved.code in {"llm_not_configured", "llm_credential_unreadable"}:
         body = (
             json.dumps(
                 {
                     "kind": "error",
-                    "code": LLM_NOT_CONFIGURED,
-                    "error": LLM_NOT_CONFIGURED_MESSAGE,
+                    "code": saved.code,
+                    "error": saved.reason,
                 }
             )
             + "\n"

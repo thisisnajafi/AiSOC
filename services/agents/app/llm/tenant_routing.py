@@ -15,6 +15,17 @@ LLM_NOT_CONFIGURED_MESSAGE = (
     "No LLM credential is saved for this tenant. Connect GapGPT in AI Estate before using AI."
 )
 
+#: Credential row exists but the vault key is missing or mismatched in this process.
+LLM_CREDENTIAL_UNREADABLE = "llm_credential_unreadable"
+LLM_CREDENTIAL_UNREADABLE_MESSAGE = (
+    "A tenant LLM credential is saved, but this service cannot decrypt it. "
+    "Set AISOC_CREDENTIAL_KEY on the agents service to the same value used by the "
+    "API (or fix a key mismatch after rotation), then restart agents."
+)
+
+#: Codes that refuse a live LLM call with HTTP 424.
+LLM_REFUSAL_CODES = frozenset({LLM_NOT_CONFIGURED, LLM_CREDENTIAL_UNREADABLE})
+
 PROVIDER_DEFAULTS: dict[str, tuple[str, str]] = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
     "anthropic": ("https://api.anthropic.com/v1", "claude-haiku-5-5"),

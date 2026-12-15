@@ -36,7 +36,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { useLocale } from '@/components/i18n/LocaleProvider';
-import { isLlmNotConfiguredPayload } from '@/lib/llmError';
+import {
+  LLM_CREDENTIAL_UNREADABLE,
+  LLM_NOT_CONFIGURED,
+  isLlmNotConfiguredPayload,
+} from '@/lib/llmError';
+import { LlmNotConfiguredCard } from '@/components/ai-estate/LlmNotConfiguredCard';
 import {
   contextualApi,
   type ContextualActionDescriptor,
@@ -112,6 +117,7 @@ export function ContextualActions({
   const [headerFrame, setHeaderFrame] = useState<ContextualStreamFrame | null>(null);
   const [doneFrame, setDoneFrame] = useState<ContextualStreamFrame | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [llmConfigError, setLlmConfigError] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   // Reset all panel state on entity change so we never bleed responses across
@@ -124,6 +130,7 @@ export function ContextualActions({
     setHeaderFrame(null);
     setDoneFrame(null);
     setErrorMsg(null);
+    setLlmConfigError(false);
     setStreaming(false);
   }, [page, entityId]);
 
@@ -135,6 +142,7 @@ export function ContextualActions({
     setHeaderFrame(null);
     setDoneFrame(null);
     setErrorMsg(null);
+    setLlmConfigError(false);
     setStreaming(false);
   }, []);
 
@@ -151,6 +159,7 @@ export function ContextualActions({
       setHeaderFrame(null);
       setDoneFrame(null);
       setErrorMsg(null);
+      setLlmConfigError(false);
       setStreaming(true);
 
       try {
@@ -168,7 +177,12 @@ export function ContextualActions({
         if (!response.ok) {
           const raw = await response.text().catch(() => '');
           if (isLlmNotConfiguredPayload(raw)) {
-            throw new Error(t('aiEstate.connection.llmNotConfigured'));
+            setLlmConfigError(true);
+            throw new Error(
+              raw.includes(LLM_CREDENTIAL_UNREADABLE)
+                ? t('aiEstate.connection.llmCredentialUnreadable')
+                : t('aiEstate.connection.llmNotConfigured'),
+            );
           }
           throw new Error(`Agent service responded ${response.status}`);
         }
@@ -204,11 +218,19 @@ export function ContextualActions({
             }
 
             if (frame.error) {
-              setErrorMsg(
-                frame.code === 'llm_not_configured'
-                  ? t('aiEstate.connection.llmNotConfigured')
-                  : frame.error,
-              );
+              if (
+                frame.code === LLM_NOT_CONFIGURED ||
+                frame.code === LLM_CREDENTIAL_UNREADABLE
+              ) {
+                setLlmConfigError(true);
+                setErrorMsg(
+                  frame.code === LLM_CREDENTIAL_UNREADABLE
+                    ? t('aiEstate.connection.llmCredentialUnreadable')
+                    : t('aiEstate.connection.llmNotConfigured'),
+                );
+              } else {
+                setErrorMsg(frame.error);
+              }
               continue;
             }
             if (frame.title && !headerFrame) {
@@ -306,6 +328,7 @@ export function ContextualActions({
           streaming={streaming}
           content={content}
           error={errorMsg}
+          llmConfigError={llmConfigError}
           done={doneFrame}
           onClose={closePanel}
           onChainAction={(suggestion) => {
@@ -327,6 +350,7 @@ interface ContextualPanelProps {
   streaming: boolean;
   content: string;
   error: string | null;
+  llmConfigError?: boolean;
   done: ContextualStreamFrame | null;
   onClose: () => void;
   onChainAction: (suggestion: ContextualSuggestion) => void;
@@ -339,6 +363,7 @@ function ContextualPanel({
   streaming,
   content,
   error,
+  llmConfigError = false,
   done,
   onClose,
   onChainAction,
@@ -421,12 +446,16 @@ function ContextualPanel({
       {/* Body */}
       <div className="max-h-[480px] overflow-auto px-4 py-3">
         {error ? (
-          <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
-            <strong className="block text-xs uppercase tracking-wider text-rose-300">
-              Contextual action failed
-            </strong>
-            <span>{error}</span>
-          </div>
+          llmConfigError ? (
+            <LlmNotConfiguredCard message={error} />
+          ) : (
+            <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+              <strong className="block text-xs uppercase tracking-wider text-rose-300">
+                Contextual action failed
+              </strong>
+              <span>{error}</span>
+            </div>
+          )
         ) : !content && streaming ? (
           <div className="space-y-2">
             <SkeletonBar width="80%" />

@@ -63,14 +63,14 @@ Failure modes
 -------------
 
 This module is on the explain hot path, so every failure is best-
-effort: a missing ``DATABASE_URL``, an unreachable database, a disabled
-row, or a key that cannot be decrypted returns ``allowed=False`` with
-``code="llm_not_configured"``. An environment provider key is not a
-fallback. The reason is logged once at
-``warning`` so an operator can spot misconfiguration, but the alert
-drawer never errors out — it just renders the deterministic
-fallback summary, exactly the same surface analysts already see when
-no LLM is configured.
+effort: a missing ``DATABASE_URL``, an unreachable database, or a
+disabled/missing row returns ``allowed=False`` with
+``code="llm_not_configured"``. A credential row whose vault token
+cannot be decrypted (``AISOC_CREDENTIAL_KEY`` missing or mismatched)
+returns ``code="llm_credential_unreadable"`` — distinct from "no
+credential", because an admin already saved one. An environment
+provider key is not a fallback. The reason is logged so an operator
+can spot misconfiguration.
 """
 
 from __future__ import annotations
@@ -88,6 +88,8 @@ import structlog
 from app.llm.credential_transport import is_unroutable
 from app.llm.routing import gateway_url, is_gateway_alias, resolve_api_key
 from app.llm.tenant_routing import (
+    LLM_CREDENTIAL_UNREADABLE,
+    LLM_CREDENTIAL_UNREADABLE_MESSAGE,
     LLM_NOT_CONFIGURED,
     LLM_NOT_CONFIGURED_MESSAGE,
     airgap_host_allowed,
@@ -164,7 +166,7 @@ class LlmConfig:
     model_from_tenant: bool = False
     base_url_from_tenant: bool = False
     api_key_from_tenant: bool = False
-    #: ``llm_not_configured`` when the refusal is a missing tenant credential.
+    #: ``llm_not_configured`` or ``llm_credential_unreadable`` when refused.
     code: str = ""
 
 
@@ -411,9 +413,23 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
                     if api_key is not None:
                         tenant_contributed_key = True
                     else:
-                        # A key that cannot be decrypted is not replaced from
-                        # the environment.
-                        api_key = None
+                        # Row exists with ciphertext; missing/mismatched vault
+                        # key is not "no credential" and must not fall through
+                        # to an environment provider key.
+                        final_base = base_url or _DEFAULT_OPENAI_BASE
+                        final_model = model or _DEFAULT_OPENAI_MODEL
+                        return LlmConfig(
+                            allowed=False,
+                            base_url=final_base,
+                            model=final_model,
+                            api_key=None,
+                            source="tenant",
+                            reason=LLM_CREDENTIAL_UNREADABLE_MESSAGE,
+                            code=LLM_CREDENTIAL_UNREADABLE,
+                            model_from_tenant=tenant_contributed_model,
+                            base_url_from_tenant=tenant_contributed_base_url,
+                            api_key_from_tenant=False,
+                        )
 
     source = _classify_source(
         env_base_url=env_base_url,
@@ -485,23 +501,22 @@ async def resolve_llm_config(tenant_ref: str | None) -> LlmConfig:
 def _decrypt_vault_token(vault_token: str, tenant_ref: str) -> str | None:
     """Decrypt a stored ``vault:v1:<base64>`` token. Returns ``None`` on failure.
 
-    The vault may be unconfigured (``AISOC_CREDENTIAL_KEY`` not set) on
-    operator boxes that haven't migrated to BYOK yet — that's a
-    legitimate configuration, so we log once and fall back rather than
-    treating it as an error.
+    A missing ``AISOC_CREDENTIAL_KEY`` or a key mismatch means the saved
+    tenant credential is unreadable in this process — callers surface
+    ``llm_credential_unreadable``, not a silent environment fallback.
     """
     vault = get_vault()
     if vault is None:
-        logger.warning(
+        logger.error(
             "explain.llm_resolve_vault_disabled",
             tenant=tenant_ref,
-            reason=("AISOC_CREDENTIAL_KEY not set; tenant BYOK key cannot be decrypted, falling back to environment baseline"),
+            reason=("AISOC_CREDENTIAL_KEY not set; tenant BYOK key cannot be decrypted"),
         )
         return None
     try:
         return vault.decrypt(vault_token)
     except CredentialVaultError as exc:
-        logger.warning(
+        logger.error(
             "explain.llm_resolve_decrypt_failed",
             tenant=tenant_ref,
             error=str(exc),
