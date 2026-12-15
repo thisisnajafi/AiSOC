@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface InventoryRule {
   connector_type: string;
@@ -37,6 +38,7 @@ interface HealthRule {
 }
 
 export function SiemContentView() {
+  const { t } = useLocale();
   const [inventory, setInventory] = useState<InventoryRule[]>([]);
   const [health, setHealth] = useState<HealthRule[]>([]);
   const [note, setNote] = useState<string>('');
@@ -89,14 +91,18 @@ export function SiemContentView() {
     }
   };
 
-  if (loading) return <div className="p-8 text-sm text-slate-400">Loading SIEM content…</div>;
+  if (loading) {
+    return (
+      <div className="p-8 text-sm text-slate-400">{t('siemContent.loading')}</div>
+    );
+  }
 
   if (error) {
     return (
       <EmptyState
         icon={EmptyStateIcons.alert}
-        title="SIEM content unavailable"
-        description={`The API could not be reached: ${error}. Nothing is shown rather than something invented.`}
+        title={t('siemContent.unavailable')}
+        description={t('siemContent.unavailableHint', { error })}
       />
     );
   }
@@ -105,10 +111,11 @@ export function SiemContentView() {
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100">SIEM content</h1>
+          <h1 className="text-lg font-semibold text-slate-100">
+            {t('siemContent.title')}
+          </h1>
           <p className="text-sm text-slate-400">
-            Read-only inventory of the detection content your SIEM runs, with outcomes this
-            platform attributed. {note}
+            {t('siemContent.subtitle')} {note}
           </p>
         </div>
         <button
@@ -117,30 +124,30 @@ export function SiemContentView() {
           disabled={refreshing}
           className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-50"
         >
-          {refreshing ? 'Refreshing…' : 'Refresh inventory'}
+          {refreshing ? t('siemContent.refreshing') : t('siemContent.refresh')}
         </button>
       </div>
 
       {inventory.length === 0 ? (
         <EmptyState
           icon={EmptyStateIcons.search}
-          title="No SIEM content in the inventory"
-          description="Connect a Splunk or Elastic connector under Integrations, then refresh. The Sentinel and QRadar legs plug into the same seam and are tracked follow-ups."
+          title={t('siemContent.emptyTitle')}
+          description={t('siemContent.emptyHint')}
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-slate-800">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="bg-slate-900 text-start text-xs uppercase tracking-wide text-slate-400">
               <tr>
-                <th className="px-3 py-2">Rule</th>
-                <th className="px-3 py-2">SIEM</th>
-                <th className="px-3 py-2">Kind</th>
-                <th className="px-3 py-2">Vendor state</th>
-                <th className="px-3 py-2">ATT&CK</th>
-                <th className="px-3 py-2">Attributed alerts</th>
-                <th className="px-3 py-2">FP rate</th>
-                <th className="px-3 py-2">Last fired</th>
-                <th className="px-3 py-2">Content v</th>
+                <th className="px-3 py-2">{t('siemContent.colRule')}</th>
+                <th className="px-3 py-2">{t('siemContent.colSiem')}</th>
+                <th className="px-3 py-2">{t('siemContent.colKind')}</th>
+                <th className="px-3 py-2">{t('siemContent.colVendorState')}</th>
+                <th className="px-3 py-2">{t('siemContent.colAttack')}</th>
+                <th className="px-3 py-2">{t('siemContent.colAttributed')}</th>
+                <th className="px-3 py-2">{t('siemContent.colFpRate')}</th>
+                <th className="px-3 py-2">{t('siemContent.colLastFired')}</th>
+                <th className="px-3 py-2">{t('siemContent.colContentV')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 bg-slate-950/50">

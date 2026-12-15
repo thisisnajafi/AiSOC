@@ -137,7 +137,7 @@ export function BenchmarkBand() {
             <GitCompare className="h-4 w-4" aria-hidden="true" />
             Read the methodology
             <ArrowRight
-              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 rtl-flip"
               aria-hidden="true"
             />
           </Link>

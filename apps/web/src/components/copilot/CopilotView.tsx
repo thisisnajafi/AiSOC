@@ -14,7 +14,7 @@
  * Streaming is preferred when available.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -24,37 +24,47 @@ import {
   type CopilotMessage,
 } from '@/lib/api';
 import { presentCopilotResponse } from '@/lib/copilotReply';
+import {
+  normalizeConversationMessages,
+  streamCopilotChat,
+} from '@/lib/copilotStream';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { describeApiFailure } from '@/lib/failure';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
 
 // ─── Suggested prompts ───────────────────────────────────────────────────────
+// Title + body both come from the catalogue; the body is what we send, so the
+// model sees Persian when the UI locale is `fa`.
 
-const SUGGESTED_PROMPTS: Array<{ label: string; prompt: string }> = [
+const SUGGESTED_PROMPTS: Array<{
+  labelKey: string;
+  descKey: string;
+}> = [
   {
-    label: 'Top critical alerts',
-    prompt: 'Summarize the top 5 critical alerts in the last 24 hours.',
+    labelKey: 'copilot.sugTopCritical',
+    descKey: 'copilot.sugTopCriticalDesc',
   },
   {
-    label: 'Investigate an entity',
-    prompt:
-      'Investigate host WIN-FIN-DB01: show recent alerts, related users, and ATT&CK techniques observed.',
+    labelKey: 'copilot.sugInvestigate',
+    descKey: 'copilot.sugInvestigateDesc',
   },
   {
-    label: 'Explain an ATT&CK technique',
-    prompt: 'Explain MITRE ATT&CK T1078 (Valid Accounts) and how we detect it.',
+    labelKey: 'copilot.sugExplainAttack',
+    descKey: 'copilot.sugExplainAttackDesc',
   },
   {
-    label: 'Highest observed host risk',
-    prompt: 'Find the highest-risk observed host and inspect its contributing alerts. State coverage limits.',
+    labelKey: 'copilot.sugHostRisk',
+    descKey: 'copilot.sugHostRiskDesc',
   },
   {
-    label: 'Recent high-severity alerts',
-    prompt: 'Show high-severity alerts ingested in the last 24 hours, citing the alert IDs.',
+    labelKey: 'copilot.sugHighSeverity',
+    descKey: 'copilot.sugHighSeverityDesc',
   },
   {
-    label: 'Host alert history',
-    prompt: 'Ask me for a hostname, then show its ingested alerts from the last 72 hours.',
+    labelKey: 'copilot.sugHostHistory',
+    descKey: 'copilot.sugHostHistoryDesc',
   },
 ];
 
@@ -169,175 +179,6 @@ function buildDemoReply(prompt: string): CopilotMessage {
   };
 }
 
-// ─── Markdown-ish renderer (lightweight) ─────────────────────────────────────
-
-function renderRichText(content: string): React.ReactNode {
-  // Very small subset: **bold**, `code`, # headings, > blockquote, - lists,
-  // and pipe tables. Good enough for assistant replies without pulling in
-  // a full markdown library.
-  const lines = content.split('\n');
-  const blocks: React.ReactNode[] = [];
-  let i = 0;
-
-  const inline = (text: string): React.ReactNode => {
-    const parts: React.ReactNode[] = [];
-    const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-    let lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-      if (m.index > lastIndex) parts.push(text.slice(lastIndex, m.index));
-      const token = m[0];
-      if (token.startsWith('**')) {
-        parts.push(
-          <strong key={`b-${m.index}`} className="font-semibold text-white">
-            {token.slice(2, -2)}
-          </strong>,
-        );
-      } else if (token.startsWith('`')) {
-        parts.push(
-          <code
-            key={`c-${m.index}`}
-            className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[12px] text-emerald-300"
-          >
-            {token.slice(1, -1)}
-          </code>,
-        );
-      }
-      lastIndex = m.index + token.length;
-    }
-    if (lastIndex < text.length) parts.push(text.slice(lastIndex));
-    return parts;
-  };
-
-  while (i < lines.length) {
-    const line = lines[i];
-
-    // Table: header | --- | rows
-    if (line.includes('|') && lines[i + 1]?.match(/^\s*\|?\s*-/)) {
-      const headerCells = line
-        .split('|')
-        .map((c) => c.trim())
-        .filter(Boolean);
-      i += 2;
-      const rows: string[][] = [];
-      while (i < lines.length && lines[i].includes('|')) {
-        rows.push(
-          lines[i]
-            .split('|')
-            .map((c) => c.trim())
-            .filter(Boolean),
-        );
-        i++;
-      }
-      blocks.push(
-        <div key={`tbl-${blocks.length}`} className="my-3 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-700/60">
-                {headerCells.map((h, idx) => (
-                  <th
-                    key={idx}
-                    className="px-3 py-2 text-left font-medium text-slate-300"
-                  >
-                    {inline(h)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, rIdx) => (
-                <tr key={rIdx} className="border-b border-slate-800/60 last:border-0">
-                  {r.map((c, cIdx) => (
-                    <td key={cIdx} className="px-3 py-2 text-slate-300">
-                      {inline(c)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-      );
-      continue;
-    }
-
-    if (line.startsWith('# ')) {
-      blocks.push(
-        <h2 key={i} className="mt-3 text-lg font-semibold text-white">
-          {inline(line.slice(2))}
-        </h2>,
-      );
-      i++;
-      continue;
-    }
-
-    if (line.startsWith('> ')) {
-      blocks.push(
-        <blockquote
-          key={i}
-          className="my-2 border-l-2 border-slate-600 pl-3 text-sm italic text-slate-400"
-        >
-          {inline(line.slice(2))}
-        </blockquote>,
-      );
-      i++;
-      continue;
-    }
-
-    if (line.match(/^\s*[-*]\s+/)) {
-      const items: string[] = [];
-      while (i < lines.length && lines[i].match(/^\s*[-*]\s+/)) {
-        items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
-        i++;
-      }
-      blocks.push(
-        <ul
-          key={`ul-${blocks.length}`}
-          className="my-2 list-disc space-y-1 pl-5 text-sm text-slate-300"
-        >
-          {items.map((it, idx) => (
-            <li key={idx}>{inline(it)}</li>
-          ))}
-        </ul>,
-      );
-      continue;
-    }
-
-    if (line.match(/^\s*\d+\.\s+/)) {
-      const items: string[] = [];
-      while (i < lines.length && lines[i].match(/^\s*\d+\.\s+/)) {
-        items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
-        i++;
-      }
-      blocks.push(
-        <ol
-          key={`ol-${blocks.length}`}
-          className="my-2 list-decimal space-y-1 pl-5 text-sm text-slate-300"
-        >
-          {items.map((it, idx) => (
-            <li key={idx}>{inline(it)}</li>
-          ))}
-        </ol>,
-      );
-      continue;
-    }
-
-    if (line.trim() === '') {
-      blocks.push(<div key={`sp-${i}`} className="h-2" />);
-      i++;
-      continue;
-    }
-
-    blocks.push(
-      <p key={i} className="my-1 text-sm leading-relaxed text-slate-200">
-        {inline(line)}
-      </p>,
-    );
-    i++;
-  }
-
-  return <>{blocks}</>;
-}
 
 // ─── Connection status ───────────────────────────────────────────────────────
 
@@ -412,30 +253,85 @@ const STATUS_DOT: Record<CopilotStatusTone, string> = {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function CopilotView() {
+  const { t, dir } = useLocale();
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // The prompt whose request failed, so the retry re-issues *that* request
   // rather than making the operator retype it.
   const [failedPrompt, setFailedPrompt] = useState<string | null>(null);
   const [everSucceeded, setEverSucceeded] = useState(false);
+  const [streamingId, setStreamingId] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const conversationsState = useSWR(
     'copilot.conversations',
     () => copilotApi.listConversations(),
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
+  const { mutate: mutateConversations } = conversationsState;
   const conversations: CopilotConversation[] =
     conversationsState.data?.conversations ?? [];
 
-  // Auto-scroll thread to bottom on new messages.
+  const titleFromPrompt = useCallback((prompt: string) => {
+    const trimmed = prompt.trim().replace(/\s+/g, ' ');
+    return trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
+  }, []);
+
+  /** Pin / refresh a chat in the Recent list as soon as we know its id. */
+  const upsertSidebarConversation = useCallback(
+    (entry: Pick<CopilotConversation, 'id' | 'title'> & Partial<CopilotConversation>) => {
+      const next: CopilotConversation = {
+        id: entry.id,
+        title: entry.title,
+        updatedAt: entry.updatedAt ?? new Date().toISOString(),
+        messageCount: entry.messageCount ?? 2,
+      };
+      void mutateConversations(
+        (current) => {
+          const list = current?.conversations ?? [];
+          return {
+            conversations: [next, ...list.filter((c) => c.id !== next.id)],
+          };
+        },
+        { revalidate: true, populateCache: true, rollbackOnError: true },
+      );
+    },
+    [mutateConversations],
+  );
+
+  // Auto-scroll thread to bottom on new messages / stream deltas.
   useEffect(() => {
     const el = scrollerRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, sending]);
+  }, [messages, sending, streamingId]);
+
+  const openConversation = async (id: string) => {
+    if (loadingThread || sending) return;
+    abortRef.current?.abort();
+    setLoadingThread(true);
+    setError(null);
+    setFailedPrompt(null);
+    setStreamingId(null);
+    try {
+      const detail = await copilotApi.getConversation(id);
+      setConversationId(detail.id);
+      setMessages(
+        normalizeConversationMessages(
+          (detail.messages ?? []) as unknown as Array<Record<string, unknown>>,
+        ),
+      );
+      setEverSucceeded(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoadingThread(false);
+    }
+  };
 
   /**
    * `replay` re-issues a prompt already in the thread (the retry after a
@@ -459,31 +355,95 @@ export function CopilotView() {
     setError(null);
     setFailedPrompt(null);
 
+    const assistantId = `a-${Date.now()}`;
+    const startedNew = !conversationId;
+    const sidebarTitle = startedNew
+      ? titleFromPrompt(trimmed)
+      : conversations.find((c) => c.id === conversationId)?.title ?? titleFromPrompt(trimmed);
+    setStreamingId(assistantId);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
     try {
-      const res = await copilotApi.chat({
-        conversationId,
-        message: trimmed,
-        context: { page: 'copilot' },
-      });
-      setConversationId(res.conversationId);
-      const reply = presentCopilotResponse(res);
-      setMessages((prev) => [...prev, reply]);
-      setEverSucceeded(true);
-    } catch (err) {
-      // This used to substitute `buildDemoReply(trimmed)` unconditionally, so
-      // a backend outage produced an invented investigation — a named host, a
-      // named user, ATT&CK techniques and three alert "citations" — rendered
-      // in the same style as a real answer. An analyst had no way to tell.
-      //
-      // Outside demo mode the error is now surfaced as an error. The dock
-      // feeling alive is not worth a fabricated verdict.
-      if (canUseDemoData()) {
-        setMessages((prev) => [...prev, buildDemoReply(trimmed)]);
+      let finished = false;
+      let pinnedId: string | undefined = conversationId;
+      const pin = (cid: string) => {
+        pinnedId = cid;
+        setConversationId(cid);
+        upsertSidebarConversation({ id: cid, title: sidebarTitle });
+      };
+      await streamCopilotChat(
+        {
+          conversationId,
+          message: trimmed,
+          context: { page: 'copilot' },
+        },
+        {
+          onMeta: (meta) => {
+            if (meta.conversationId && meta.conversationId !== pinnedId) {
+              pin(meta.conversationId);
+            }
+          },
+          onDelta: (fullText) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantId ? { ...m, content: fullText } : m)),
+            );
+          },
+          onDone: ({ conversationId: cid, message }) => {
+            finished = true;
+            pin(cid);
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantId ? { ...message, id: assistantId } : m)),
+            );
+            setEverSucceeded(true);
+          },
+        },
+        ac.signal,
+      );
+      if (!finished) {
+        // Stream ended without a done frame — keep whatever text arrived.
+        setEverSucceeded(true);
+        if (pinnedId) pin(pinnedId);
+        else void mutateConversations();
       }
-      setError(err);
-      setFailedPrompt(trimmed);
+    } catch (err) {
+      if (ac.signal.aborted) return;
+      // Roll back the empty/partial streaming bubble, then fall back.
+      setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+      try {
+        const res = await copilotApi.chat({
+          conversationId,
+          message: trimmed,
+          context: { page: 'copilot' },
+        });
+        setConversationId(res.conversationId);
+        setMessages((prev) => [...prev, presentCopilotResponse(res)]);
+        setEverSucceeded(true);
+        upsertSidebarConversation({
+          id: res.conversationId,
+          title: sidebarTitle,
+        });
+      } catch (fallbackErr) {
+        if (canUseDemoData()) {
+          setMessages((prev) => [...prev, buildDemoReply(trimmed)]);
+        }
+        setError(fallbackErr);
+        setFailedPrompt(trimmed);
+      }
     } finally {
       setSending(false);
+      setStreamingId(null);
     }
   };
 
@@ -495,10 +455,12 @@ export function CopilotView() {
   };
 
   const startNew = () => {
+    abortRef.current?.abort();
     setMessages([]);
     setConversationId(undefined);
     setError(null);
     setFailedPrompt(null);
+    setStreamingId(null);
   };
 
   const empty = messages.length === 0;
@@ -511,38 +473,27 @@ export function CopilotView() {
     demo,
   });
 
+  const statusLabel =
+    status.tone === 'ok'
+      ? t('copilot.connected')
+      : status.tone === 'failed'
+        ? t('copilot.unavailable')
+        : t('copilot.statusPending');
+
   return (
     <div className="grid h-[calc(100vh-7rem)] grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
       {/* Sidebar */}
-      <aside className="hidden flex-col gap-3 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3 lg:flex">
+      <aside className="hidden flex-col gap-3 rounded-xl border border-surface-border bg-surface-card p-3 shadow-sm lg:flex">
         <button
           onClick={startNew}
           className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-950 shadow-sm transition-colors hover:bg-emerald-400"
         >
-          New chat
+          {t('copilot.newChat')}
         </button>
 
-        <div>
-          <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Suggested
-          </h3>
-          <ul className="space-y-1">
-            {SUGGESTED_PROMPTS.slice(0, 4).map((p) => (
-              <li key={p.label}>
-                <button
-                  onClick={() => void send(p.prompt)}
-                  className="group flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-white"
-                >
-                  <span className="leading-tight">{p.label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
         <div className="mt-2 flex-1 overflow-y-auto">
-          <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Recent
+          <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+            {t('copilot.recent')}
           </h3>
           {conversationsState.isLoading ? (
             <div className="space-y-2 px-1">
@@ -551,21 +502,25 @@ export function CopilotView() {
               <Skeleton className="h-8" />
             </div>
           ) : conversations.length === 0 ? (
-            <p className="px-2 text-xs text-slate-500">
-              Past conversations will appear here.
+            <p className="px-2 text-xs text-fg-subtle">
+              {t('copilot.pastEmpty')}
             </p>
           ) : (
             <ul className="space-y-1">
               {conversations.slice(0, 8).map((c) => (
                 <li key={c.id}>
                   <button
+                    type="button"
+                    dir="auto"
+                    disabled={loadingThread || sending}
                     className={clsx(
-                      'block w-full truncate rounded-md px-2 py-1.5 text-left text-sm transition-colors',
+                      'block w-full truncate rounded-md px-2 py-1.5 text-start text-sm transition-colors',
                       c.id === conversationId
-                        ? 'bg-slate-800 text-white'
-                        : 'text-slate-300 hover:bg-slate-800/60',
+                        ? 'bg-surface-hover text-fg-primary'
+                        : 'text-fg-secondary hover:bg-surface-hover',
+                      (loadingThread || sending) && 'opacity-60',
                     )}
-                    onClick={() => setConversationId(c.id)}
+                    onClick={() => void openConversation(c.id)}
                     title={c.title}
                   >
                     {c.title}
@@ -578,47 +533,56 @@ export function CopilotView() {
       </aside>
 
       {/* Chat panel */}
-      <section className="flex min-h-0 flex-col rounded-xl border border-slate-800/80 bg-slate-900/40">
+      <section className="flex min-h-0 flex-col rounded-xl border border-surface-border bg-surface-card shadow-sm">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3">
-          <div>
-            <h1 className="text-base font-semibold text-white">AI Copilot</h1>
-            <p className="text-xs text-slate-400">
-              Ask about alerts, hosts, MITRE techniques, or your detection
-              coverage.
+        <div className="flex items-center justify-between gap-3 border-b border-surface-border px-4 py-3">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold text-fg-primary">
+              {t('copilot.title')}
+            </h1>
+            <p className="text-xs text-fg-muted">
+              {t('copilot.pageSubtitle')}
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-400" title={status.detail}>
+          <div
+            className="flex shrink-0 items-center gap-2 text-xs text-fg-muted"
+            title={status.detail}
+          >
             <span className={clsx('inline-block h-2 w-2 rounded-full', STATUS_DOT[status.tone])} />
-            {status.label}
+            {statusLabel}
           </div>
         </div>
 
         {/* Thread */}
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-          {empty ? (
-            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center text-center">
-              <h2 className="text-lg font-semibold text-white">
-                Copilot
+          {loadingThread ? (
+            <div className="mx-auto flex max-w-3xl flex-col gap-3 py-8">
+              <Skeleton className="h-16" />
+              <Skeleton className="h-28" />
+              <Skeleton className="h-20" />
+            </div>
+          ) : empty ? (
+            <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-start py-8 text-center sm:justify-center">
+              <h2 className="text-lg font-semibold text-fg-primary">
+                {t('copilot.title')}
               </h2>
-              <p className="mt-1 max-w-md text-sm text-slate-400">
-                Ask about alerts, hosts, MITRE techniques, or detection
-                coverage. Cite an alert ID, hostname, or technique to scope
-                the answer.
+              <p className="mt-1 max-w-md text-sm text-fg-muted">
+                {t('copilot.emptyHint')}
               </p>
-              <div className="mt-6 grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-6 grid w-full max-w-2xl grid-cols-1 gap-2 pb-4 sm:grid-cols-2">
                 {SUGGESTED_PROMPTS.map((p) => (
                   <button
-                    key={p.label}
-                    onClick={() => void send(p.prompt)}
-                    className="flex items-start gap-3 rounded-lg border border-slate-800/80 bg-slate-900/60 p-3 text-left transition-colors hover:border-emerald-500/40 hover:bg-slate-800/60"
+                    key={p.labelKey}
+                    type="button"
+                    onClick={() => void send(t(p.descKey))}
+                    className="flex items-start gap-3 rounded-lg border border-surface-border bg-surface-subtle p-3 text-start transition-colors hover:border-emerald-500/40 hover:bg-surface-hover"
                   >
-                    <span>
-                      <span className="block text-sm font-medium text-white">
-                        {p.label}
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-fg-primary">
+                        {t(p.labelKey)}
                       </span>
-                      <span className="block text-xs text-slate-400">
-                        {p.prompt}
+                      <span className="mt-0.5 block text-xs text-fg-muted text-start">
+                        {t(p.descKey)}
                       </span>
                     </span>
                   </button>
@@ -645,17 +609,43 @@ export function CopilotView() {
                       </div>
                     )}
                     <div
+                      dir={m.role === 'assistant' ? dir : 'auto'}
                       className={clsx(
-                        'max-w-[85%] rounded-2xl px-4 py-3 shadow-sm',
+                        'max-w-[85%] min-w-0 overflow-visible rounded-2xl shadow-sm text-start',
                         m.role === 'user'
-                          ? 'bg-emerald-500/15 text-white ring-1 ring-emerald-500/30'
-                          : 'bg-slate-800/70 text-slate-100 ring-1 ring-slate-700/60',
+                          ? 'bg-emerald-500/15 px-4 py-3 text-fg-primary ring-1 ring-emerald-500/30'
+                          : 'bg-surface-card px-5 py-4 sm:px-6 sm:py-5 text-fg-primary ring-1 ring-surface-border',
                       )}
                     >
+                      {m.role === 'assistant' && m.notices && m.notices.length > 0 ? (
+                        <ul className="mb-2 space-y-1 border-b border-surface-border pb-2">
+                          {m.notices.map((n) => (
+                            <li
+                              key={n}
+                              dir="ltr"
+                              className="text-[11px] leading-snug text-amber-800 [[data-theme=dark]_&]:text-amber-200 ltr-isolate"
+                            >
+                              {n}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                       {m.role === 'assistant' ? (
-                        renderRichText(m.content)
+                        <div className="overflow-visible pb-3">
+                          {m.content ? (
+                            <CopilotMarkdown text={m.content} dir={dir} />
+                          ) : streamingId === m.id ? (
+                            <TypingDots />
+                          ) : null}
+                          {streamingId === m.id && m.content ? (
+                            <span
+                              aria-hidden
+                              className="ms-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-emerald-500 align-middle"
+                            />
+                          ) : null}
+                        </div>
                       ) : (
-                        <p className="whitespace-pre-wrap text-sm text-slate-100">
+                        <p className="whitespace-pre-wrap break-words text-sm text-fg-primary">
                           {m.content}
                         </p>
                       )}
@@ -681,8 +671,9 @@ export function CopilotView() {
                           {m.suggestions.map((s, idx) => (
                             <button
                               key={idx}
+                              dir="ltr"
                               onClick={() => void send(s)}
-                              className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                              className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-800 [[data-theme=dark]_&]:text-emerald-200 transition-colors hover:bg-emerald-500/20 ltr-isolate"
                             >
                               {s}
                             </button>
@@ -698,12 +689,12 @@ export function CopilotView() {
                   </motion.li>
                 ))}
               </AnimatePresence>
-              {sending && (
+              {sending && !streamingId && (
                 <li className="flex justify-start gap-3">
                   <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-emerald-500/15 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
                     ai
                   </div>
-                  <div className="rounded-2xl bg-slate-800/70 px-4 py-3 ring-1 ring-slate-700/60">
+                  <div className="rounded-2xl bg-surface-hover px-4 py-3 ring-1 ring-surface-border">
                     <TypingDots />
                   </div>
                 </li>
@@ -738,15 +729,15 @@ export function CopilotView() {
         </div>
 
         {/* Composer */}
-        <div className="border-t border-slate-800/80 p-3">
-          <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-slate-700/70 bg-slate-950/40 p-2 focus-within:border-emerald-500/50">
+        <div className="border-t border-surface-border p-3">
+          <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-surface-border bg-surface-subtle p-2 focus-within:border-emerald-500/50">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               rows={1}
-              placeholder="Ask anything — try 'investigate WIN-FIN-DB01'…"
-              className="flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none"
+              placeholder={t('copilot.placeholderPage')}
+              className="flex-1 resize-none bg-transparent px-2 py-2 text-sm text-fg-primary placeholder:text-fg-subtle outline-none text-start"
             />
             <button
               onClick={() => void send(input)}
@@ -755,18 +746,14 @@ export function CopilotView() {
                 'flex-none rounded-lg px-3 py-2 text-sm font-semibold transition-colors',
                 input.trim() && !sending
                   ? 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400'
-                  : 'bg-slate-800 text-slate-500',
+                  : 'bg-surface-hover text-fg-subtle',
               )}
             >
-              {sending ? '…' : 'Send'}
+              {sending ? '…' : t('copilot.send')}
             </button>
           </div>
-          <p className="mx-auto mt-1.5 max-w-3xl px-1 text-[11px] text-slate-500">
-            Press <kbd className="rounded bg-slate-800 px-1">Enter</kbd> to
-            send,{' '}
-            <kbd className="rounded bg-slate-800 px-1">Shift</kbd>+
-            <kbd className="rounded bg-slate-800 px-1">Enter</kbd> for newline.
-            Responses can include actions you can run from inside the chat.
+          <p className="mx-auto mt-1.5 max-w-3xl px-1 text-[11px] text-fg-subtle text-start">
+            {t('copilot.composerHint')}
           </p>
         </div>
       </section>

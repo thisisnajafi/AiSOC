@@ -83,8 +83,8 @@
 
   --fg-primary: #0f172a;         /* slate-900 */
   --fg-secondary: #334155;       /* slate-700 */
-  --fg-muted: #64748b;           /* slate-500 */
-  --fg-subtle: #94a3b8;          /* slate-400 */
+  --fg-muted: #475569;           /* slate-600 — labels must read on white cards */
+  --fg-subtle: #64748b;          /* slate-500 — helper / timestamp */
   --fg-inverse: #f8fafc;
 
   --background: var(--surface-base);
@@ -152,14 +152,41 @@ body {
   border-radius: 4px;
 }
 
-/* Custom select/input dark theme */
+/* Custom select — logical end so the chevron stays on the trailing edge in RTL. */
 select {
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   background-position: right 8px center;
   background-repeat: no-repeat;
   background-size: 16px;
-  padding-right: 32px;
+  padding-inline-end: 32px;
+  padding-inline-start: 0.75rem;
+}
+
+html[dir='rtl'] select {
+  background-position: left 8px center;
+}
+
+/*
+ * Horizontal directionals (chevrons, Lucide ArrowRight, back/forward glyphs)
+ * must face the opposite way in RTL. Mark icons with `.rtl-flip`.
+ * Opt out with `.rtl-no-flip` (e.g. brand marks, graphs).
+ * Down/up chevrons for menus must NOT use this class.
+ */
+html[dir='rtl'] .rtl-flip:not(.rtl-no-flip) {
+  transform: scaleX(-1);
+}
+
+html[dir='rtl'] .rtl-flip.rotate-180:not(.rtl-no-flip) {
+  transform: scaleX(-1) rotate(180deg);
+}
+
+html[dir='rtl'] .rtl-flip.-rotate-90:not(.rtl-no-flip) {
+  transform: scaleX(-1) rotate(-90deg);
+}
+
+html[dir='rtl'] .rtl-flip.rotate-90:not(.rtl-no-flip) {
+  transform: scaleX(-1) rotate(90deg);
 }
 
 /* Animated pulse dot */
@@ -399,4 +426,255 @@ code {
   .velvet-root .velvet-glow {
     box-shadow: none !important;
   }
+}
+
+/*
+ * LTR islands under a Persian/Arabic document.
+ * IPs, hashes, URLs, code and log lines must not inherit dir=rtl or
+ * punctuation reverses. Prefer the <Ltr> helper; this covers font-mono /
+ * <code>/<pre> that were not wrapped.
+ */
+html[dir='rtl'] .font-mono,
+html[dir='rtl'] code,
+html[dir='rtl'] pre,
+html[dir='rtl'] .ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/*
+ * Light-mode bridge for legacy dark Tailwind chrome.
+ * Most console views still hard-code bg-gray-900 / text-gray-100. Until
+ * they migrate to surface/fg tokens, remap the common ones so light theme
+ * stays readable. Do not remap text-white (brand/severity chips need it).
+ * Nested [data-theme="dark"] islands (marketing, DAG) restore the dark values.
+ */
+[data-theme='light'] :is(
+  .bg-gray-900,
+  .bg-gray-900\/30,
+  .bg-gray-900\/40,
+  .bg-gray-900\/50,
+  .bg-gray-900\/60,
+  .bg-gray-900\/70,
+  .bg-gray-900\/80,
+  .bg-gray-950,
+  .bg-gray-950\/40,
+  .bg-gray-950\/60,
+  .bg-slate-900,
+  .bg-slate-900\/40,
+  .bg-slate-900\/60,
+  .bg-slate-900\/70,
+  .bg-slate-950,
+  .bg-slate-950\/40,
+  .bg-zinc-900,
+  .bg-zinc-900\/40,
+  .bg-zinc-900\/60,
+  .bg-zinc-950,
+  .bg-\[\#111620\],
+  .bg-\[\#0d1117\]
+) {
+  background-color: var(--surface-card) !important;
+}
+
+[data-theme='light'] :is(
+  .bg-gray-800,
+  .bg-gray-800\/40,
+  .bg-gray-800\/50,
+  .bg-gray-800\/60,
+  .bg-gray-800\/80,
+  .bg-slate-800,
+  .bg-slate-800\/40,
+  .bg-slate-800\/60,
+  .bg-slate-800\/70,
+  .bg-zinc-800,
+  .bg-zinc-800\/40,
+  .bg-zinc-800\/60
+) {
+  background-color: var(--surface-hover) !important;
+}
+
+[data-theme='light'] :is(
+  .bg-gray-700,
+  .bg-slate-700,
+  .bg-zinc-700,
+  .bg-zinc-700\/50,
+  .bg-zinc-700\/60,
+  .bg-zinc-600
+) {
+  background-color: var(--surface-subtle) !important;
+}
+
+[data-theme='light'] :is(
+  .border-gray-600,
+  .border-gray-700,
+  .border-gray-700\/60,
+  .border-gray-800,
+  .border-gray-800\/40,
+  .border-gray-800\/50,
+  .border-gray-800\/60,
+  .border-gray-800\/80,
+  .border-slate-700,
+  .border-slate-700\/60,
+  .border-slate-800,
+  .border-slate-800\/60,
+  .border-slate-800\/80,
+  .border-zinc-600,
+  .border-zinc-700,
+  .border-zinc-700\/40,
+  .border-zinc-700\/60,
+  .border-white\/10
+) {
+  border-color: var(--surface-border) !important;
+}
+
+/* Headings and KPI values still use text-white from the dark era. Remap
+   them in light mode, then restore pure white on solid brand fills. */
+[data-theme='light'] .text-white {
+  color: var(--fg-primary) !important;
+}
+
+[data-theme='light'] :is(
+  .bg-violet-600,
+  .bg-violet-500,
+  .bg-brand-600,
+  .bg-brand-500,
+  .bg-blue-600,
+  .bg-blue-500,
+  .bg-emerald-600,
+  .bg-emerald-500,
+  .bg-red-600,
+  .bg-red-500,
+  .bg-amber-500,
+  .bg-indigo-600,
+  .bg-sky-600
+).text-white,
+[data-theme='light'] :is(
+  .bg-violet-600,
+  .bg-violet-500,
+  .bg-brand-600,
+  .bg-brand-500,
+  .bg-blue-600,
+  .bg-blue-500,
+  .bg-emerald-600,
+  .bg-emerald-500,
+  .bg-red-600,
+  .bg-red-500,
+  .bg-amber-500,
+  .bg-indigo-600,
+  .bg-sky-600
+) .text-white {
+  color: #ffffff !important;
+}
+
+[data-theme='light'] :is(
+  .text-gray-100,
+  .text-gray-200,
+  .text-slate-100,
+  .text-slate-200,
+  .text-zinc-100,
+  .text-zinc-200
+) {
+  color: var(--fg-primary) !important;
+}
+
+[data-theme='light'] :is(
+  .text-gray-300,
+  .text-slate-300,
+  .text-zinc-300
+) {
+  color: var(--fg-secondary) !important;
+}
+
+[data-theme='light'] :is(
+  .text-gray-400,
+  .text-slate-400,
+  .text-zinc-400
+) {
+  color: var(--fg-muted) !important;
+}
+
+[data-theme='light'] :is(
+  .text-gray-500,
+  .text-gray-600,
+  .text-slate-500,
+  .text-slate-600,
+  .text-zinc-500,
+  .text-zinc-600
+) {
+  color: var(--fg-subtle) !important;
+}
+
+[data-theme='light'] :is(
+  .hover\:bg-gray-800:hover,
+  .hover\:bg-gray-800\/40:hover,
+  .hover\:bg-gray-800\/60:hover,
+  .hover\:bg-slate-800:hover,
+  .hover\:bg-slate-800\/60:hover,
+  .hover\:bg-zinc-700:hover,
+  .hover\:bg-zinc-600:hover
+) {
+  background-color: var(--surface-hover) !important;
+}
+
+[data-theme='light'] :is(
+  .hover\:text-white:hover,
+  .hover\:text-gray-100:hover,
+  .hover\:text-gray-200:hover,
+  .hover\:text-zinc-100:hover,
+  .hover\:text-zinc-200:hover
+) {
+  color: var(--fg-primary) !important;
+}
+
+[data-theme='light'] :is(
+  .placeholder-zinc-500::placeholder,
+  .placeholder-gray-500::placeholder
+) {
+  color: var(--fg-subtle) !important;
+}
+
+[data-theme='light'] :is(
+  .ring-offset-gray-950,
+  .ring-offset-slate-950
+) {
+  --tw-ring-offset-color: var(--surface-base) !important;
+}
+
+/* Restore legacy dark values inside intentionally dark-locked islands. */
+[data-theme='light'] [data-theme='dark'] :is(
+  .bg-gray-900,
+  .bg-gray-900\/30,
+  .bg-gray-900\/40,
+  .bg-gray-900\/60,
+  .bg-gray-900\/70,
+  .bg-gray-950,
+  .bg-slate-900,
+  .bg-\[\#111620\]
+) {
+  background-color: #111827 !important;
+}
+
+[data-theme='light'] [data-theme='dark'] :is(
+  .text-gray-100,
+  .text-gray-200,
+  .text-slate-100,
+  .text-slate-200
+) {
+  color: #f3f4f6 !important;
+}
+
+[data-theme='light'] [data-theme='dark'] :is(
+  .text-gray-300,
+  .text-slate-300
+) {
+  color: #d1d5db !important;
+}
+
+[data-theme='light'] [data-theme='dark'] :is(
+  .text-gray-400,
+  .text-gray-500,
+  .text-slate-400,
+  .text-slate-500
+) {
+  color: #9ca3af !important;
 }

@@ -665,6 +665,10 @@ class Settings(BaseSettings):
     KAFKA_BROKERS: str = "localhost:9092"
     KAFKA_TOPIC_EVENTS: str = "aisoc.normalized_events"
     KAFKA_TOPIC_ALERTS: str = "aisoc.alerts"
+    # Downstream of ``POST /alerts/submit`` and of fusion. The agents
+    # auto-triage worker consumes this topic; submit publishes here after a
+    # durable insert so CLI fixtures get triaged without a manual produce.
+    KAFKA_TOPIC_ALERTS_FUSED: str = "aisoc.alerts.fused"
 
     # OpenSearch. This service constructs no OpenSearch client; the value is
     # read only by esql_runner's SSRF allow-list, as the host an operator is

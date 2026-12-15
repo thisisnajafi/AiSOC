@@ -23,6 +23,8 @@ import { clsx } from 'clsx';
 import { responderApi, type ApprovalRequest } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { translate } from '@/lib/i18n';
 
 const RISK_STYLE: Record<ApprovalRequest['risk_level'], string> = {
   critical: 'bg-red-500/10 text-red-300 border-red-500/30',
@@ -38,17 +40,24 @@ const RISK_ORDER: ReadonlyArray<ApprovalRequest['risk_level']> = [
   'low',
 ];
 
-export function formatWaitingFor(createdAt: string, now: number = Date.now()): string {
+type TFn = (key: string, values?: Record<string, string | number>) => string;
+
+export function formatWaitingFor(
+  createdAt: string,
+  now: number = Date.now(),
+  t: TFn = (key, values) => translate('en', key, values),
+): string {
   const started = new Date(createdAt).getTime();
-  if (!Number.isFinite(started)) return 'waiting';
+  if (!Number.isFinite(started)) return t('operations.waiting');
   const secs = Math.max(0, Math.round((now - started) / 1000));
-  if (secs < 60) return 'waiting <1m';
-  if (secs < 3600) return `waiting ${Math.round(secs / 60)}m`;
-  if (secs < 86_400) return `waiting ${Math.round(secs / 3600)}h`;
-  return `waiting ${Math.round(secs / 86_400)}d`;
+  if (secs < 60) return t('operations.waitingUnder1m');
+  if (secs < 3600) return t('operations.waitingMinutes', { n: Math.round(secs / 60) });
+  if (secs < 86_400) return t('operations.waitingHours', { n: Math.round(secs / 3600) });
+  return t('operations.waitingDays', { n: Math.round(secs / 86_400) });
 }
 
 export function ResponseActionsPanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR(
     'ops-pending-approvals',
     () => responderApi.listApprovals({ status: 'pending', page_size: 25 }),
@@ -65,20 +74,18 @@ export function ResponseActionsPanel() {
   return (
     <section
       aria-labelledby="ops-approvals-heading"
-      className="rounded-xl border border-gray-800/60 bg-gray-900/40"
+      className="rounded-xl border border-surface-border bg-surface-card"
     >
       <div className="flex items-baseline justify-between px-4 py-3">
         <div>
-          <h2 id="ops-approvals-heading" className="text-sm font-medium text-gray-300">
-            Actions awaiting approval
+          <h2 id="ops-approvals-heading" className="text-sm font-medium text-fg-secondary">
+            {t('operations.approvalsTitle')}
           </h2>
-          <p className="mt-0.5 text-[11px] text-gray-500">
-            Containment the agent has proposed and paused on.
-          </p>
+          <p className="mt-0.5 text-[11px] text-fg-muted">{t('operations.approvalsHint')}</p>
         </div>
         {data && data.total > 0 && (
           <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-            {`${data.total} pending`}
+            {t('operations.approvalsPending', { n: data.total })}
           </span>
         )}
       </div>
@@ -87,8 +94,8 @@ export function ResponseActionsPanel() {
         <div className="m-4 h-20 animate-pulse rounded bg-gray-800/40" />
       ) : error ? (
         <ErrorState
-          title="Approval queue unavailable"
-          description="Pending containment actions cannot be listed. Check /responder/approvals directly."
+          title={t('operations.approvalsUnavailable')}
+          description={t('operations.approvalsUnavailableHint')}
           error={error}
           onRetry={() => {
             void mutate();
@@ -97,8 +104,8 @@ export function ResponseActionsPanel() {
         />
       ) : sorted.length === 0 ? (
         <EmptyState
-          title="Nothing waiting on a human"
-          description="No response action is currently paused for approval."
+          title={t('operations.approvalsEmpty')}
+          description={t('operations.approvalsEmptyHint')}
           className="m-4"
         />
       ) : (
@@ -107,7 +114,7 @@ export function ResponseActionsPanel() {
             {sorted.slice(0, 6).map((item) => (
               <li
                 key={item.id}
-                className="border-t border-gray-800/40 px-4 py-2.5 first:border-t-0"
+                className="border-t border-surface-border px-4 py-2.5 first:border-t-0"
               >
                 <Link
                   href="/responder/approvals"
@@ -122,26 +129,28 @@ export function ResponseActionsPanel() {
                     {item.risk_level}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-gray-200">{item.title}</span>
-                    <span className="block truncate text-[11px] text-gray-500">
+                    <span className="block truncate text-sm text-fg-primary">{item.title}</span>
+                    <span className="block truncate text-[11px] text-fg-muted">
                       {item.summary}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-gray-500">
-                    {formatWaitingFor(item.created_at)}
+                  <span className="shrink-0 text-[11px] text-fg-muted">
+                    {formatWaitingFor(item.created_at, Date.now(), t)}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
-          <div className="border-t border-gray-800/40 px-4 py-2.5">
+          <div className="border-t border-surface-border px-4 py-2.5">
             <Link
               href="/responder/approvals"
               className="text-xs text-blue-400 underline underline-offset-2 hover:text-blue-300"
             >
               {sorted.length > 6
-                ? `Review all ${data?.total ?? sorted.length} in the approvals queue`
-                : 'Open the approvals queue'}
+                ? t('operations.reviewAllApprovals', {
+                    n: data?.total ?? sorted.length,
+                  })
+                : t('operations.openApprovalsQueue')}
             </Link>
           </div>
         </>

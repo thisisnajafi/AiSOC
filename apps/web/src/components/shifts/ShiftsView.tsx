@@ -19,6 +19,7 @@ import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface Shift {
   id: string;
@@ -76,6 +77,7 @@ function minuteLabel(minute: number): string {
 }
 
 export function ShiftsView() {
+  const { t } = useLocale();
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [handoffs, setHandoffs] = useState<Handoff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +113,7 @@ export function ShiftsView() {
       const resp = await apiFetch('/api/v1/operating-model/handoffs/generate', { method: 'POST' });
       if (!resp.ok) throw new Error(`generate ${resp.status}`);
       setHandoffs(await resp.json());
-      toast.success('Due handoffs generated');
+      toast.success(t('shifts.generateSuccess'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'generation failed');
     }
@@ -123,7 +125,7 @@ export function ShiftsView() {
       if (!resp.ok) throw new Error(`ack ${resp.status}`);
       const updated: Handoff = await resp.json();
       setHandoffs((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
-      toast.success('Handoff acknowledged');
+      toast.success(t('shifts.ackSuccess'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'ack failed');
     }
@@ -139,22 +141,22 @@ export function ShiftsView() {
       if (!resp.ok) throw new Error(`notes ${resp.status}`);
       const updated: Handoff = await resp.json();
       setHandoffs((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
-      toast.success('Notes saved');
+      toast.success(t('shifts.notesSaved'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'saving notes failed');
     }
   };
 
   if (loading) {
-    return <div className="p-8 text-sm text-slate-400">Loading shift handoffs…</div>;
+    return <div className="p-8 text-sm text-slate-400">{t('shifts.loading')}</div>;
   }
 
   if (error) {
     return (
       <EmptyState
         icon={EmptyStateIcons.alert}
-        title="Shift board unavailable"
-        description={`The operating-model API could not be reached: ${error}. Nothing is shown rather than something invented.`}
+        title={t('shifts.unavailableTitle')}
+        description={t('shifts.unavailableDesc', { error })}
       />
     );
   }
@@ -163,8 +165,8 @@ export function ShiftsView() {
     return (
       <EmptyState
         icon={EmptyStateIcons.case}
-        title="No shifts defined"
-        description="Define your SOC shifts (name, timezone, hours) under Settings → Operating model. Handoffs are generated from your real open work at each shift end — nothing is invented."
+        title={t('shifts.noShiftsTitle')}
+        description={t('shifts.noShiftsDesc')}
       />
     );
   }
@@ -173,17 +175,15 @@ export function ShiftsView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">Shift handoffs</h2>
-          <p className="text-sm text-slate-400">
-            Snapshots of real open work at each shift end. Sections that could not be measured say so.
-          </p>
+          <h2 className="text-lg font-semibold text-slate-100">{t('shifts.title')}</h2>
+          <p className="text-sm text-slate-400">{t('shifts.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={generateNow}
           className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-700"
         >
-          Generate due handoffs
+          {t('shifts.generate')}
         </button>
       </div>
 
@@ -198,7 +198,7 @@ export function ShiftsView() {
                   shift.enabled ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-600/20 text-slate-400',
                 )}
               >
-                {shift.enabled ? 'enabled' : 'disabled'}
+                {shift.enabled ? t('shifts.enabled') : t('shifts.disabled')}
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-400">
@@ -211,8 +211,8 @@ export function ShiftsView() {
       {handoffs.length === 0 ? (
         <EmptyState
           icon={EmptyStateIcons.search}
-          title="No handoffs yet"
-          description="A handoff appears when a shift occurrence ends (the sweep runs every few minutes), or generate due handoffs now."
+          title={t('shifts.noHandoffsTitle')}
+          description={t('shifts.noHandoffsDesc')}
         />
       ) : (
         <div className="space-y-4">
@@ -224,12 +224,15 @@ export function ShiftsView() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm text-slate-300">
                     <span className="font-medium text-slate-100">
-                      {new Date(handoff.window_start).toLocaleString()} → {new Date(handoff.window_end).toLocaleString()}
+                      {new Date(handoff.window_start).toLocaleString()} →{' '}
+                      {new Date(handoff.window_end).toLocaleString()}
                     </span>
                   </div>
                   {handoff.acked_at ? (
                     <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-400">
-                      acknowledged {new Date(handoff.acked_at).toLocaleString()}
+                      {t('shifts.acknowledged', {
+                        when: new Date(handoff.acked_at).toLocaleString(),
+                      })}
                     </span>
                   ) : (
                     <button
@@ -237,7 +240,7 @@ export function ShiftsView() {
                       onClick={() => void ack(handoff.id)}
                       className="rounded-md bg-emerald-600 px-3 py-1 text-sm text-white hover:bg-emerald-500"
                     >
-                      Acknowledge handoff
+                      {t('shifts.acknowledge')}
                     </button>
                   )}
                 </div>
@@ -251,38 +254,65 @@ export function ShiftsView() {
                         key={sev}
                         className={clsx('rounded border px-2 py-0.5 text-xs', SEVERITY_CLASS[sev])}
                       >
-                        {sev}: {String(count)} open
+                        {t('shifts.openCount', { sev, count: String(count) })}
                       </span>
                     );
                   })}
                   {'could_not_check' in severities && (
                     <span className="rounded border border-slate-600 px-2 py-0.5 text-xs text-slate-400">
-                      open alerts: could not check ({String(severities.could_not_check)})
+                      {t('shifts.openAlertsCouldNotCheck', {
+                        reason: String(severities.could_not_check),
+                      })}
                     </span>
                   )}
                   <span className="rounded border border-slate-700 px-2 py-0.5 text-xs text-slate-300">
-                    pending approvals: {typeof snapshot.pending_approvals === 'number' ? snapshot.pending_approvals : 'could not check'}
+                    {t('shifts.pendingApprovals', {
+                      value:
+                        typeof snapshot.pending_approvals === 'number'
+                          ? String(snapshot.pending_approvals)
+                          : t('shifts.couldNotCheck'),
+                    })}
                   </span>
                   <span className="rounded border border-slate-700 px-2 py-0.5 text-xs text-slate-300">
-                    running investigations: {typeof snapshot.running_investigations === 'number' ? snapshot.running_investigations : 'could not check'}
+                    {t('shifts.runningInvestigations', {
+                      value:
+                        typeof snapshot.running_investigations === 'number'
+                          ? String(snapshot.running_investigations)
+                          : t('shifts.couldNotCheck'),
+                    })}
                   </span>
                 </div>
 
                 {(snapshot.attention_cases?.length ?? 0) > 0 && (
                   <div className="mt-3">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Needs attention ({snapshot.attention_cases!.length})
+                      {t('shifts.needsAttention', {
+                        n: String(snapshot.attention_cases!.length),
+                      })}
                     </h4>
                     <ul className="mt-1 space-y-1">
                       {snapshot.attention_cases!.slice(0, 8).map((item, index) => (
                         <li key={item.case_number ?? index} className="text-sm text-slate-300">
                           {item.could_not_check ? (
-                            <span className="text-slate-400">could not check ({item.could_not_check})</span>
+                            <span className="text-slate-400">
+                              {t('shifts.couldNotCheckItem', {
+                                reason: item.could_not_check,
+                              })}
+                            </span>
                           ) : (
                             <>
-                              <span className="font-mono text-slate-200">{item.case_number}</span> {item.title}
-                              {item.unowned && <span className="ml-2 text-xs text-orange-400">unowned</span>}
-                              {item.overdue && <span className="ml-2 text-xs text-red-400">overdue</span>}
+                              <span className="font-mono text-slate-200">{item.case_number}</span>{' '}
+                              {item.title}
+                              {item.unowned && (
+                                <span className="ms-2 text-xs text-orange-400">
+                                  {t('shifts.unowned')}
+                                </span>
+                              )}
+                              {item.overdue && (
+                                <span className="ms-2 text-xs text-red-400">
+                                  {t('shifts.overdue')}
+                                </span>
+                              )}
                             </>
                           )}
                         </li>
@@ -292,23 +322,28 @@ export function ShiftsView() {
                 )}
 
                 <div className="mt-3">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-slate-400" htmlFor={`notes-${handoff.id}`}>
-                    Outgoing notes
+                  <label
+                    className="text-xs font-semibold uppercase tracking-wide text-slate-400"
+                    htmlFor={`notes-${handoff.id}`}
+                  >
+                    {t('shifts.outgoingNotes')}
                   </label>
                   <textarea
                     id={`notes-${handoff.id}`}
                     defaultValue={handoff.notes}
-                    onChange={(event) => setNotesDraft((prev) => ({ ...prev, [handoff.id]: event.target.value }))}
+                    onChange={(event) =>
+                      setNotesDraft((prev) => ({ ...prev, [handoff.id]: event.target.value }))
+                    }
                     rows={2}
                     className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 p-2 text-sm text-slate-200"
-                    placeholder="What the next shift needs to know — the one human-authored field."
+                    placeholder={t('shifts.notesPlaceholder')}
                   />
                   <button
                     type="button"
                     onClick={() => void saveNotes(handoff.id)}
                     className="mt-1 rounded-md border border-slate-700 px-3 py-1 text-xs text-slate-300 hover:bg-slate-800"
                   >
-                    Save notes
+                    {t('shifts.saveNotes')}
                   </button>
                 </div>
               </div>

@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTenant } from '@/components/layout/TenantProvider';
 import { useTimeWindow } from '@/components/layout/TimeWindowProvider';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import useSWR from 'swr';
 
 import { useRealtimeChannel } from '@/lib/realtime';
@@ -165,6 +166,7 @@ interface HeaderProps {
 }
 
 function Header({ window, clamped, onWindowChange, generatedAt, manualMinutes, refreshing }: HeaderProps) {
+  const { t } = useLocale();
   const stamp = useMemo(() => {
     if (!generatedAt) return null;
     try {
@@ -177,23 +179,20 @@ function Header({ window, clamped, onWindowChange, generatedAt, manualMinutes, r
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-xl font-semibold text-fg-primary">SOC Insights</h1>
+        <h1 className="text-xl font-semibold text-fg-primary">{t('socInsights.title')}</h1>
         <p className="mt-1 max-w-prose text-sm text-fg-muted">
-          Seven operational tiles for the SOC, refreshed every 30 seconds and
-          on case changes. Deltas compare against the immediately preceding
-          window. Estimated analyst hours saved assumes {manualMinutes ?? 45}
-          {' '}minutes per closed case.
+          {t('socInsights.subtitle', { minutes: manualMinutes ?? 45 })}
         </p>
         {clamped ? (
           <p className="mt-1 text-xs text-amber-500/90">
-            These tiles have no 1-hour window, so they are showing 24 hours.
+            {t('socInsights.clampedNote')}
           </p>
         ) : null}
       </div>
       <div className="flex items-center gap-4">
         {stamp ? (
           <span role="status" className="text-xs text-fg-muted">
-            {refreshing ? 'Refreshing…' : `Updated ${stamp}`}
+            {refreshing ? t('socInsights.refreshing') : t('socInsights.updated', { time: stamp })}
           </span>
         ) : null}
         <WindowSelector value={window} onChange={onWindowChange} />
@@ -208,10 +207,11 @@ interface WindowSelectorProps {
 }
 
 function WindowSelector({ value, onChange }: WindowSelectorProps) {
+  const { t } = useLocale();
   return (
     <div
       role="radiogroup"
-      aria-label="Window"
+      aria-label={t('socInsights.windowAria')}
       className="inline-flex rounded-md border border-surface-border bg-surface-card p-0.5 text-xs"
     >
       {WINDOW_OPTIONS.map((option) => {
@@ -262,12 +262,13 @@ function TileGrid({ tiles }: TileGridProps) {
 }
 
 function LoadingSkeleton() {
+  const { t } = useLocale();
   // Match the tile grid and minimum card height while the first snapshot loads.
   return (
     <div
       className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       aria-busy="true"
-      aria-label="Loading SOC insights"
+      aria-label={t('socInsights.loadingAria')}
     >
       {Array.from({ length: 7 }).map((_, i) => (
         <div
@@ -286,15 +287,14 @@ interface ErrorStateProps {
 }
 
 function ErrorState({ message, stale, onRetry }: ErrorStateProps) {
+  const { t } = useLocale();
   return (
     <div
       role="alert"
       className="rounded-xl border border-red-500/30 bg-red-500/5 p-5 text-sm"
     >
       <p className="font-medium text-fg-primary">
-        {stale
-          ? 'Unable to refresh SOC Insights. Showing the last successful update.'
-          : 'SOC Insights are temporarily unavailable.'}
+        {stale ? t('socInsights.errorStale') : t('socInsights.errorUnavailable')}
       </p>
       <p className="mt-1 text-fg-muted">{message}</p>
       <button
@@ -302,7 +302,7 @@ function ErrorState({ message, stale, onRetry }: ErrorStateProps) {
         onClick={onRetry}
         className="mt-3 rounded-md border border-surface-border bg-surface-card px-3 py-1.5 text-xs font-medium text-fg-secondary hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
       >
-        Retry
+        {t('socInsights.retry')}
       </button>
     </div>
   );

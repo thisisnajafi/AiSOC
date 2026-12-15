@@ -19,6 +19,7 @@ import { clsx } from 'clsx';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import type { Connector } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const CONNECTOR_LABELS: Record<string, string> = {
   crowdstrike: 'CS',
@@ -37,38 +38,37 @@ const CONNECTOR_LABELS: Record<string, string> = {
   github: 'GH',
 };
 
-const STATUS_CONFIG: Record<
+const STATUS_STYLES: Record<
   Connector['status'],
-  { label: string; color: string; dot: string }
+  { color: string; dot: string }
 > = {
   active: {
-    label: 'Active',
     color: 'text-green-400 bg-green-500/10 border-green-500/20',
     dot: 'bg-green-400',
   },
   inactive: {
-    label: 'Inactive',
     color: 'text-gray-400 bg-gray-500/10 border-gray-500/20',
     dot: 'bg-gray-500',
   },
   error: {
-    label: 'Error',
     color: 'text-red-400 bg-red-500/10 border-red-500/20',
     dot: 'bg-red-400',
   },
   configuring: {
-    label: 'Configuring',
     color: 'text-amber-300 bg-amber-500/10 border-amber-500/20',
     dot: 'bg-amber-400',
   },
 };
 
-function formatLastSync(ts?: string): string {
-  if (!ts) return 'never';
+function formatLastSync(
+  ts: string | undefined,
+  t: (key: string) => string,
+): string {
+  if (!ts) return t('connectors.never');
   const diff = Date.now() - new Date(ts).getTime();
-  if (Number.isNaN(diff)) return 'never';
+  if (Number.isNaN(diff)) return t('connectors.never');
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
+  if (mins < 1) return t('connectors.justNow');
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
@@ -109,12 +109,6 @@ const FRESHNESS_BADGE_STYLES: Record<'green' | 'yellow' | 'red', string> = {
   red: 'text-red-300 bg-red-500/10 border-red-500/30',
 };
 
-const FRESHNESS_BADGE_LABELS: Record<'green' | 'yellow' | 'red', string> = {
-  green: 'Fresh',
-  yellow: 'Late',
-  red: 'Stalled',
-};
-
 function abbreviateType(type: string | undefined): string {
   if (!type) return '???';
   if (CONNECTOR_LABELS[type]) return CONNECTOR_LABELS[type];
@@ -141,7 +135,21 @@ function ConnectorCard({
   onConfigure,
   onDelete,
 }: ConnectorCardProps) {
-  const statusCfg = STATUS_CONFIG[connector.status] ?? STATUS_CONFIG.configuring;
+  const { t, locale } = useLocale();
+  const statusStyle = STATUS_STYLES[connector.status] ?? STATUS_STYLES.configuring;
+  const statusLabel =
+    connector.status === 'active'
+      ? t('connectors.active')
+      : connector.status === 'inactive'
+        ? t('connectors.inactive')
+        : connector.status === 'error'
+          ? t('connectors.errorStatus')
+          : t('connectors.configuring');
+  const freshnessLabels = {
+    green: t('connectors.fresh'),
+    yellow: t('connectors.late'),
+    red: t('connectors.stalled'),
+  } as const;
   const alertCount = connector.alertCount ?? connector.alertsIngested ?? 0;
   const eventsDropped = connector.eventsDropped ?? 0;
   const driftAt = connector.lastSchemaDriftAt;
@@ -160,7 +168,7 @@ function ConnectorCard({
         driftRemoved > 0
           ? `-${driftRemoved} removed field${driftRemoved === 1 ? '' : 's'}`
           : null,
-        driftAt ? `at ${new Date(driftAt).toLocaleString()}` : null,
+        driftAt ? `at ${new Date(driftAt).toLocaleString(locale)}` : null,
       ]
         .filter(Boolean)
         .join(' • ')
@@ -178,9 +186,13 @@ function ConnectorCard({
   const freshnessTooltip = freshness
     ? [
         freshness.seconds_since_last_event != null
-          ? `Last event ${formatDurationSeconds(freshness.seconds_since_last_event)} ago`
-          : 'No events received yet',
-        `expected every ${formatDurationSeconds(freshness.expected_cadence_seconds)}`,
+          ? t('connectors.lastEventAgo', {
+              age: formatDurationSeconds(freshness.seconds_since_last_event),
+            })
+          : t('connectors.noEventsYet'),
+        t('connectors.expectedEvery', {
+          cadence: formatDurationSeconds(freshness.expected_cadence_seconds),
+        }),
       ].join(', ')
     : '';
 
@@ -199,12 +211,12 @@ function ConnectorCard({
         <span
           className={clsx(
             'text-xs px-2 py-0.5 rounded-full border flex items-center gap-1 flex-shrink-0',
-            statusCfg.color,
+            statusStyle.color,
           )}
           title={connector.errorMessage}
         >
-          <span className={clsx('w-1.5 h-1.5 rounded-full', statusCfg.dot)} />
-          {statusCfg.label}
+          <span className={clsx('w-1.5 h-1.5 rounded-full', statusStyle.dot)} />
+          {statusLabel}
         </span>
       </div>
 
@@ -235,11 +247,7 @@ function ConnectorCard({
                   d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                 />
               </svg>
-              {
-                FRESHNESS_BADGE_LABELS[
-                  freshness.status as 'green' | 'yellow' | 'red'
-                ]
-              }
+              {freshnessLabels[freshness.status as 'green' | 'yellow' | 'red']}
             </span>
           )}
           {driftAt && (
@@ -260,7 +268,7 @@ function ConnectorCard({
                   d="M12 9v2m0 4h.01M5 19h14a2 2 0 001.74-2.99l-7-12a2 2 0 00-3.48 0l-7 12A2 2 0 005 19z"
                 />
               </svg>
-              {driftRecent ? 'Schema drift' : 'Schema changed'}
+              {driftRecent ? t('connectors.schemaDriftBadge') : t('connectors.schemaChanged')}
               {(driftAdded > 0 || driftRemoved > 0) && (
                 <span className="opacity-80">
                   {driftAdded > 0 && `+${driftAdded}`}
@@ -272,7 +280,9 @@ function ConnectorCard({
           )}
           {eventsDropped > 0 && (
             <span
-              title={`${eventsDropped.toLocaleString()} event${eventsDropped === 1 ? '' : 's'} dropped by pre-ingest filter rules`}
+              title={t('connectors.eventsDroppedTooltip', {
+                count: eventsDropped.toLocaleString(locale),
+              })}
               className="text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 text-blue-300 bg-blue-500/10 border-blue-500/30"
             >
               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -283,7 +293,9 @@ function ConnectorCard({
                   d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
                 />
               </svg>
-              {eventsDropped.toLocaleString()} dropped
+              {t('connectors.eventsDroppedBadge', {
+                count: eventsDropped.toLocaleString(locale),
+              })}
             </span>
           )}
         </div>
@@ -291,15 +303,15 @@ function ConnectorCard({
 
       <div className="grid grid-cols-2 gap-2 mb-4">
         <div className="bg-gray-800/60 rounded-lg p-2">
-          <p className="text-xs text-gray-500">Events ingested</p>
+          <p className="text-xs text-gray-500">{t('connectors.eventsIngestedShort')}</p>
           <p className="text-sm font-medium text-gray-300">
-            {alertCount.toLocaleString()}
+            {alertCount.toLocaleString(locale)}
           </p>
         </div>
         <div className="bg-gray-800/60 rounded-lg p-2">
-          <p className="text-xs text-gray-500">Last sync</p>
+          <p className="text-xs text-gray-500">{t('connectors.lastSync')}</p>
           <p className="text-sm font-medium text-gray-300">
-            {formatLastSync(connector.lastSync)}
+            {formatLastSync(connector.lastSync, t)}
           </p>
         </div>
       </div>
@@ -314,23 +326,23 @@ function ConnectorCard({
           {testing && (
             <span className="animate-spin w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full" />
           )}
-          Test
+          {t('connectors.test')}
         </button>
         {onConfigure && (
           <button
             type="button"
             onClick={() => onConfigure(connector)}
-            aria-label={`Configure ${connector.name}`}
+            aria-label={t('connectors.configureAria', { name: connector.name })}
             className="flex-1 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-2 rounded-lg transition-colors"
           >
-            Configure
+            {t('connectors.configure')}
           </button>
         )}
         {onDelete && (
           <button
             type="button"
             onClick={() => onDelete(connector)}
-            aria-label={`Delete ${connector.name}`}
+            aria-label={t('connectors.deleteAria', { name: connector.name })}
             className="text-xs text-gray-500 hover:text-red-400 px-2 py-2 rounded-lg transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -352,7 +364,7 @@ function ConnectorCard({
             testResult ? 'text-green-400' : 'text-red-400',
           )}
         >
-          {testResult ? '✓ Connection successful' : '✗ Connection failed'}
+          {testResult ? t('connectors.testOk') : t('connectors.testBad')}
         </p>
       )}
     </div>
@@ -390,6 +402,8 @@ export function ConnectorInstanceList({
   onConfigure,
   onDelete,
 }: ConnectorInstanceListProps) {
+  const { t } = useLocale();
+
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -403,10 +417,9 @@ export function ConnectorInstanceList({
   if (failed) {
     return (
       <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-800/60 bg-gray-900/40 px-4 py-12 text-center">
-        <p className="text-sm text-amber-200/80">The connector list could not be loaded.</p>
+        <p className="text-sm text-amber-200/80">{t('connectors.listFailed')}</p>
         <p className="text-[11px] text-gray-600">
-          Treat this as unknown rather than as an empty estate — see the message above, and
-          retry from there.
+          {t('connectors.listFailedHint')}
         </p>
       </div>
     );
@@ -428,8 +441,8 @@ export function ConnectorInstanceList({
         // The nearest heading above this is the page `h1`, so the default
         // `h3` skips a level and fails the axe-core heading-order gate.
         headingLevel="h2"
-        title="No connectors yet"
-        description="Connect your first security tool to start ingesting alerts. Credentials are encrypted at rest with the AiSOC vault."
+        title={t('connectors.emptyTitle')}
+        description={t('connectors.emptyHint')}
         action={
           <button
             type="button"
@@ -439,7 +452,7 @@ export function ConnectorInstanceList({
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Add your first connector
+            {t('connectors.addFirst')}
           </button>
         }
       />
@@ -465,7 +478,7 @@ export function ConnectorInstanceList({
       <button
         type="button"
         onClick={onAdd}
-        className="bg-gray-900/30 border border-dashed border-gray-700/60 rounded-xl p-5 flex flex-col items-center justify-center gap-3 hover:border-gray-600/60 hover:bg-gray-900/50 transition-colors text-left"
+        className="bg-gray-900/30 border border-dashed border-gray-700/60 rounded-xl p-5 flex flex-col items-center justify-center gap-3 hover:border-gray-600/60 hover:bg-gray-900/50 transition-colors text-start"
       >
         <div className="w-10 h-10 bg-gray-800/60 rounded-xl flex items-center justify-center text-gray-500">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -473,8 +486,8 @@ export function ConnectorInstanceList({
           </svg>
         </div>
         <div className="text-center">
-          <p className="text-sm text-gray-300">Add Connector</p>
-          <p className="text-xs text-gray-600 mt-0.5">Connect a new security tool</p>
+          <p className="text-sm text-gray-300">{t('connectors.add')}</p>
+          <p className="text-xs text-gray-600 mt-0.5">{t('connectors.addTileHint')}</p>
         </div>
       </button>
     </div>

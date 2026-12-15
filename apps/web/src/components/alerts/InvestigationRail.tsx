@@ -45,6 +45,7 @@ import {
   type RecommendedAction,
   type RelatedEntity,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { AttackStory } from './AttackStory';
 import { ExplainDrawer } from './ExplainDrawer';
 import { NarrativeMarkdown } from './NarrativeMarkdown';
@@ -62,12 +63,12 @@ import { Skeleton } from '@/components/ui/Skeleton';
  */
 const ENTITY_KIND_CONFIG: Record<
   RelatedEntity['kind'],
-  { label: string; tone: string }
+  { labelKey: string; tone: string }
 > = {
-  principal: { label: 'Principals', tone: 'text-blue-300' },
-  network: { label: 'Network', tone: 'text-cyan-300' },
-  workflow: { label: 'Workflow', tone: 'text-purple-300' },
-  tenant: { label: 'Tenant', tone: 'text-gray-300' },
+  principal: { labelKey: 'rail.principals', tone: 'text-blue-300' },
+  network: { labelKey: 'rail.network', tone: 'text-cyan-300' },
+  workflow: { labelKey: 'rail.workflow', tone: 'text-purple-300' },
+  tenant: { labelKey: 'rail.tenant', tone: 'text-gray-300' },
 };
 
 /** Tone map for the priority chip on a recommended action. */
@@ -91,6 +92,7 @@ export interface InvestigationRailProps {
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export function InvestigationRail({ alertId, onClose }: InvestigationRailProps) {
+  const { t } = useLocale();
   const [view, setView] = useState<RailView>('story');
   // The drawer is mounted on demand and closed by default; we don't
   // burn the LLM call until the analyst explicitly asks for it.
@@ -118,13 +120,10 @@ export function InvestigationRail({ alertId, onClose }: InvestigationRailProps) 
 
   if (error || !alert) {
     return (
-      <RailShell title="Investigation rail" onClose={onClose}>
+      <RailShell title={t('rail.title')} onClose={onClose}>
         <div className="px-4 py-6 text-sm text-red-300">
-          <p className="font-medium">Couldn&apos;t load the alert envelope.</p>
-          <p className="mt-1 text-xs text-gray-500">
-            The alert API didn&apos;t respond. Try selecting the alert again or
-            open the full detail view.
-          </p>
+          <p className="font-medium">{t('rail.loadFailed')}</p>
+          <p className="mt-1 text-xs text-gray-500">{t('rail.loadFailedHint')}</p>
         </div>
       </RailShell>
     );
@@ -184,15 +183,16 @@ function ViewToggle({
   view: RailView;
   onChange: (next: RailView) => void;
 }) {
+  const { t } = useLocale();
   const tabs: { id: RailView; label: string }[] = [
-    { id: 'story', label: 'Story' },
-    { id: 'details', label: 'Details' },
+    { id: 'story', label: t('rail.story') },
+    { id: 'details', label: t('rail.details') },
   ];
   return (
     <div
       className="flex gap-1 border-b border-gray-800/60 px-4 py-2"
       role="tablist"
-      aria-label="Investigation view"
+      aria-label={t('rail.ariaView')}
     >
       {tabs.map((tab) => (
         <button
@@ -226,10 +226,11 @@ function RailShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useLocale();
   return (
     <aside
       className="flex flex-col bg-gray-900/60 border border-gray-800/60 rounded-xl overflow-hidden h-full"
-      aria-label="Investigation rail"
+      aria-label={t('rail.ariaLabel')}
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 bg-gray-900/80">
         <h2 className="text-sm font-semibold text-gray-100 truncate" title={title}>
@@ -238,10 +239,10 @@ function RailShell({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close investigation rail"
+          aria-label={t('rail.closeAria')}
           className="text-xs text-gray-500 hover:text-gray-300 px-2 py-0.5 rounded hover:bg-gray-800/60 transition-colors"
         >
-          Close
+          {t('rail.close')}
         </button>
       </div>
       <div className="flex-1 overflow-y-auto">{children}</div>
@@ -250,23 +251,22 @@ function RailShell({
 }
 
 function RailPlaceholder() {
+  const { t } = useLocale();
   return (
     <aside
       className="flex flex-col items-center justify-center bg-gray-900/30 border border-dashed border-gray-800/60 rounded-xl text-gray-500 text-sm h-full p-6 text-center"
-      aria-label="Investigation rail (no alert selected)"
+      aria-label={t('rail.ariaEmpty')}
     >
-      <p className="font-medium text-gray-400">Select an alert to investigate</p>
-      <p className="mt-1 text-xs text-gray-600">
-        Click a row in the queue on the left. The rail will show the fusion
-        narrative, related entities, recent events, and recommended actions.
-      </p>
+      <p className="font-medium text-gray-400">{t('rail.selectAlert')}</p>
+      <p className="mt-1 text-xs text-gray-600">{t('rail.selectAlertHint')}</p>
     </aside>
   );
 }
 
 function RailLoading({ onClose }: { onClose: () => void }) {
+  const { t } = useLocale();
   return (
-    <RailShell title="Loading…" onClose={onClose}>
+    <RailShell title={t('rail.loading')} onClose={onClose}>
       <div className="p-4 space-y-4">
         <Skeleton className="h-4 w-2/3" />
         <Skeleton className="h-3 w-full" />
@@ -291,6 +291,7 @@ function RailHeader({
   alert: Alert;
   onDeepExplain: () => void;
 }) {
+  const { t } = useLocale();
   return (
     // Labelled as a region so the summary metadata is addressable on its
     // own. The source and severity also appear inside the story's evidence
@@ -299,7 +300,7 @@ function RailHeader({
     <div
       className="px-4 py-3 border-b border-gray-800/60 bg-gray-900/40"
       role="region"
-      aria-label="Alert summary"
+      aria-label={t('rail.ariaSummary')}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
         <span className="capitalize text-gray-300">{alert.severity}</span>
@@ -318,7 +319,7 @@ function RailHeader({
               {/* `normalizeAlert` already resolves this to a 0-100 integer.
                   The rounding here used to be the only thing standing between
                   a raw 0.85 and the page, and it printed "risk 1". */}
-              risk {alert.riskScore}
+              {t('rail.risk', { score: alert.riskScore })}
             </span>
           </>
         )}
@@ -327,17 +328,17 @@ function RailHeader({
         <button
           type="button"
           onClick={onDeepExplain}
-          aria-label="Open AI deep explain drawer"
-          title="Run the LLM deep-explain for this alert"
+          aria-label={t('rail.deepExplainAria')}
+          title={t('rail.deepExplainTitle')}
           className="text-xs font-medium px-2.5 py-1 rounded border border-violet-500/40 bg-violet-500/10 text-violet-300 hover:bg-violet-500/20 hover:border-violet-500/60 transition-colors"
         >
-          ✦ Deep Explain
+          {t('rail.deepExplain')}
         </button>
         <Link
           href={`/alerts/${alert.id}`}
           className="text-xs text-blue-300 hover:text-blue-200 transition-colors"
         >
-          Open full detail →
+          {t('rail.openFullDetail')}
         </Link>
       </div>
     </div>
@@ -383,18 +384,16 @@ function SectionHeader({ title, count }: { title: string; count?: number }) {
  * a reason to go and look at the agents service.
  */
 function AutomatedTriageSection({ alert }: { alert: Alert }) {
+  const { t } = useLocale();
   const verdict = alert.disposition ?? null;
   const rationale = (alert.aiSummary ?? '').trim();
   const hasRun = Boolean(verdict || rationale || typeof alert.aiScore === 'number');
 
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Automated triage" />
+      <SectionHeader title={t('rail.automatedTriage')} />
       {!hasRun ? (
-        <p className="text-xs text-gray-500">
-          Not triaged yet. Every fused alert is queued for the triage agent; if this stays empty,
-          check the agents service.
-        </p>
+        <p className="text-xs text-gray-500">{t('rail.notTriaged')}</p>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -405,14 +404,16 @@ function AutomatedTriageSection({ alert }: { alert: Alert }) {
             )}
             {typeof alert.aiScore === 'number' && (
               <span className="text-xs text-gray-400">
-                confidence {Math.round(alert.aiScore * 100)}/100
+                {t('rail.confidencePts', { pts: Math.round(alert.aiScore * 100) })}
               </span>
             )}
             <span className="text-xs text-gray-500">
-              groundedness{' '}
+              {t('rail.groundedness')}{' '}
               {typeof alert.triageGroundedness === 'number'
-                ? `${Math.round(alert.triageGroundedness * 100)}%`
-                : 'not assessed'}
+                ? t('rail.groundednessPct', {
+                    pct: Math.round(alert.triageGroundedness * 100),
+                  })
+                : t('rail.notAssessed')}
             </span>
           </div>
           {rationale && (
@@ -420,7 +421,7 @@ function AutomatedTriageSection({ alert }: { alert: Alert }) {
           )}
           {alert.triageUngrounded && alert.triageUngrounded.length > 0 && (
             <p className="text-xs text-amber-400">
-              Cited but not present in the evidence: {alert.triageUngrounded.join(', ')}
+              {t('rail.ungroundedCite', { items: alert.triageUngrounded.join(', ') })}
             </p>
           )}
         </div>
@@ -444,6 +445,7 @@ function AutomatedTriageSection({ alert }: { alert: Alert }) {
  * able to tell a reclassification from a change in behaviour.
  */
 function SourceAddressClassSection({ alert }: { alert: Alert }) {
+  const { t } = useLocale();
   if (!alert.srcIpClass) return null;
   // A value outside the closed set renders as nothing rather than as an
   // unlabelled chip. `normalizeAlert` already drops unknown classes, so this
@@ -453,7 +455,7 @@ function SourceAddressClassSection({ alert }: { alert: Alert }) {
   if (!cfg) return null;
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Source address" />
+      <SectionHeader title={t('rail.sourceAddress')} />
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={clsx(
@@ -461,51 +463,52 @@ function SourceAddressClassSection({ alert }: { alert: Alert }) {
             cfg.tone,
           )}
         >
-          {cfg.label}
+          {t(cfg.labelKey)}
         </span>
         {alert.srcIpClassDatasetVersion && (
           <span className="text-[11px] text-gray-500">
-            dataset {alert.srcIpClassDatasetVersion}
+            {t('rail.dataset', { version: alert.srcIpClassDatasetVersion })}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-xs text-gray-500">{cfg.detail}</p>
+      <p className="mt-1.5 text-xs text-gray-500">{t(cfg.detailKey)}</p>
     </section>
   );
 }
 
 const IP_CLASS_CONFIG: Record<
   NonNullable<Alert['srcIpClass']>,
-  { label: string; tone: string; detail: string }
+  { labelKey: string; tone: string; detailKey: string }
 > = {
   tor_exit: {
-    label: 'Tor exit relay',
+    labelKey: 'rail.ipTor',
     tone: 'bg-rose-500/10 text-rose-300 ring-1 ring-rose-500/30',
-    detail: 'The address is published as a Tor exit relay. The originating network is not observable.',
+    detailKey: 'rail.ipTorDetail',
   },
   vpn: {
-    label: 'VPN exit',
+    labelKey: 'rail.ipVpn',
     tone: 'bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30',
-    detail: 'The address is on a list of VPN exit nodes supplied by this tenant.',
+    detailKey: 'rail.ipVpnDetail',
   },
   public_proxy: {
-    label: 'Public proxy',
+    labelKey: 'rail.ipPublicProxy',
     tone: 'bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30',
-    detail: 'The address is on a list of open proxies supplied by this tenant.',
+    detailKey: 'rail.ipPublicProxyDetail',
   },
   residential_proxy: {
-    label: 'Residential proxy',
+    labelKey: 'rail.ipResidentialProxy',
     tone: 'bg-orange-500/10 text-orange-300 ring-1 ring-orange-500/30',
-    detail: 'The address is on a list of residential proxy exits supplied by this tenant.',
+    detailKey: 'rail.ipResidentialProxyDetail',
   },
   hosting_provider: {
-    label: 'Hosting provider',
+    labelKey: 'rail.ipHosting',
     tone: 'bg-sky-500/10 text-sky-300 ring-1 ring-sky-500/30',
-    detail: 'The address belongs to a cloud or hosting range, not to a consumer network.',
+    detailKey: 'rail.ipHostingDetail',
   },
 };
 
 function NarrativeSection({ narrative }: { narrative: string | null }) {
+  const { t } = useLocale();
   if (!narrative || !narrative.trim()) return null;
   // `build_narrative` emits a markdown-light dialect. Preserving newlines in a
   // `whitespace-pre-wrap` paragraph preserved the *markup* too, so the rail
@@ -514,13 +517,14 @@ function NarrativeSection({ narrative }: { narrative: string | null }) {
   // the narrative embeds attacker-influenceable entity names.
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Narrative" />
+      <SectionHeader title={t('rail.narrative')} />
       <NarrativeMarkdown source={narrative} />
     </section>
   );
 }
 
 function RelatedEntitiesSection({ entities }: { entities: RelatedEntity[] }) {
+  const { t } = useLocale();
   if (entities.length === 0) return null;
   // Server already groups by kind in the canonical order, but defensively
   // re-group on the client so an out-of-order payload (older API) still
@@ -534,7 +538,7 @@ function RelatedEntitiesSection({ entities }: { entities: RelatedEntity[] }) {
   );
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Related entities" count={entities.length} />
+      <SectionHeader title={t('rail.relatedEntities')} count={entities.length} />
       <div className="space-y-3">
         {(Object.keys(ENTITY_KIND_CONFIG) as Array<keyof typeof ENTITY_KIND_CONFIG>).map(
           (kind) => {
@@ -543,7 +547,7 @@ function RelatedEntitiesSection({ entities }: { entities: RelatedEntity[] }) {
             const cfg = ENTITY_KIND_CONFIG[kind];
             return (
               <div key={kind}>
-                <p className={clsx('text-xs font-medium', cfg.tone)}>{cfg.label}</p>
+                <p className={clsx('text-xs font-medium', cfg.tone)}>{t(cfg.labelKey)}</p>
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">
                   {items.map((e) => (
                     <EntityChip key={`${e.type}:${e.value}`} entity={e} />
@@ -587,10 +591,11 @@ function EntityChip({ entity }: { entity: RelatedEntity }) {
 }
 
 function MiniTimelineSection({ events }: { events: MiniTimelineEvent[] }) {
+  const { t } = useLocale();
   if (events.length === 0) return null;
   return (
     <section className="px-4 py-4 border-b border-gray-800/40">
-      <SectionHeader title="Recent events" count={events.length} />
+      <SectionHeader title={t('rail.recentEvents')} count={events.length} />
       <ol className="space-y-2.5">
         {events.map((e) => (
           <TimelineRow key={e.id} event={e} />
@@ -601,6 +606,7 @@ function MiniTimelineSection({ events }: { events: MiniTimelineEvent[] }) {
 }
 
 function TimelineRow({ event }: { event: MiniTimelineEvent }) {
+  const { t } = useLocale();
   let ts: string;
   try {
     ts = format(new Date(event.timestamp), 'MMM d HH:mm');
@@ -610,13 +616,13 @@ function TimelineRow({ event }: { event: MiniTimelineEvent }) {
     ts = event.timestamp;
   }
   return (
-    <li className="text-xs text-gray-300 border-l-2 border-gray-700/60 pl-3">
+    <li className="text-xs text-gray-300 border-s-2 border-gray-700/60 ps-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-gray-500 text-[10px]" suppressHydrationWarning>
           {ts}
         </span>
         <span className="px-1.5 py-0 text-[10px] font-mono rounded border border-gray-700/60 bg-gray-800/40 text-gray-400 uppercase">
-          {event.source === 'case_timeline' ? 'case' : 'audit'}
+          {event.source === 'case_timeline' ? t('rail.sourceCase') : t('rail.sourceAudit')}
         </span>
         <span className="text-[10px] uppercase text-gray-500 tracking-wide">
           {event.type}
@@ -627,13 +633,16 @@ function TimelineRow({ event }: { event: MiniTimelineEvent }) {
         <p className="mt-0.5 text-gray-500 line-clamp-2">{event.description}</p>
       )}
       {event.actor && (
-        <p className="mt-0.5 text-[10px] text-gray-600">by {event.actor}</p>
+        <p className="mt-0.5 text-[10px] text-gray-600">
+          {t('rail.byActor', { actor: event.actor })}
+        </p>
       )}
     </li>
   );
 }
 
 function BusinessContextSection({ ctx }: { ctx: BusinessContextRail | null }) {
+  const { t } = useLocale();
   // Null means no tenant rule fired on this alert (or it predates the field).
   // Render nothing rather than an empty shell — absence here is honest
   // absence, not a measurement of zero.
@@ -642,15 +651,15 @@ function BusinessContextSection({ ctx }: { ctx: BusinessContextRail | null }) {
     ctx.severityBefore && ctx.severityAfter && ctx.severityBefore !== ctx.severityAfter;
   return (
     <section className="px-4 py-4 border-t border-gray-800/60">
-      <SectionHeader title="Business context" count={ctx.matchedRuleIds.length} />
+      <SectionHeader title={t('rail.businessContext')} count={ctx.matchedRuleIds.length} />
       <div className="border border-gray-800/60 bg-gray-900/40 rounded-lg p-2.5 space-y-1.5">
         <p className="text-xs text-gray-400">
-          Tenant rules applied before triage:{' '}
+          {t('rail.tenantRulesApplied')}{' '}
           <span className="font-mono text-gray-200">{ctx.matchedRuleIds.join(', ')}</span>
         </p>
         {mutated && (
           <p className="text-xs text-gray-400">
-            Severity{' '}
+            {t('rail.severityArrow')}{' '}
             <span className="font-mono text-gray-300">{ctx.severityBefore}</span>
             {' → '}
             <span className="font-mono text-amber-300">{ctx.severityAfter}</span>
@@ -660,7 +669,7 @@ function BusinessContextSection({ ctx }: { ctx: BusinessContextRail | null }) {
           <p className="text-sm text-gray-200">
             {ctx.impactStatement}
             {ctx.impactCitations.length > 0 && (
-              <span className="ml-1 text-[10px] font-mono text-gray-500">
+              <span className="ms-1 text-[10px] font-mono text-gray-500">
                 [cites: {ctx.impactCitations.join(', ')}]
               </span>
             )}
@@ -672,10 +681,11 @@ function BusinessContextSection({ ctx }: { ctx: BusinessContextRail | null }) {
 }
 
 function RecommendedActionsSection({ actions }: { actions: RecommendedAction[] }) {
+  const { t } = useLocale();
   if (actions.length === 0) return null;
   return (
     <section className="px-4 py-4">
-      <SectionHeader title="Recommended actions" count={actions.length} />
+      <SectionHeader title={t('rail.recommendedActions')} count={actions.length} />
       <ul className="space-y-2">
         {actions.map((a, idx) => (
           <li
@@ -694,13 +704,13 @@ function RecommendedActionsSection({ actions }: { actions: RecommendedAction[] }
               <p className="text-sm text-gray-200 flex-1">{a.action}</p>
             </div>
             {a.rationale && (
-              <p className="mt-1 text-xs text-gray-500 ml-[3.25rem]">
+              <p className="mt-1 text-xs text-gray-500 ms-[3.25rem]">
                 {a.rationale}
               </p>
             )}
             {a.risk && (
-              <p className="mt-1 text-xs text-amber-400/80 ml-[3.25rem]">
-                Risk: {a.risk}
+              <p className="mt-1 text-xs text-amber-400/80 ms-[3.25rem]">
+                {t('rail.actionRisk', { risk: a.risk })}
               </p>
             )}
           </li>

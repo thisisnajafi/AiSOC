@@ -6,7 +6,7 @@
 > async coroutines, valid capabilities, secret fields marked `secret`).
 > Live-vendor sandbox smoke is a separate wave; this gates the contract.
 
-**98 / 98 connectors conform** to the runtime contract.
+**99 / 99 connectors conform** to the runtime contract.
 
 | connector | category | fields | vaulted | caps | test_connection | fetch_alerts | normalize |
 |-----------|----------|-------:|--------:|-----:|:---------------:|:------------:|:---------:|
@@ -60,6 +60,7 @@
 | imperva | network | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | jira | saas | 3 | 1 | 3 | ✅ | ✅ | ✅ |
 | jumpcloud | iam | 1 | 1 | 2 | ✅ | ✅ | ✅ |
+| kaspersky | edr | 8 | 2 | 2 | ✅ | ✅ | ✅ |
 | kubernetes_audit | cloud | 5 | 1 | 2 | ✅ | ✅ | ✅ |
 | lacework | cloud | 4 | 1 | 5 | ✅ | ✅ | ✅ |
 | llm_usage | saas | 4 | 1 | 2 | ✅ | ✅ | ✅ |

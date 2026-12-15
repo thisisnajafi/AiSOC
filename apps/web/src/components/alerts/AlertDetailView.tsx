@@ -22,43 +22,48 @@ import { ContextualActions } from '@/components/copilot/ContextualActions';
 import { ExplainDrawer } from '@/components/alerts/ExplainDrawer';
 import { CreateCaseModal, alertSeverityToCaseSeverity } from '@/components/alerts/CreateCaseModal';
 import { demoFallback } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { DirArrow } from '@/components/i18n/DirArrow';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const SEVERITY_CONFIG = {
-  critical: { label: 'Critical', badge: 'bg-red-500/10 text-red-400 ring-red-500/20', dot: 'bg-red-500' },
-  high: { label: 'High', badge: 'bg-orange-500/10 text-orange-400 ring-orange-500/20', dot: 'bg-orange-500' },
-  medium: { label: 'Medium', badge: 'bg-yellow-500/10 text-yellow-400 ring-yellow-500/20', dot: 'bg-yellow-500' },
-  low: { label: 'Low', badge: 'bg-blue-500/10 text-blue-400 ring-blue-500/20', dot: 'bg-blue-500' },
-  info: { label: 'Info', badge: 'bg-gray-500/10 text-gray-400 ring-gray-500/20', dot: 'bg-gray-500' },
+  critical: { labelKey: 'severity.critical', badge: 'bg-red-500/10 text-red-400 ring-red-500/20', dot: 'bg-red-500' },
+  high: { labelKey: 'severity.high', badge: 'bg-orange-500/10 text-orange-400 ring-orange-500/20', dot: 'bg-orange-500' },
+  medium: { labelKey: 'severity.medium', badge: 'bg-yellow-500/10 text-yellow-400 ring-yellow-500/20', dot: 'bg-yellow-500' },
+  low: { labelKey: 'severity.low', badge: 'bg-blue-500/10 text-blue-400 ring-blue-500/20', dot: 'bg-blue-500' },
+  info: { labelKey: 'severity.info', badge: 'bg-gray-500/10 text-gray-400 ring-gray-500/20', dot: 'bg-gray-500' },
 } as const;
 
 const STATUS_CONFIG = {
-  new: { label: 'New', badge: 'bg-blue-500/10 text-blue-400 ring-blue-500/20' },
-  triaged: { label: 'Triaged', badge: 'bg-purple-500/10 text-purple-400 ring-purple-500/20' },
-  investigating: { label: 'Investigating', badge: 'bg-yellow-500/10 text-yellow-400 ring-yellow-500/20' },
-  resolved: { label: 'Resolved', badge: 'bg-green-500/10 text-green-400 ring-green-500/20' },
-  false_positive: { label: 'False Positive', badge: 'bg-gray-500/10 text-gray-400 ring-gray-500/20' },
+  new: { labelKey: 'status.new', badge: 'bg-blue-500/10 text-blue-400 ring-blue-500/20' },
+  triaged: { labelKey: 'status.triaged', badge: 'bg-purple-500/10 text-purple-400 ring-purple-500/20' },
+  investigating: { labelKey: 'status.investigating', badge: 'bg-yellow-500/10 text-yellow-400 ring-yellow-500/20' },
+  resolved: { labelKey: 'status.resolved', badge: 'bg-green-500/10 text-green-400 ring-green-500/20' },
+  false_positive: { labelKey: 'status.falsePositive', badge: 'bg-gray-500/10 text-gray-400 ring-gray-500/20' },
 } as const;
 
-const CONFIDENCE_CONFIG: Record<ConfidenceLabel, { label: string; badge: string; dot: string; description: string }> = {
+const CONFIDENCE_CONFIG: Record<
+  ConfidenceLabel,
+  { labelKey: string; hintKey: string; badge: string; dot: string }
+> = {
   high: {
-    label: 'High Confidence',
+    labelKey: 'alertDetail.confidenceHigh',
+    hintKey: 'alertDetail.confidenceHighHint',
     badge: 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
     dot: 'bg-emerald-500',
-    description: 'Multiple corroborating signals; low risk of false positive.',
   },
   medium: {
-    label: 'Medium Confidence',
+    labelKey: 'alertDetail.confidenceMedium',
+    hintKey: 'alertDetail.confidenceMediumHint',
     badge: 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
     dot: 'bg-amber-500',
-    description: 'Mixed signals; review supporting evidence before action.',
   },
   low: {
-    label: 'Low Confidence',
+    labelKey: 'alertDetail.confidenceLow',
+    hintKey: 'alertDetail.confidenceLowHint',
     badge: 'bg-slate-500/10 text-slate-300 ring-slate-500/20',
     dot: 'bg-slate-400',
-    description: 'Weak or partial signal; likely needs analyst validation.',
   },
 };
 
@@ -159,6 +164,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function IOCBadge({ type, value, malicious }: { type: string; value: string; malicious?: boolean }) {
+  const { t } = useLocale();
   return (
     <div className={clsx(
       'flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-mono',
@@ -173,7 +179,11 @@ function IOCBadge({ type, value, malicious }: { type: string; value: string; mal
         {type}
       </span>
       <span className="truncate max-w-xs">{value}</span>
-      {malicious && <span className="ml-auto text-red-400 shrink-0 text-[10px] font-semibold uppercase tracking-wide">malicious</span>}
+      {malicious && (
+        <span className="ms-auto text-red-400 shrink-0 text-[10px] font-semibold uppercase tracking-wide">
+          {t('alertDetail.malicious')}
+        </span>
+      )}
     </div>
   );
 }
@@ -181,6 +191,7 @@ function IOCBadge({ type, value, malicious }: { type: string; value: string; mal
 // ─── Detection Confidence ─────────────────────────────────────────────────────
 
 function ConfidenceChip({ label, score }: { label: ConfidenceLabel; score?: number }) {
+  const { t } = useLocale();
   const cfg = CONFIDENCE_CONFIG[label];
   // `score` is already the canonical 0-100 integer (see `normalizeAlert`).
   // This multiplied it by 100 and printed a real confidence of 21 as "2100%",
@@ -194,10 +205,10 @@ function ConfidenceChip({ label, score }: { label: ConfidenceLabel; score?: numb
         'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded ring-1 ring-inset',
         cfg.badge,
       )}
-      title={cfg.description}
+      title={t(cfg.hintKey)}
     >
       <span className={clsx('w-2 h-2 rounded-full', cfg.dot)} />
-      {cfg.label}
+      {t(cfg.labelKey)}
       {points !== null && (
         <span className="opacity-70 font-mono">{`· ${points}/100`}</span>
       )}
@@ -252,24 +263,25 @@ function ConfidenceExplainability({
   rationale: ConfidenceFactor[];
   ledgerRunId?: string;
 }) {
+  const { t } = useLocale();
   const cfg = CONFIDENCE_CONFIG[label];
   const sortedRationale = [...rationale].sort((a, b) => b.contribution - a.contribution);
 
   return (
-    <Section title="Detection Confidence">
+    <Section title={t('alertDetail.detectionConfidence')}>
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <span className={clsx('w-2.5 h-2.5 rounded-full mt-1.5 shrink-0', cfg.dot)} />
           <div className="flex-1">
             <div className="flex items-baseline gap-3">
-              <span className="text-sm font-semibold text-gray-100">{cfg.label}</span>
+              <span className="text-sm font-semibold text-gray-100">{t(cfg.labelKey)}</span>
               {typeof score === 'number' && (
                 <span className="text-xs font-mono text-gray-500">
                   {`score ${Math.round(score)}/100`}
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-500 mt-0.5">{cfg.description}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{t(cfg.hintKey)}</p>
           </div>
         </div>
 
@@ -297,6 +309,7 @@ function ConfidenceExplainability({
 }
 
 function LedgerEvidenceChain({ runId }: { runId: string }) {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR(
     ['ledger-events', runId],
     () => ledgerApi.listEvents(runId, { limit: 8 }),
@@ -305,17 +318,17 @@ function LedgerEvidenceChain({ runId }: { runId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-gray-400">Investigation Ledger evidence chain</p>
+        <p className="text-xs font-medium text-gray-400">{t('alertDetail.ledgerChain')}</p>
         <Link
           href={`/investigations/${runId}`}
           className="text-xs text-blue-400 hover:text-blue-300"
         >
-          Open full ledger →
+          Open full ledger <DirArrow way="forward" />
         </Link>
       </div>
 
       {isLoading && (
-        <p className="text-xs text-gray-600">Loading evidence chain…</p>
+        <p className="text-xs text-gray-600">{t('alertDetail.loadingEvidence')}</p>
       )}
 
       {error && !data && (
@@ -372,6 +385,7 @@ function AIInvestigation({
   alertTitle?: string;
   alertSeverity?: Alert['severity'];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -422,12 +436,8 @@ function AIInvestigation({
 
   return (
     <div className="py-6">
-      <p className="text-sm text-gray-400 mb-1">Agent investigation</p>
-      <p className="text-xs text-gray-600 mb-4">
-        Promotes this alert to a case and runs the agent against it. Every prompt, tool call and
-        piece of cited evidence is written to that case&apos;s ledger, where the run can be replayed
-        step by step. You&apos;ll be taken to the case when it starts.
-      </p>
+      <p className="text-sm text-gray-400 mb-1">{t('alertDetail.agentInvestigation')}</p>
+      <p className="text-xs text-gray-600 mb-4">{t('alertDetail.agentInvestigationHint')}</p>
 
       {error && (
         <div className="mb-4 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-300">
@@ -443,10 +453,10 @@ function AIInvestigation({
         {isRunning ? (
           <span className="flex items-center gap-2">
             <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            Starting investigation...
+            {t('alertDetail.startingInvestigation')}
           </span>
         ) : (
-          'Start AI investigation'
+          t('alertDetail.startInvestigation')
         )}
       </button>
     </div>
@@ -470,42 +480,53 @@ function AIInvestigation({
 
 const VERDICT_OPTIONS: Array<{
   value: AnalystVerdict;
-  label: string;
-  description: string;
+  labelKey: string;
+  hintKey: string;
   badge: string;
 }> = [
   {
     value: 'true_positive',
-    label: 'True Positive',
-    description: 'Real threat — the AI got it right or under-called it',
+    labelKey: 'alertDetail.verdictTp',
+    hintKey: 'alertDetail.verdictTpHint',
     badge: 'bg-red-500/10 text-red-300 ring-red-500/30',
   },
   {
     value: 'false_positive',
-    label: 'False Positive',
-    description: 'Not a threat — the AI over-called it',
+    labelKey: 'alertDetail.verdictFp',
+    hintKey: 'alertDetail.verdictFpHint',
     badge: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
   },
   {
     value: 'benign',
-    label: 'Benign',
-    description: 'Expected behaviour — suppress for the same signature in future',
+    labelKey: 'alertDetail.verdictBenign',
+    hintKey: 'alertDetail.verdictBenignHint',
     badge: 'bg-sky-500/10 text-sky-300 ring-sky-500/30',
   },
   {
     value: 'escalate',
-    label: 'Escalate',
-    description: 'Needs human follow-up beyond what the agent can do',
+    labelKey: 'alertDetail.verdictEscalate',
+    hintKey: 'alertDetail.verdictEscalateHint',
     badge: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
   },
 ];
 
-const VERDICT_LABEL: Record<AnalystVerdict, string> = {
-  true_positive: 'True Positive',
-  false_positive: 'False Positive',
-  benign: 'Benign',
-  escalate: 'Escalate',
-};
+function verdictLabel(
+  value: AnalystVerdict,
+  t: (key: string) => string,
+): string {
+  switch (value) {
+    case 'true_positive':
+      return t('alertDetail.verdictTp');
+    case 'false_positive':
+      return t('alertDetail.verdictFp');
+    case 'benign':
+      return t('alertDetail.verdictBenign');
+    case 'escalate':
+      return t('alertDetail.verdictEscalate');
+    default:
+      return value;
+  }
+}
 
 function AnalystOverridePanel({
   alert,
@@ -514,6 +535,7 @@ function AnalystOverridePanel({
   alert: Alert;
   onMutate: () => void;
 }) {
+  const { t } = useLocale();
   const currentDisposition = alert.disposition ?? null;
   const [verdict, setVerdict] = useState<AnalystVerdict | null>(null);
   const [reason, setReason] = useState('');
@@ -602,18 +624,17 @@ function AnalystOverridePanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-gray-300">
-            Was the AI right?
+            {t('alertDetail.wasAiRight')}
           </p>
           <p className="text-[11px] text-gray-500 mt-0.5">
-            Your correction is written to institutional memory and re-grades
-            similar past alerts.
+            {t('alertDetail.wasAiRightHint')}
           </p>
         </div>
         {currentDisposition && (
           <span className="text-[10px] uppercase tracking-wider text-gray-500 shrink-0">
-            current ·{' '}
+            {t('alertDetail.currentDisposition')}{' '}
             <span className="text-gray-300">
-              {VERDICT_LABEL[currentDisposition as AnalystVerdict] ??
+              {verdictLabel(currentDisposition as AnalystVerdict, t) ||
                 currentDisposition}
             </span>
           </span>
@@ -629,20 +650,20 @@ function AnalystOverridePanel({
               type="button"
               onClick={() => setVerdict(opt.value)}
               className={clsx(
-                'text-left p-2.5 rounded-md ring-1 transition-colors',
+                'text-start p-2.5 rounded-md ring-1 transition-colors',
                 active
                   ? `${opt.badge} ring-inset`
                   : 'bg-gray-900/40 text-gray-300 ring-gray-800 hover:bg-gray-900/80 hover:ring-gray-700',
               )}
             >
-              <div className="text-xs font-medium">{opt.label}</div>
+              <div className="text-xs font-medium">{t(opt.labelKey)}</div>
               <div
                 className={clsx(
                   'text-[10px] mt-0.5 leading-snug',
                   active ? 'opacity-90' : 'text-gray-500',
                 )}
               >
-                {opt.description}
+                {t(opt.hintKey)}
               </div>
             </button>
           );
@@ -651,7 +672,7 @@ function AnalystOverridePanel({
 
       <div>
         <label className="text-[11px] text-gray-500 block mb-1">
-          Reason (optional, surfaced in institutional memory)
+          {t('alertDetail.reasonOptional')}
         </label>
         <textarea
           value={reason}
@@ -673,7 +694,7 @@ function AnalystOverridePanel({
             : 'bg-blue-600 hover:bg-blue-500 text-white',
         )}
       >
-        {submitting ? 'Recording…' : 'Record correction'}
+        {submitting ? t('alertDetail.recording') : t('alertDetail.recordCorrection')}
       </button>
 
       {memoryKey && (
@@ -691,7 +712,7 @@ function AnalystOverridePanel({
                 {candidates.length === 1 ? '' : 's'} match this signature
               </p>
               <p className="text-[10px] text-gray-500 mt-0.5">
-                Apply &ldquo;{verdict ? VERDICT_LABEL[verdict] : ''}&rdquo; to
+                Apply &ldquo;{verdict ? verdictLabel(verdict, t) : ''}&rdquo; to
                 everything still selected.
               </p>
             </div>
@@ -748,9 +769,10 @@ function AnalystOverridePanel({
                           <span className="text-[10px] text-gray-500">
                             was{' '}
                             <span className="text-gray-300">
-                              {VERDICT_LABEL[
-                                c.current_disposition as AnalystVerdict
-                              ] ?? c.current_disposition}
+                              {verdictLabel(
+                                c.current_disposition as AnalystVerdict,
+                                t,
+                              ) || c.current_disposition}
                             </span>
                           </span>
                         </>
@@ -795,6 +817,7 @@ function AnalystOverridePanel({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function AlertDetailView({ alertId }: { alertId: string }) {
+  const { t } = useLocale();
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'raw'>('overview');
   const [status, setStatus] = useState<Alert['status']>('new');
   // Side drawer for the "Explain this alert" structured walkthrough
@@ -825,19 +848,24 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
   if (isLoading || !alert) {
     return (
       <div className="flex items-center justify-center h-64 text-gray-500 animate-pulse">
-        Loading alert...
+        {t('alertDetail.loading')}
       </div>
     );
   }
 
   const sevCfg = SEVERITY_CONFIG[alert.severity];
   const stsCfg = STATUS_CONFIG[alert.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.new;
+  const tabLabels = {
+    overview: t('alertDetail.tabOverview'),
+    timeline: t('alertDetail.tabTimeline'),
+    raw: t('alertDetail.tabRaw'),
+  } as const;
 
   return (
     <div className="space-y-5 max-w-6xl">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-gray-500">
-        <Link href="/alerts" className="hover:text-gray-300">Alerts</Link>
+        <Link href="/alerts" className="hover:text-gray-300">{t('alerts.title')}</Link>
         <span>›</span>
         <span className="text-gray-300">{alert.id}</span>
       </div>
@@ -848,10 +876,10 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
           <div className="flex items-center gap-3 mb-1 flex-wrap">
             <span className={clsx('inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded ring-1 ring-inset', sevCfg.badge)}>
               <span className={clsx('w-2 h-2 rounded-full', sevCfg.dot)} />
-              {sevCfg.label}
+              {t(sevCfg.labelKey)}
             </span>
             <span className={clsx('inline-flex px-2.5 py-1 text-xs font-medium rounded ring-1 ring-inset', stsCfg.badge)}>
-              {stsCfg.label}
+              {t(stsCfg.labelKey)}
             </span>
             {alert.confidenceLabel && (
               <ConfidenceChip
@@ -862,7 +890,10 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
             {/* Omitted rather than shown as 0 when nothing scored the alert —
                 the same honesty the rail's chip already applied. */}
             {typeof alert.riskScore === 'number' && (
-              <span className="text-xs text-gray-500">Risk Score: <span className="text-white font-bold">{alert.riskScore}</span></span>
+              <span className="text-xs text-gray-500">
+                {t('alertDetail.riskScore')}{' '}
+                <span className="text-white font-bold">{alert.riskScore}</span>
+              </span>
             )}
           </div>
           <h1 className="text-lg font-semibold text-gray-100">{alert.title}</h1>
@@ -875,7 +906,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
             className="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-500"
           >
             {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-              <option key={key} value={key}>{cfg.label}</option>
+              <option key={key} value={key}>{t(cfg.labelKey)}</option>
             ))}
           </select>
           {/*
@@ -904,14 +935,14 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
               <path d="M12 2a7 7 0 0 0-4 12.74V17a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.26A7 7 0 0 0 12 2z" />
               <line x1="9" y1="22" x2="15" y2="22" />
             </svg>
-            Explain
+            {t('alertDetail.explain')}
           </button>
           <button
             type="button"
             onClick={() => setCreateCaseOpen(true)}
             className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors"
           >
-            Create Case
+            {t('alertDetail.createCase')}
           </button>
         </div>
       </div>
@@ -929,7 +960,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
                 : 'text-gray-500 border-transparent hover:text-gray-300'
             )}
           >
-            {tab}
+            {tabLabels[tab]}
           </button>
         ))}
       </div>
@@ -961,10 +992,10 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
                 iocs: alert.iocs,
                 created_at: alert.createdAt,
               }}
-              eyebrow="Ask AiSOC about this alert"
+              eyebrow={t('alertDetail.askAbout')}
             />
 
-            <Section title="Description">
+            <Section title={t('alertDetail.description')}>
               <p className="text-sm text-gray-300 leading-relaxed">{alert.description}</p>
             </Section>
 
@@ -977,18 +1008,21 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
               />
             )}
 
-            <Section title="Details">
+            <Section title={t('alertDetail.details')}>
               <div className="space-y-3">
-                <Field label="Source" value={alert.source} />
-                <Field label="Source Ref" value={alert.sourceRef || '—'} />
-                <Field label="Tenant" value={alert.tenantId} />
-                <Field label="Assignee" value={alert.assignee || <span className="text-gray-500">Unassigned</span>} />
-                <Field label="Created" value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                <Field label={t('alertDetail.source')} value={alert.source} />
+                <Field label={t('alertDetail.sourceRef')} value={alert.sourceRef || '—'} />
+                <Field label={t('alertDetail.tenant')} value={alert.tenantId} />
+                <Field
+                  label={t('alertDetail.assignee')}
+                  value={alert.assignee || <span className="text-gray-500">{t('alertDetail.unassigned')}</span>}
+                />
+                <Field label={t('alertDetail.created')} value={<span suppressHydrationWarning>{format(new Date(alert.createdAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
                 {alert.resolvedAt && (
-                  <Field label="Resolved" value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
+                  <Field label={t('alertDetail.resolved')} value={<span suppressHydrationWarning>{format(new Date(alert.resolvedAt), 'MMM d, yyyy HH:mm:ss')}</span>} />
                 )}
                 {alert.tags && alert.tags.length > 0 && (
-                  <Field label="Tags" value={
+                  <Field label={t('alertDetail.tags')} value={
                     <div className="flex flex-wrap gap-1">
                       {alert.tags.map((tag) => (
                         <span key={tag} className="px-2 py-0.5 bg-gray-800 text-gray-300 text-xs rounded">{tag}</span>
@@ -1001,7 +1035,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
 
             {/* MITRE ATT&CK */}
             {alert.mitreAttack && alert.mitreAttack.length > 0 && (
-              <Section title="MITRE ATT&CK">
+              <Section title={t('alertDetail.mitre')}>
                 <div className="space-y-2">
                   {alert.mitreAttack.map((m, i) => (
                     <div key={i} className="flex items-center gap-3 p-3 bg-purple-500/5 border border-purple-500/20 rounded-lg">
@@ -1018,7 +1052,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
 
             {/* IOCs */}
             {alert.iocs && alert.iocs.length > 0 && (
-              <Section title="Indicators of Compromise">
+              <Section title={t('alertDetail.iocs')}>
                 <div className="space-y-2">
                   {alert.iocs.map((ioc, i) => (
                     <IOCBadge key={i} {...ioc} />
@@ -1030,7 +1064,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
 
           {/* Right column - 1/3 */}
           <div className="space-y-4">
-            <Section title="AI Investigation">
+            <Section title={t('alertDetail.aiInvestigation')}>
               <AIInvestigation
                 alertId={alertId}
                 alertTitle={alert?.title}
@@ -1038,7 +1072,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
               />
             </Section>
 
-            <Section title="Verdict & feedback">
+            <Section title={t('alertDetail.verdictFeedback')}>
               <AnalystOverridePanel alert={alert} onMutate={mutate} />
             </Section>
           </div>
@@ -1046,7 +1080,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
       )}
 
       {activeTab === 'timeline' && (
-        <Section title="Event Timeline">
+        <Section title={t('alertDetail.eventTimeline')}>
           <div className="space-y-4">
             {[
               { time: alert.createdAt, type: 'alert_created', title: 'Alert Created', desc: `Alert ingested from ${alert.source}` },
@@ -1069,7 +1103,7 @@ export function AlertDetailView({ alertId }: { alertId: string }) {
       )}
 
       {activeTab === 'raw' && (
-        <Section title="Raw Event Data">
+        <Section title={t('alertDetail.rawEvent')}>
           {alert.wazuhLocator && Object.keys(alert.wazuhLocator).length > 0 && (
               <div className="mb-3 rounded-md border border-border bg-muted/40 p-3 text-xs">
                 <div className="mb-2 font-semibold text-foreground">

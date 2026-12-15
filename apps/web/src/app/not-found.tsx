@@ -127,7 +127,7 @@ export default function NotFoundPage() {
               className="inline-flex h-11 items-center gap-2 rounded-md bg-brand-500 px-5 text-sm font-semibold text-white shadow-[0_1px_0_rgba(255,255,255,0.18)_inset] transition-colors hover:bg-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
             >
               Back to home
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 rtl-flip" aria-hidden="true" />
             </Link>
             <Link
               href="/dashboard"
@@ -158,7 +158,7 @@ export default function NotFoundPage() {
                     <span className="flex items-center gap-2 text-sm font-semibold text-white">
                       {dest.label}
                       <ArrowRight
-                        className="h-3.5 w-3.5 text-brand-300 transition-transform group-hover:translate-x-0.5"
+                        className="h-3.5 w-3.5 text-brand-300 transition-transform group-hover:translate-x-0.5 rtl-flip"
                         aria-hidden="true"
                       />
                     </span>

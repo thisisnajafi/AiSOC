@@ -40,6 +40,8 @@ import {
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { DirArrow } from '@/components/i18n/DirArrow';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -51,7 +53,7 @@ const SEVERITY_CONFIG: Record<
   high: { label: 'HIGH', dot: 'bg-orange-500', text: 'text-orange-400', bg: 'bg-orange-500/10 border-orange-500/20' },
   medium: { label: 'MED', dot: 'bg-yellow-500', text: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/20' },
   low: { label: 'LOW', dot: 'bg-blue-500', text: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-  info: { label: 'INFO', dot: 'bg-gray-500', text: 'text-gray-400', bg: 'bg-gray-500/10 border-gray-500/20' },
+  info: { label: 'INFO', dot: 'bg-gray-500', text: 'text-fg-muted', bg: 'bg-gray-500/10 border-gray-500/20' },
 };
 
 const RISK_CONFIG = {
@@ -60,18 +62,9 @@ const RISK_CONFIG = {
   low: { dot: 'bg-blue-500', text: 'text-blue-400' },
 } as const;
 
-const OWNER_OPTIONS: { value: QueueOwner; label: string }[] = [
-  { value: 'me', label: 'Mine' },
-  { value: 'unassigned', label: 'Unassigned' },
-  { value: 'all', label: 'All' },
-];
+const OWNER_VALUES: QueueOwner[] = ['me', 'unassigned', 'all'];
 
-const PERIOD_OPTIONS: { value: QueuePeriod; label: string }[] = [
-  { value: '24h', label: '24h' },
-  { value: '7d', label: '7d' },
-  { value: '30d', label: '30d' },
-  { value: 'all', label: 'All' },
-];
+const PERIOD_VALUES: QueuePeriod[] = ['24h', '7d', '30d', 'all'];
 
 // Snooze presets cover the realistic "I'll get back to this" windows an analyst
 // uses during triage. Longer windows (days/weeks) should go through a proper
@@ -168,41 +161,47 @@ function OwnerToggle({
   counts: QueueResponse['counts'] | null;
   onChange: (next: QueueOwner) => void;
 }) {
+  const { t } = useLocale();
+  const labels: Record<QueueOwner, string> = {
+    me: t('queue.mine'),
+    unassigned: t('queue.unassigned'),
+    all: t('queue.all'),
+  };
   return (
     <div
       role="tablist"
-      aria-label="Queue owner filter"
-      className="inline-flex items-center bg-gray-900/60 border border-gray-800/60 rounded-lg p-0.5"
+      aria-label={t('queue.ownerFilterAria')}
+      className="inline-flex items-center bg-surface-card border border-surface-border rounded-lg p-0.5"
     >
-      {OWNER_OPTIONS.map((opt) => {
-        const active = value === opt.value;
+      {OWNER_VALUES.map((optValue) => {
+        const active = value === optValue;
         const count =
           counts == null
             ? null
-            : opt.value === 'me'
+            : optValue === 'me'
               ? counts.mine
-              : opt.value === 'unassigned'
+              : optValue === 'unassigned'
                 ? counts.unassigned
                 : counts.all;
         return (
           <button
-            key={opt.value}
+            key={optValue}
             type="button"
             role="tab"
             aria-selected={active}
-            onClick={() => onChange(opt.value)}
+            onClick={() => onChange(optValue)}
             className={clsx(
               'text-xs px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5',
-              active ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200',
+              active ? 'bg-blue-600 text-white' : 'text-fg-muted hover:text-fg-primary',
             )}
           >
-            {opt.label}
+            {labels[optValue]}
             {count != null && (
               <span
                 aria-live="polite"
                 className={clsx(
                   'text-[10px] font-mono px-1.5 py-px rounded-full',
-                  active ? 'bg-white/15 text-white' : 'bg-gray-800 text-gray-400',
+                  active ? 'bg-white/15 text-white' : 'bg-surface-hover text-fg-muted',
                 )}
               >
                 {count > 99 ? '99+' : count}
@@ -222,22 +221,23 @@ function PeriodFilter({
   value: QueuePeriod;
   onChange: (next: QueuePeriod) => void;
 }) {
+  const { t } = useLocale();
   return (
-    <div className="inline-flex items-center bg-gray-900/40 border border-gray-800/60 rounded-lg p-0.5">
-      {PERIOD_OPTIONS.map((opt) => (
+    <div className="inline-flex items-center bg-surface-card border border-surface-border rounded-lg p-0.5">
+      {PERIOD_VALUES.map((optValue) => (
         <button
-          key={opt.value}
+          key={optValue}
           type="button"
-          onClick={() => onChange(opt.value)}
-          aria-pressed={value === opt.value}
+          onClick={() => onChange(optValue)}
+          aria-pressed={value === optValue}
           className={clsx(
             'text-xs px-2.5 py-1 rounded-md transition-colors',
-            value === opt.value
-              ? 'bg-gray-700 text-gray-100'
-              : 'text-gray-500 hover:text-gray-300',
+            value === optValue
+              ? 'bg-surface-subtle text-fg-primary'
+              : 'text-fg-muted hover:text-fg-secondary',
           )}
         >
-          {opt.label}
+          {optValue === 'all' ? t('queue.all') : optValue}
         </button>
       ))}
     </div>
@@ -251,6 +251,7 @@ function SlaCountdown({
   item: QueueItem;
   generatedAt: string;
 }) {
+  const { t, locale } = useLocale();
   // Re-evaluate on every render — the parent ticks once per second via
   // `useSecondTick`, so this picks up wall-clock drift automatically.
   const remaining = computeRemainingSeconds(item, generatedAt);
@@ -267,7 +268,9 @@ function SlaCountdown({
         'inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border',
         cls,
       )}
-      title={`SLA due ${new Date(item.sla_due_at).toLocaleString()}`}
+      title={t('queue.slaDueTitle', {
+        when: new Date(item.sla_due_at).toLocaleString(locale),
+      })}
       // Help screen readers read this as a live timer.
       aria-live="off"
     >
@@ -280,30 +283,35 @@ function SlaCountdown({
 }
 
 function SuggestedActionBadge({ item }: { item: QueueItem }) {
+  const { t } = useLocale();
   if (!item.suggested_action) return null;
   const cfg = RISK_CONFIG[item.suggested_action.risk];
   return (
     <span
-      className="inline-flex items-center gap-1 text-[10px] text-gray-400 bg-gray-800/60 border border-gray-700/60 px-1.5 py-0.5 rounded"
-      title={`Suggested next action (risk: ${item.suggested_action.risk})`}
+      className="inline-flex items-center gap-1 text-[10px] text-fg-muted bg-gray-800/60 border border-surface-border/60 px-1.5 py-0.5 rounded"
+      title={t('queue.suggestedActionTitle', { risk: item.suggested_action.risk })}
     >
       <span className={clsx('w-1.5 h-1.5 rounded-full', cfg.dot)} aria-hidden />
-      <span className="truncate max-w-[14rem]">→ {item.suggested_action.action}</span>
+      <span className="truncate max-w-[14rem]">
+        <DirArrow way="forward" className="me-0.5" />
+        {item.suggested_action.action}
+      </span>
     </span>
   );
 }
 
 function BucketBadge({ bucket }: { bucket: 'mine' | 'unassigned' }) {
+  const { t } = useLocale();
   if (bucket === 'mine') {
     return (
       <span className="text-[10px] font-medium text-blue-300 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded">
-        Mine
+        {t('queue.mine')}
       </span>
     );
   }
   return (
-    <span className="text-[10px] font-medium text-gray-400 bg-gray-700/40 border border-gray-700/60 px-1.5 py-0.5 rounded">
-      Unassigned
+    <span className="text-[10px] font-medium text-fg-muted bg-gray-700/40 border border-surface-border/60 px-1.5 py-0.5 rounded">
+      {t('queue.unassigned')}
     </span>
   );
 }
@@ -331,6 +339,7 @@ function QueueRowActions({
     if (detailsRef.current) detailsRef.current.open = false;
   };
 
+  const { t } = useLocale();
   const claimable = !isMine && !item.assigned_to_id;
   const releasable = isMine;
 
@@ -347,7 +356,7 @@ function QueueRowActions({
           disabled={busyAction === 'claim'}
           className="text-[11px] font-medium px-2 py-1 rounded border border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 hover:border-blue-500/60 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {busyAction === 'claim' ? 'Claiming…' : 'Claim'}
+          {busyAction === 'claim' ? t('queue.claiming') : t('queue.claim')}
         </button>
       )}
 
@@ -360,9 +369,9 @@ function QueueRowActions({
             onRelease(item.id);
           }}
           disabled={busyAction === 'release'}
-          className="text-[11px] font-medium px-2 py-1 rounded border border-gray-700/60 text-gray-300 hover:bg-gray-800/60 hover:border-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="text-[11px] font-medium px-2 py-1 rounded border border-surface-border/60 text-fg-secondary hover:bg-surface-hover/60 hover:border-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {busyAction === 'release' ? 'Releasing…' : 'Release'}
+          {busyAction === 'release' ? t('queue.releasing') : t('queue.release')}
         </button>
       )}
 
@@ -374,21 +383,21 @@ function QueueRowActions({
             // we stop propagation only and let the native disclosure run.
             e.stopPropagation();
           }}
-          className="list-none cursor-pointer text-[11px] font-medium px-2 py-1 rounded border border-gray-700/60 text-gray-300 hover:bg-gray-800/60 hover:border-gray-600 transition-colors select-none"
-          aria-label="Snooze options"
+          className="list-none cursor-pointer text-[11px] font-medium px-2 py-1 rounded border border-surface-border/60 text-fg-secondary hover:bg-surface-hover/60 hover:border-gray-600 transition-colors select-none"
+          aria-label={t('queue.snoozeOptionsAria')}
         >
-          {busyAction === 'snooze' ? 'Snoozing…' : 'Snooze'}
+          {busyAction === 'snooze' ? t('queue.snoozing') : t('queue.snooze')}
         </summary>
         <div
           role="menu"
-          className="absolute right-0 top-full mt-1 z-20 flex flex-col bg-gray-900 border border-gray-800 rounded-lg shadow-xl p-1 min-w-[8rem]"
+          className="absolute end-0 top-full mt-1 z-20 flex flex-col bg-surface-card border border-surface-border rounded-lg shadow-xl p-1 min-w-[8rem]"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
           }}
         >
-          <span className="text-[10px] uppercase tracking-wider text-gray-500 px-2 py-1">
-            Snooze for
+          <span className="text-[10px] uppercase tracking-wider text-fg-muted px-2 py-1">
+            {t('queue.snoozeFor')}
           </span>
           {SNOOZE_PRESETS.map((preset) => (
             <button
@@ -399,7 +408,7 @@ function QueueRowActions({
                 onSnooze(item.id, preset.minutes);
                 closeSnoozeMenu();
               }}
-              className="text-left text-xs px-2 py-1 rounded text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+              className="text-left text-xs px-2 py-1 rounded text-fg-secondary hover:bg-surface-hover hover:text-fg-primary transition-colors"
             >
               {preset.label}
             </button>
@@ -421,6 +430,7 @@ interface QueueRowProps {
 }
 
 function QueueRow({ item, generatedAt, isMine, busyAction, onClaim, onRelease, onSnooze }: QueueRowProps) {
+  const { t } = useLocale();
   const remaining = computeRemainingSeconds(item, generatedAt);
   const breached = remaining < 0;
 
@@ -428,12 +438,12 @@ function QueueRow({ item, generatedAt, isMine, busyAction, onClaim, onRelease, o
     <Link
       href={`/alerts/${item.id}`}
       className={clsx(
-        'group flex items-start gap-3 px-4 py-3 border-b border-gray-800/40 last:border-0 transition-colors',
+        'group flex items-start gap-3 px-4 py-3 border-b border-surface-border/40 last:border-0 transition-colors',
         breached
-          ? 'bg-red-950/20 hover:bg-red-950/30 border-l-2 border-l-red-500/60'
-          : 'hover:bg-gray-800/30',
+          ? 'bg-red-950/20 hover:bg-red-950/30 border-s-2 border-s-red-500/60'
+          : 'hover:bg-surface-hover/30',
       )}
-      aria-label={`Investigate ${item.title}`}
+      aria-label={t('queue.investigateAria', { title: item.title })}
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -443,20 +453,20 @@ function QueueRow({ item, generatedAt, isMine, busyAction, onClaim, onRelease, o
           {item.case_id && (
             <span
               className="text-[10px] text-violet-300 bg-violet-500/10 border border-violet-500/20 px-1.5 py-0.5 rounded"
-              title="Already linked to a case"
+              title={t('queue.inCaseTitle')}
             >
-              In case
+              {t('queue.inCase')}
             </span>
           )}
         </div>
 
-        <p className="text-sm text-gray-200 mt-1 truncate group-hover:text-white">
+        <p className="text-sm text-fg-primary mt-1 truncate group-hover:text-fg-primary">
           {item.title}
         </p>
 
-        <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-500 flex-wrap">
+        <div className="flex items-center gap-2 mt-1 text-[11px] text-fg-muted flex-wrap">
           {item.asset && (
-            <span className="font-mono text-gray-400" title={item.asset.kind}>
+            <span className="font-mono text-fg-muted" title={item.asset.kind}>
               {item.asset.label ?? item.asset.value}
             </span>
           )}
@@ -473,7 +483,7 @@ function QueueRow({ item, generatedAt, isMine, busyAction, onClaim, onRelease, o
             </>
           )}
           <span className="text-gray-700">·</span>
-          <span>{formatRemaining(item.age_seconds)} old</span>
+          <span>{t('queue.ageOld', { age: formatRemaining(item.age_seconds) })}</span>
           {item.suggested_action && (
             <>
               <span className="text-gray-700">·</span>
@@ -497,7 +507,7 @@ function QueueRow({ item, generatedAt, isMine, busyAction, onClaim, onRelease, o
 
 function QueueSkeleton() {
   return (
-    <div className="border border-gray-800/60 rounded-xl divide-y divide-gray-800/40 overflow-hidden">
+    <div className="border border-surface-border rounded-xl divide-y divide-gray-800/40 overflow-hidden">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex items-start gap-3 px-4 py-3">
           <div className="flex-1 min-w-0 space-y-2">
@@ -522,6 +532,7 @@ function QueueSkeleton() {
 // ─── Main View ────────────────────────────────────────────────────────────────
 
 export function QueueView() {
+  const { t } = useLocale();
   const [owner, setOwner] = useState<QueueOwner>('me');
   const [period, setPeriod] = useState<QueuePeriod>('all');
   const [page, setPage] = useState(1);
@@ -564,7 +575,7 @@ export function QueueView() {
       setBusy(alertId, 'claim');
       try {
         await queueApi.claim(alertId);
-        toast.success('Claimed — this alert is yours');
+        toast.success(t('queue.claimedToast'));
         await mutate();
       } catch (err) {
         // Backend returns 409 if a teammate beat us to it. We surface that
@@ -572,17 +583,17 @@ export function QueueView() {
         // failure mode and an analyst needs to know the row is no longer free.
         const message =
           err instanceof Error && err.message.toLowerCase().includes('409')
-            ? 'Another responder claimed this alert first'
+            ? t('queue.claimConflictToast')
             : err instanceof Error
               ? err.message
-              : 'Failed to claim alert';
+              : t('queue.claimFailedToast');
         toast.error(message);
         await mutate();
       } finally {
         setBusy(alertId, null);
       }
     },
-    [mutate, setBusy],
+    [mutate, setBusy, t],
   );
 
   const handleRelease = useCallback(
@@ -590,16 +601,16 @@ export function QueueView() {
       setBusy(alertId, 'release');
       try {
         await queueApi.assign(alertId, null);
-        toast.success('Released back to the unassigned pool');
+        toast.success(t('queue.releasedToast'));
         await mutate();
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to release alert';
+        const message = err instanceof Error ? err.message : t('queue.releaseFailedToast');
         toast.error(message);
       } finally {
         setBusy(alertId, null);
       }
     },
-    [mutate, setBusy],
+    [mutate, setBusy, t],
   );
 
   const handleSnooze = useCallback(
@@ -607,16 +618,17 @@ export function QueueView() {
       setBusy(alertId, 'snooze');
       try {
         await queueApi.snooze(alertId, { duration_minutes: minutes });
-        toast.success(`Snoozed for ${minutes < 60 ? `${minutes}m` : `${minutes / 60}h`}`);
+        const duration = minutes < 60 ? `${minutes}m` : `${minutes / 60}h`;
+        toast.success(t('queue.snoozedToast', { duration }));
         await mutate();
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to snooze alert';
+        const message = err instanceof Error ? err.message : t('queue.snoozeFailedToast');
         toast.error(message);
       } finally {
         setBusy(alertId, null);
       }
     },
-    [mutate, setBusy],
+    [mutate, setBusy, t],
   );
 
   const counts = data?.counts ?? null;
@@ -660,8 +672,8 @@ export function QueueView() {
 
       {error && (
         <ErrorState
-          title="Couldn't load the queue"
-          description="The backend didn't return queue data. Try again, or check the API logs if this keeps happening."
+          title={t('queue.loadFailed')}
+          description={t('queue.loadFailedHint')}
           error={error}
           onRetry={() => mutate()}
         />
@@ -672,23 +684,23 @@ export function QueueView() {
           icon={EmptyStateIcons.alert}
           title={
             owner === 'me'
-              ? 'Nothing in your queue'
+              ? t('queue.emptyMineTitle')
               : owner === 'unassigned'
-                ? 'Nothing waiting to be claimed'
-                : 'Queue is clear'
+                ? t('queue.emptyUnassignedTitle')
+                : t('queue.emptyAllTitle')
           }
           description={
             owner === 'me'
-              ? "Your team is on top of it. Switch to Unassigned to pick something up, or All to see the broader queue."
+              ? t('queue.emptyMineHint')
               : owner === 'unassigned'
-                ? 'Every alert is assigned. Switch to Mine to keep working through your queue.'
-                : 'No alerts inside the current period. Widen the period filter to see older work.'
+                ? t('queue.emptyUnassignedHint')
+                : t('queue.emptyAllHint')
           }
         />
       )}
 
       {!error && items.length > 0 && (
-        <div className="border border-gray-800/60 rounded-xl divide-y divide-gray-800/40 overflow-hidden bg-gray-950/40">
+        <div className="border border-surface-border rounded-xl divide-y divide-gray-800/40 overflow-hidden bg-gray-950/40">
           {items.map((item) => (
             <QueueRow
               key={item.id}
@@ -732,12 +744,13 @@ function Header({
   onOwnerChange: (next: QueueOwner) => void;
   onPeriodChange: (next: QueuePeriod) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="flex items-end justify-between flex-wrap gap-3">
       <div>
-        <h1 className="text-xl font-semibold text-gray-100">Investigation Queue</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Ranked by SLA pressure and severity — your next move, top of the list.
+        <h1 className="text-xl font-semibold text-fg-primary">{t('queue.title')}</h1>
+        <p className="text-sm text-fg-muted mt-0.5">
+          {t('queue.subtitle')}
         </p>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
@@ -761,32 +774,33 @@ function Pagination({
   pageSize: number;
   onChange: (page: number) => void;
 }) {
+  const { t } = useLocale();
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
   return (
-    <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+    <div className="flex items-center justify-between text-xs text-fg-muted px-1">
       <span>
-        Showing {start}–{end} of {total}
+        {t('queue.showing', { start, end, total })}
       </span>
       <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onChange(Math.max(1, page - 1))}
           disabled={page <= 1}
-          className="px-2 py-1 rounded border border-gray-800 text-gray-400 hover:bg-gray-800/60 hover:text-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-2 py-1 rounded border border-surface-border text-fg-muted hover:bg-surface-hover/60 hover:text-fg-primary disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          ← Prev
+          {t('queue.prev')}
         </button>
-        <span className="px-2 text-gray-500">
-          Page {page} / {totalPages}
+        <span className="px-2 text-fg-muted">
+          {t('queue.pageOf', { page, totalPages })}
         </span>
         <button
           type="button"
           onClick={() => onChange(Math.min(totalPages, page + 1))}
           disabled={page >= totalPages}
-          className="px-2 py-1 rounded border border-gray-800 text-gray-400 hover:bg-gray-800/60 hover:text-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-2 py-1 rounded border border-surface-border text-fg-muted hover:bg-surface-hover/60 hover:text-fg-primary disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next →
+          {t('queue.next')}
         </button>
       </div>
     </div>

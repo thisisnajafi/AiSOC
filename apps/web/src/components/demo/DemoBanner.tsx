@@ -14,6 +14,8 @@
 
 import { isDemoMode, demoBannerMessage } from '@/lib/demoMode';
 import { docs } from '@/lib/docs';
+import { useSidebarChrome } from '@/components/layout/SidebarChrome';
+import { clsx } from 'clsx';
 
 interface DemoBannerProps {
   /**
@@ -26,21 +28,23 @@ interface DemoBannerProps {
 }
 
 export function DemoBanner({ demoMode }: DemoBannerProps = {}) {
+  const { topBarStartClass } = useSidebarChrome();
   if (!(demoMode ?? isDemoMode())) return null;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="
-        fixed top-0 left-60 right-0 z-50
-        flex items-center justify-center gap-3
-        h-9 px-4
-        text-xs font-medium
-        bg-amber-500/15
-        text-amber-200
-        border-b border-amber-500/30
-      "
+      className={clsx(
+        'fixed top-0 start-0 end-0 z-50',
+        topBarStartClass,
+        'flex items-center justify-center gap-3',
+        'h-9 px-4',
+        'text-xs font-medium',
+        'bg-amber-500/15',
+        'text-amber-200',
+        'border-b border-amber-500/30',
+      )}
     >
       <span>{demoBannerMessage()}</span>
       <span aria-hidden="true" className="text-amber-500/60">

@@ -37,15 +37,24 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { translate } from '@/lib/i18n';
 
 /** Poll while a run is moving. Stops as soon as it reaches a terminal state. */
 const POLL_MS = 3000;
 
-function pct(value: number | null | undefined): string {
+type TFn = (key: string, values?: Record<string, string | number>) => string;
+
+function pct(
+  value: number | null | undefined,
+  t: TFn = (key, values) => translate('en', key, values),
+): string {
   // "not measured" rather than "0%". A rate with no denominator and a rate
   // that genuinely is zero are different facts, and only one of them is a
   // statement about the agent.
-  return value === null || value === undefined ? 'not measured' : `${(value * 100).toFixed(1)}%`;
+  return value === null || value === undefined
+    ? t('evaluate.notMeasured')
+    : `${(value * 100).toFixed(1)}%`;
 }
 
 function when(value: string | null): string {
@@ -117,6 +126,7 @@ function StartPanel({
   connectors: Connector[];
   onStarted: (id: string) => void;
 }) {
+  const { t } = useLocale();
   const replayable = useMemo(() => {
     // `Connector.type` is the wire field the list route returns; the
     // capabilities route speaks `connector_type`. They are the same value
@@ -148,27 +158,24 @@ function StartPanel({
       });
       onStarted(run.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start the evaluation.');
+      setError(err instanceof Error ? err.message : t('evaluate.startFailed'));
     } finally {
       setSubmitting(false);
     }
-  }, [connectorId, days, onStarted]);
+  }, [connectorId, days, onStarted, t]);
 
   if (replayable.length === 0) {
+    const labels = (capabilities?.connectors ?? []).map((c) => c.label).join(', ');
     return (
       <EmptyState
-        title="No connected source can be replayed yet"
-        description={
-          'Replay reads the findings your analysts already closed. It needs a connected ' +
-          (capabilities?.connectors ?? []).map((c) => c.label).join(', ') +
-          ' instance. Connect one, then come back.'
-        }
+        title={t('evaluate.noSourceTitle')}
+        description={t('evaluate.noSourceHint', { labels })}
         action={
           <a
             href="/connectors"
             className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white"
           >
-            Connect a source
+            {t('evaluate.connectSource')}
           </a>
         }
       />
@@ -177,16 +184,12 @@ function StartPanel({
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-      <h2 className="text-sm font-semibold text-slate-200">Run an evaluation</h2>
-      <p className="mt-1 max-w-3xl text-sm text-slate-400">
-        AiSOC reads the findings your analysts closed in this window, replays them through the
-        same triage path production runs, and grades the result against the labels they chose.
-        Nothing is written back to your SIEM and no alert, memory or action is created.
-      </p>
+      <h2 className="text-sm font-semibold text-slate-200">{t('evaluate.runTitle')}</h2>
+      <p className="mt-1 max-w-3xl text-sm text-slate-400">{t('evaluate.runHint')}</p>
 
       <div className="mt-4 flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-xs text-slate-400">
-          Source
+          {t('evaluate.source')}
           <select
             className="min-w-[16rem] rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
             value={connectorId}
@@ -201,7 +204,7 @@ function StartPanel({
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-slate-400">
-          Window
+          {t('evaluate.window')}
           <select
             className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
             value={days}
@@ -209,7 +212,7 @@ function StartPanel({
           >
             {[30, 60, 90, 180, 365].map((option) => (
               <option key={option} value={option}>
-                Last {option} days
+                {t('evaluate.lastDays', { days: option })}
               </option>
             ))}
           </select>
@@ -221,16 +224,16 @@ function StartPanel({
           disabled={submitting || !connectorId}
           className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
-          {submitting ? 'Starting...' : 'Evaluate on my history'}
+          {submitting ? t('evaluate.starting') : t('evaluate.startCta')}
         </button>
       </div>
 
       {capabilities ? (
         <p className="mt-3 text-xs text-slate-500">
-          The earlier {Math.round(capabilities.default_train_fraction * 100)}% of the window fixes
-          what the agent is allowed to know; only the later period is graded. A headline accuracy
-          is printed only when that period holds at least {capabilities.min_malicious_for_headline}{' '}
-          confirmed-malicious cases.
+          {t('evaluate.capabilitiesHint', {
+            trainPct: Math.round(capabilities.default_train_fraction * 100),
+            minMalicious: capabilities.min_malicious_for_headline,
+          })}
         </p>
       ) : null}
 
@@ -244,24 +247,35 @@ function StartPanel({
 // ───────────────────────────────────────────────────────────────────────────
 
 function Headline({ run }: { run: ReplayEvaluationDetail }) {
+  const { t } = useLocale();
   const withheld = run.headline_accuracy === null;
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
       <div className="grid gap-4 sm:grid-cols-3">
         <Figure
-          label="Recall on malicious"
-          value={pct(run.malicious_recall)}
-          over={`over ${run.malicious_support} confirmed-malicious case${run.malicious_support === 1 ? '' : 's'}`}
+          label={t('evaluate.recallMalicious')}
+          value={pct(run.malicious_recall, t)}
+          over={t('evaluate.overMalicious', {
+            n: run.malicious_support,
+            plural: run.malicious_support === 1 ? '' : 's',
+          })}
         />
         <Figure
-          label="Headline accuracy"
-          value={withheld ? 'withheld' : pct(run.headline_accuracy)}
-          over={withheld ? 'see the reason below' : `over ${run.graded} answered decisions`}
+          label={t('evaluate.headlineAccuracy')}
+          value={withheld ? t('evaluate.withheld') : pct(run.headline_accuracy, t)}
+          over={
+            withheld
+              ? t('evaluate.seeReason')
+              : t('evaluate.overAnswered', { n: run.graded })
+          }
         />
         <Figure
-          label="History read"
+          label={t('evaluate.historyRead')}
           value={String(run.findings_read)}
-          over={`${run.findings_labelled} carried an analyst label, ${run.decisions_recorded} replayed`}
+          over={t('evaluate.historyOver', {
+            labelled: run.findings_labelled,
+            replayed: run.decisions_recorded,
+          })}
         />
       </div>
 
@@ -283,6 +297,7 @@ function Headline({ run }: { run: ReplayEvaluationDetail }) {
  * needs that on the same screen.
  */
 function MethodPanel({ run }: { run: ReplayEvaluationDetail }) {
+  const { t } = useLocale();
   const method = (run.method ?? {}) as Record<string, any>;
   const split = (method.split ?? {}) as Record<string, any>;
   const frozen = (method.frozen_context ?? {}) as Record<string, any>;
@@ -292,43 +307,52 @@ function MethodPanel({ run }: { run: ReplayEvaluationDetail }) {
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-      <h3 className="text-sm font-semibold text-slate-200">Method and sample sizes</h3>
+      <h3 className="text-sm font-semibold text-slate-200">{t('evaluate.methodTitle')}</h3>
 
       <dl className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Source</dt>
+          <dt className="text-slate-400">{t('evaluate.methodSource')}</dt>
           <dd className="text-slate-200">{run.vendor}</dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Window</dt>
+          <dt className="text-slate-400">{t('evaluate.methodWindow')}</dt>
           <dd className="text-slate-200">{windowLabel(run)}</dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Split</dt>
+          <dt className="text-slate-400">{t('evaluate.methodSplit')}</dt>
           <dd className="text-slate-200">
-            {split.train_findings ?? 0} train / {split.test_findings ?? 0} graded, cut at{' '}
-            {when(split.split_at ?? null)}
+            {t('evaluate.splitDetail', {
+              train: split.train_findings ?? 0,
+              test: split.test_findings ?? 0,
+              when: when(split.split_at ?? null),
+            })}
           </dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Confidence intervals</dt>
+          <dt className="text-slate-400">{t('evaluate.confidenceIntervals')}</dt>
           <dd className="text-slate-200">
-            bootstrap, {run.bootstrap_resamples} resamples, seed {run.bootstrap_seed}
+            {t('evaluate.bootstrapDetail', {
+              resamples: run.bootstrap_resamples,
+              seed: run.bootstrap_seed,
+            })}
           </dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Frozen context</dt>
+          <dt className="text-slate-400">{t('evaluate.frozenContext')}</dt>
           <dd className="text-slate-200">
-            {frozen.statements_frozen ?? 0} statements, {frozen.priors_frozen ?? 0} priors
+            {t('evaluate.frozenDetail', {
+              statements: frozen.statements_frozen ?? 0,
+              priors: frozen.priors_frozen ?? 0,
+            })}
             {frozen.statements_dropped_after_split
-              ? `, ${frozen.statements_dropped_after_split} dropped as later than the split`
+              ? t('evaluate.frozenDropped', { n: frozen.statements_dropped_after_split })
               : ''}
           </dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-slate-800 py-1">
-          <dt className="text-slate-400">Writes suppressed</dt>
+          <dt className="text-slate-400">{t('evaluate.writesSuppressed')}</dt>
           <dd className="text-slate-200">
-            {attempted} attempted, 0 performed
+            {t('evaluate.writesDetail', { attempted })}
           </dd>
         </div>
       </dl>
@@ -336,7 +360,7 @@ function MethodPanel({ run }: { run: ReplayEvaluationDetail }) {
       {limits.length > 0 ? (
         <div className="mt-4">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            What a replayed finding does not carry
+            {t('evaluate.envelopeLimits')}
           </h4>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-400">
             {limits.map((limit) => (
@@ -350,16 +374,17 @@ function MethodPanel({ run }: { run: ReplayEvaluationDetail }) {
 }
 
 function ExportBar({ id }: { id: string }) {
+  const { t } = useLocale();
   const formats: Array<{ format: ReplayExportFormat; label: string }> = [
-    { format: 'markdown', label: 'Markdown' },
-    { format: 'json', label: 'JSON' },
-    { format: 'pdf', label: 'PDF' },
+    { format: 'markdown', label: t('evaluate.exportMarkdown') },
+    { format: 'json', label: t('evaluate.exportJson') },
+    { format: 'pdf', label: t('evaluate.exportPdf') },
   ];
   const [excludeLatency, setExcludeLatency] = useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className="text-xs uppercase tracking-wide text-slate-400">Export</span>
+      <span className="text-xs uppercase tracking-wide text-slate-400">{t('evaluate.export')}</span>
       {formats.map(({ format, label }) => (
         <a
           key={format}
@@ -375,29 +400,26 @@ function ExportBar({ id }: { id: string }) {
           checked={excludeLatency}
           onChange={(event) => setExcludeLatency(event.target.checked)}
         />
-        Exclude wall-clock latency, so two runs over one window compare cleanly
+        {t('evaluate.excludeLatency')}
       </label>
     </div>
   );
 }
 
 function ReportPanel({ run }: { run: ReplayEvaluationDetail }) {
+  const { t } = useLocale();
   if (run.status === 'failed') {
     return (
       <ErrorState
-        title="This evaluation did not complete"
-        description={
-          run.error ??
-          'No reason was recorded. Nothing was measured, so no report was produced.'
-        }
+        title={t('evaluate.failedTitle')}
+        description={run.error ?? t('evaluate.failedNoReason')}
       />
     );
   }
   if (run.status !== 'completed') {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-400">
-        This evaluation is {run.status}. Replaying a window of findings through triage takes a
-        few minutes; the report appears here when it finishes.
+        {t('evaluate.inProgress', { status: run.status })}
       </div>
     );
   }
@@ -408,7 +430,7 @@ function ReportPanel({ run }: { run: ReplayEvaluationDetail }) {
       <MethodPanel run={run} />
       <ExportBar id={run.id} />
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="text-sm font-semibold text-slate-200">Full report</h3>
+        <h3 className="text-sm font-semibold text-slate-200">{t('evaluate.fullReport')}</h3>
         {/*
           Rendered as preformatted text rather than through a Markdown
           renderer. The report embeds connector-supplied values and model
@@ -429,6 +451,7 @@ function ReportPanel({ run }: { run: ReplayEvaluationDetail }) {
 // ───────────────────────────────────────────────────────────────────────────
 
 export function ReplayEvaluationView() {
+  const { t } = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
 
   const { data: capabilities } = useSWR('replay-capabilities', () =>
@@ -473,24 +496,20 @@ export function ReplayEvaluationView() {
   return (
     <div className="space-y-6 p-6">
       <header>
-        <h1 className="text-xl font-semibold text-slate-100">Evaluate on your history</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">
-          Measure AiSOC triage against your own analysts&apos; past decisions, on your own data,
-          before trusting it. Every rate below travels with the number of cases it was computed
-          over.
-        </p>
+        <h1 className="text-xl font-semibold text-slate-100">{t('evaluate.title')}</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-400">{t('evaluate.subtitle')}</p>
       </header>
 
       <StartPanel capabilities={capabilities} connectors={connectors} onStarted={onStarted} />
 
       {runsError ? (
-        <ErrorState title="Could not load past evaluations" error={runsError} />
+        <ErrorState title={t('evaluate.loadFailed')} error={runsError} />
       ) : null}
 
       {!runsError && !isLoading && (runs?.length ?? 0) === 0 ? (
         <EmptyState
-          title="No evaluation has been run yet"
-          description="Start one above. It reads only findings your analysts already closed, and writes nothing back."
+          title={t('evaluate.emptyTitle')}
+          description={t('evaluate.emptyHint')}
         />
       ) : null}
 
@@ -498,7 +517,7 @@ export function ReplayEvaluationView() {
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
           <aside className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Evaluations
+              {t('evaluate.evaluations')}
             </h2>
             {runs?.map((run) => (
               <button
@@ -506,7 +525,7 @@ export function ReplayEvaluationView() {
                 type="button"
                 onClick={() => setSelected(run.id)}
                 className={clsx(
-                  'w-full rounded-lg border p-3 text-left',
+                  'w-full rounded-lg border p-3 text-start',
                   run.id === activeId
                     ? 'border-sky-500/50 bg-sky-500/10'
                     : 'border-slate-800 bg-slate-900/40 hover:border-slate-700',
@@ -519,7 +538,10 @@ export function ReplayEvaluationView() {
                 <div className="mt-1 text-xs text-slate-400">{windowLabel(run)}</div>
                 <div className="mt-1 text-xs text-slate-500">
                   {run.status === 'completed'
-                    ? `${run.graded} graded, ${run.malicious_support} malicious`
+                    ? t('evaluate.gradedSummary', {
+                        graded: run.graded,
+                        malicious: run.malicious_support,
+                      })
                     : when(run.created_at)}
                 </div>
               </button>

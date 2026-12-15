@@ -21,6 +21,7 @@ import {
   type PipelineHealth as PipelineHealthData,
   type PipelineStage,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Status = PipelineStage['status'];
 
@@ -52,40 +53,40 @@ function statusStyles(status: Status) {
   switch (status) {
     case 'green':
       return {
-        dot: 'bg-green-500',
-        ring: 'ring-green-500/30',
-        text: 'text-green-400',
-        bar: 'bg-green-500/70',
+        dot: 'bg-emerald-500',
+        ring: 'ring-emerald-500/30',
+        text: 'text-emerald-600 [[data-theme=dark]_&]:text-green-400',
+        bar: 'bg-emerald-500/70',
       };
     case 'yellow':
       return {
         dot: 'bg-amber-500',
         ring: 'ring-amber-500/30',
-        text: 'text-amber-400',
+        text: 'text-amber-600 [[data-theme=dark]_&]:text-amber-400',
         bar: 'bg-amber-500/70',
       };
     case 'red':
       return {
         dot: 'bg-red-500',
         ring: 'ring-red-500/30',
-        text: 'text-red-400',
+        text: 'text-red-600 [[data-theme=dark]_&]:text-red-400',
         bar: 'bg-red-500/70',
       };
     default:
       return {
-        dot: 'bg-gray-600',
-        ring: 'ring-gray-600/30',
-        text: 'text-gray-500',
-        bar: 'bg-gray-600/50',
+        dot: 'bg-fg-subtle',
+        ring: 'ring-surface-border',
+        text: 'text-fg-subtle',
+        bar: 'bg-surface-hover',
       };
   }
 }
 
 /** The pill an uninstrumented cell gets, so absence never reads as zero. */
-function NotMeasured() {
+function NotMeasured({ title, label }: { title: string; label: string }) {
   return (
-    <span className="text-gray-500" title="Not instrumented on this stage yet">
-      n/a
+    <span className="text-fg-subtle" title={title}>
+      {label}
     </span>
   );
 }
@@ -127,40 +128,51 @@ function formatErrorRate(ratio: number): string {
  * which ones they are is the thing that says so.
  */
 function StageCard({ stage }: { stage: PipelineStage }) {
+  const { t } = useLocale();
   const styles = statusStyles(stage.status);
   const unmeasured = new Set(stage.unmeasured ?? []);
+  const na = (
+    <NotMeasured
+      title={t('dashboard.notInstrumented')}
+      label={t('dashboard.na')}
+    />
+  );
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4 min-w-0">
-      <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-semibold text-gray-100 truncate">
+    <div className="bg-surface-card border border-surface-border rounded-xl p-4 min-w-0 shadow-sm">
+      <div className="flex items-center justify-between mb-1 gap-2">
+        <p className="text-sm font-semibold text-fg-primary truncate">
           {STAGE_LABELS[stage.stage]}
         </p>
         <span
-          className={clsx('h-2.5 w-2.5 rounded-full ring-2', styles.dot, styles.ring)}
+          className={clsx('h-2.5 w-2.5 shrink-0 rounded-full ring-2', styles.dot, styles.ring)}
           aria-label={`status ${stage.status}`}
         />
       </div>
-      <p className="text-[11px] text-gray-500 truncate">
+      <p className="text-[11px] text-fg-muted truncate">
         {STAGE_DESCRIPTIONS[stage.stage]}
       </p>
 
       <dl className="mt-3 space-y-1.5">
-        <div className="flex items-baseline justify-between text-xs">
-          <dt className="text-gray-500">Backlog</dt>
-          <dd className="font-medium text-gray-200 tabular-nums">
-            {unmeasured.has('backlog') ? <NotMeasured /> : formatBacklog(stage.backlog)}
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <dt className="text-fg-muted">{t('dashboard.backlog')}</dt>
+          <dd className="font-medium text-fg-primary tabular-nums">
+            {unmeasured.has('backlog') ? na : formatBacklog(stage.backlog)}
           </dd>
         </div>
-        <div className="flex items-baseline justify-between text-xs">
-          <dt className="text-gray-500">p95</dt>
-          <dd className="font-medium text-gray-200 tabular-nums">
-            {unmeasured.has('p95_latency_ms') ? <NotMeasured /> : formatLatency(stage.p95_latency_ms)}
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <dt className="text-fg-muted">{t('dashboard.p95')}</dt>
+          <dd className="font-medium text-fg-primary tabular-nums">
+            {unmeasured.has('p95_latency_ms')
+              ? na
+              : formatLatency(stage.p95_latency_ms)}
           </dd>
         </div>
-        <div className="flex items-baseline justify-between text-xs">
-          <dt className="text-gray-500">Errors</dt>
-          <dd className={clsx('font-medium tabular-nums', unmeasured.has('error_rate') ? 'text-gray-500' : styles.text)}>
-            {unmeasured.has('error_rate') ? <NotMeasured /> : formatErrorRate(stage.error_rate)}
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <dt className="text-fg-muted">{t('dashboard.errors')}</dt>
+          <dd className={clsx('font-medium tabular-nums', unmeasured.has('error_rate') ? 'text-fg-subtle' : styles.text)}>
+            {unmeasured.has('error_rate')
+              ? na
+              : formatErrorRate(stage.error_rate)}
           </dd>
         </div>
       </dl>
@@ -169,7 +181,7 @@ function StageCard({ stage }: { stage: PipelineStage }) {
           `correlate` reported its single-event alert count as a backlog and
           the strip rendered "Backlog 7" on an empty queue. */}
       {stage.detail && (
-        <p className="mt-2 text-[11px] text-gray-500">{stage.detail}</p>
+        <p className="mt-2 text-[11px] text-fg-subtle">{stage.detail}</p>
       )}
     </div>
   );
@@ -177,20 +189,20 @@ function StageCard({ stage }: { stage: PipelineStage }) {
 
 function LoadingStage({ stage }: { stage: PipelineStage['stage'] }) {
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4 min-w-0">
+    <div className="bg-surface-card border border-surface-border rounded-xl p-4 min-w-0 shadow-sm">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-semibold text-gray-100 truncate">
+        <p className="text-sm font-semibold text-fg-primary truncate">
           {STAGE_LABELS[stage]}
         </p>
-        <span className="h-2.5 w-2.5 rounded-full bg-gray-700 animate-pulse" />
+        <span className="h-2.5 w-2.5 rounded-full bg-surface-hover animate-pulse" />
       </div>
-      <p className="text-[11px] text-gray-500 truncate">
+      <p className="text-[11px] text-fg-muted truncate">
         {STAGE_DESCRIPTIONS[stage]}
       </p>
       <div className="mt-3 space-y-2">
-        <div className="h-3 w-full rounded bg-gray-800/60 animate-pulse" />
-        <div className="h-3 w-full rounded bg-gray-800/60 animate-pulse" />
-        <div className="h-3 w-2/3 rounded bg-gray-800/60 animate-pulse" />
+        <div className="h-3 w-full rounded bg-surface-hover animate-pulse" />
+        <div className="h-3 w-full rounded bg-surface-hover animate-pulse" />
+        <div className="h-3 w-2/3 rounded bg-surface-hover animate-pulse" />
       </div>
     </div>
   );
@@ -198,18 +210,19 @@ function LoadingStage({ stage }: { stage: PipelineStage['stage'] }) {
 
 function MissingStage({ stage, reason }: { stage: PipelineStage['stage']; reason: string }) {
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4 min-w-0">
+    <div className="bg-surface-card border border-surface-border rounded-xl p-4 min-w-0 shadow-sm">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-semibold text-gray-100 truncate">{STAGE_LABELS[stage]}</p>
-        <span className="h-2.5 w-2.5 rounded-full bg-gray-700 ring-2 ring-gray-700/30" role="img" aria-label="status unknown" />
+        <p className="text-sm font-semibold text-fg-primary truncate">{STAGE_LABELS[stage]}</p>
+        <span className="h-2.5 w-2.5 rounded-full bg-fg-subtle ring-2 ring-surface-border" role="img" aria-label="status unknown" />
       </div>
-      <p className="text-[11px] text-gray-500 truncate">{STAGE_DESCRIPTIONS[stage]}</p>
-      <p className="mt-3 text-xs text-gray-500">{reason}</p>
+      <p className="text-[11px] text-fg-muted truncate">{STAGE_DESCRIPTIONS[stage]}</p>
+      <p className="mt-3 text-xs text-fg-subtle">{reason}</p>
     </div>
   );
 }
 
 export function PipelineHealth() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR<PipelineHealthData>(
     'pipeline-health',
     () => metricsApi.getPipelineHealth(),
@@ -227,24 +240,26 @@ export function PipelineHealth() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h2 className="text-base font-semibold text-gray-100">
-            Pipeline Health
+      <div className="flex items-center justify-between mb-3 gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-fg-primary">
+            {t('dashboard.pipelineTitle')}
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Ingest → normalize → fuse → correlate → alert
+          <p className="text-xs text-fg-muted mt-0.5">
+            {t('dashboard.pipelineHint')}
           </p>
         </div>
         {error ? (
-          <span className="text-xs text-red-400">unavailable</span>
+          <span className="text-xs text-red-600 [[data-theme=dark]_&]:text-red-400">
+            {t('dashboard.unavailable')}
+          </span>
         ) : data ? (
-          <span className="text-xs text-gray-500">Live</span>
+          <span className="text-xs text-fg-subtle shrink-0">{t('dashboard.live')}</span>
         ) : (
           // `Live` was shown whenever `error` was falsy, which includes the
           // whole first-paint window: the header asserted liveness before a
           // single byte had arrived.
-          <span className="text-xs text-gray-500">Loading…</span>
+          <span className="text-xs text-fg-subtle shrink-0">{t('dashboard.loading')}</span>
         )}
       </div>
 

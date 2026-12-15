@@ -8,6 +8,7 @@ import { FailureBanner } from '@/components/ui/FailureBanner';
 import { describeApiFailure } from '@/lib/failure';
 import { authedFetcher, rbacApi, type RbacRole } from '@/lib/api';
 import toast from 'react-hot-toast';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface Permission {
   id: string;
@@ -309,6 +310,7 @@ const MOCK_ROLES: Role[] = [
 ];
 
 export function RBACView() {
+  const { t } = useLocale();
   const {
     data: roles,
     error: rolesError,
@@ -362,15 +364,15 @@ export function RBACView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-100">Roles & Permissions</h2>
-          <p className="mt-0.5 text-sm text-gray-500">Manage access control for your organization.</p>
+          <h2 className="text-xl font-bold text-gray-100">{t('rbac.title')}</h2>
+          <p className="mt-0.5 text-sm text-gray-500">{t('rbac.subtitle')}</p>
         </div>
         {isAdmin && (
           <button
             onClick={() => setShowCreate(true)}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
-            + New Role
+            {t('rbac.newRole')}
           </button>
         )}
       </div>
@@ -381,15 +383,13 @@ export function RBACView() {
       {rolesError && (
         <>
           <FailureBanner
-            title="Roles unavailable"
+            title={t('rbac.unavailable')}
             message={describeApiFailure(rolesError, { subject: 'role list' })}
             onRetry={() => reloadRoles()}
           />
           <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-800/60 bg-gray-900/40 px-4 py-12 text-center">
-            <p className="text-sm text-amber-200/80">The role list could not be loaded.</p>
-            <p className="text-[11px] text-gray-600">
-              Treat this as unknown rather than as a tenant with no roles defined.
-            </p>
+            <p className="text-sm text-amber-200/80">{t('rbac.listUnknown')}</p>
+            <p className="text-[11px] text-gray-600">{t('rbac.listUnknownHint')}</p>
           </div>
         </>
       )}
@@ -405,8 +405,8 @@ export function RBACView() {
       {roles && roles.length === 0 && (
         <EmptyState
           icon={EmptyStateIcons.shield}
-          title="No roles defined yet"
-          description="Seed the standard catalog (viewer, infosec, admin) with its permissions, or create a custom role. Seeding is idempotent and backfills existing members' memberships so nobody loses access."
+          title={t('rbac.emptyTitle')}
+          description={t('rbac.emptyHint')}
           action={
             isAdmin ? (
               <div className="flex gap-3">
@@ -416,14 +416,14 @@ export function RBACView() {
                   disabled={seeding}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
                 >
-                  {seeding ? 'Seeding…' : 'Seed roles'}
+                  {seeding ? t('rbac.seeding') : t('rbac.seedRoles')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowCreate(true)}
                   className="rounded-lg border border-gray-700 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-800 transition-colors"
                 >
-                  + New Role
+                  {t('rbac.newRole')}
                 </button>
               </div>
             ) : undefined

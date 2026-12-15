@@ -10,6 +10,7 @@ import {
   type AdminUserRow,
   type RbacRole,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * Users — admin-only member management with role assignment.
@@ -50,13 +51,14 @@ function RoleBadge({ name }: { name: string }) {
 }
 
 function StatusBadge({ active }: { active: boolean }) {
+  const { t } = useLocale();
   return active ? (
     <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> active
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> {t('usersAdmin.active')}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 text-xs text-amber-300">
-      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> disabled
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> {t('usersAdmin.disabled')}
     </span>
   );
 }
@@ -70,6 +72,7 @@ interface EditRolesModalProps {
 }
 
 function EditRolesModal({ user, roles, isSelf, onClose, onSaved }: EditRolesModalProps) {
+  const { t } = useLocale();
   const [selected, setSelected] = useState<Set<string>>(new Set(user.roles));
   const [reason, setReason] = useState('');
   const [confirmAdmin, setConfirmAdmin] = useState(false);
@@ -127,7 +130,7 @@ function EditRolesModal({ user, roles, isSelf, onClose, onSaved }: EditRolesModa
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-base font-semibold text-gray-100">Edit roles</h3>
+        <h3 className="text-base font-semibold text-gray-100">{t('usersAdmin.editRolesTitle')}</h3>
         <p className="mt-1 text-sm text-gray-400">
           {user.username || user.email} · {user.email}
           {!user.is_active && (
@@ -239,6 +242,7 @@ function EditRolesModal({ user, roles, isSelf, onClose, onSaved }: EditRolesModa
 }
 
 export function UsersView() {
+  const { t } = useLocale();
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -360,7 +364,7 @@ export function UsersView() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or email…"
+            placeholder={t('usersAdmin.searchPlaceholder')}
             className="w-56 rounded-lg border border-gray-700 bg-gray-950 px-3 py-1.5 text-sm text-gray-100 placeholder-gray-600 focus:border-indigo-500 focus:outline-none"
           />
           <select
@@ -368,7 +372,7 @@ export function UsersView() {
             onChange={(e) => { setRoleFilter(e.target.value); setOffset(0); }}
             className="rounded-lg border border-gray-700 bg-gray-950 px-2 py-1.5 text-sm text-gray-200"
           >
-            <option value="">All roles</option>
+            <option value="">{t('usersAdmin.allRoles')}</option>
             {(roles ?? []).map((r) => (
               <option key={r.id} value={r.name}>{r.label || r.name}</option>
             ))}
@@ -378,49 +382,59 @@ export function UsersView() {
             onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
             className="rounded-lg border border-gray-700 bg-gray-950 px-2 py-1.5 text-sm text-gray-200"
           >
-            <option value="">Any status</option>
-            <option value="active">Active</option>
-            <option value="disabled">Disabled</option>
+            <option value="">{t('usersAdmin.anyStatus')}</option>
+            <option value="active">{t('usersAdmin.statusActive')}</option>
+            <option value="disabled">{t('usersAdmin.statusDisabled')}</option>
           </select>
           <button type="submit" className="rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800">
-            Search
+            {t('usersAdmin.search')}
           </button>
         </form>
-        <span className="ml-auto text-xs text-gray-500">{failed ? '' : `${total} member${total === 1 ? '' : 's'}`}</span>
+        <span className="ms-auto text-xs text-gray-500">
+          {failed
+            ? ''
+            : total === 1
+              ? t('usersAdmin.membersOne', { n: String(total) })
+              : t('usersAdmin.membersMany', { n: String(total) })}
+        </span>
       </div>
 
       {failed && (
         <div className="rounded-xl border border-red-900/60 bg-red-950/30 px-4 py-6 text-center">
-          <p className="text-sm text-red-300">The user list could not be loaded.</p>
+          <p className="text-sm text-red-300">{t('usersAdmin.loadFailed')}</p>
           <p className="mt-1 text-[11px] text-gray-500">{(error as Error).message || 'Unknown error'}</p>
           <button type="button" onClick={refresh} className="mt-3 rounded-lg border border-red-800 px-3 py-1.5 text-xs text-red-200 hover:bg-red-900/40">
-            Retry
+            {t('usersAdmin.retry')}
           </button>
         </div>
       )}
 
       {empty && (
         <div className="rounded-xl border border-gray-800/60 bg-gray-900/40 px-4 py-12 text-center">
-          <p className="text-sm text-gray-300">No users match these filters.</p>
-          <p className="mt-1 text-[11px] text-gray-600">
-            This is an empty result set, not a load failure — the server answered successfully.
-          </p>
+          <p className="text-sm text-gray-300">{t('usersAdmin.emptyTitle')}</p>
+          <p className="mt-1 text-[11px] text-gray-600">{t('usersAdmin.emptyHint')}</p>
         </div>
       )}
 
       {!failed && (
         <div className="overflow-x-auto rounded-xl border border-gray-800/60">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="border-b border-gray-800 bg-gray-900/70">
               <tr>
-                <th className="px-4 py-2.5">{headerSort('name', 'Name')}</th>
-                <th className="px-4 py-2.5">{headerSort('email', 'Email')}</th>
-                <th className="px-4 py-2.5">{headerSort('status', 'Status')}</th>
-                <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Role(s)</th>
-                <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Provider</th>
-                <th className="px-4 py-2.5">{headerSort('last_login', 'Last login')}</th>
-                <th className="px-4 py-2.5">{headerSort('created', 'Created')}</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Actions</th>
+                <th className="px-4 py-2.5">{headerSort('name', t('usersAdmin.colName'))}</th>
+                <th className="px-4 py-2.5">{headerSort('email', t('usersAdmin.colEmail'))}</th>
+                <th className="px-4 py-2.5">{headerSort('status', t('usersAdmin.colStatus'))}</th>
+                <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  {t('usersAdmin.colRoles')}
+                </th>
+                <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  {t('usersAdmin.colProvider')}
+                </th>
+                <th className="px-4 py-2.5">{headerSort('last_login', t('usersAdmin.colLastLogin'))}</th>
+                <th className="px-4 py-2.5">{headerSort('created', t('usersAdmin.colCreated'))}</th>
+                <th className="px-4 py-2.5 text-end text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  {t('usersAdmin.colActions')}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800/60">
@@ -453,7 +467,7 @@ export function UsersView() {
                         onClick={() => setEditing(u)}
                         className="rounded-lg border border-gray-700 px-2.5 py-1 text-xs text-gray-200 hover:bg-gray-800"
                       >
-                        Edit role
+                        {t('usersAdmin.editRole')}
                       </button>
                       {u.is_active ? (
                         <button
@@ -462,7 +476,7 @@ export function UsersView() {
                           onClick={() => setStatus(u, false)}
                           className="rounded-lg border border-amber-800/60 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-950/40 disabled:opacity-50"
                         >
-                          Disable
+                          {t('usersAdmin.disable')}
                         </button>
                       ) : (
                         <button
@@ -471,7 +485,7 @@ export function UsersView() {
                           onClick={() => setStatus(u, true)}
                           className="rounded-lg border border-emerald-800/60 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-950/40 disabled:opacity-50"
                         >
-                          Enable
+                          {t('usersAdmin.enable')}
                         </button>
                       )}
                       <button
@@ -481,7 +495,7 @@ export function UsersView() {
                         title={meId !== null && u.id === meId ? 'You cannot delete your own account' : 'Permanently delete this member'}
                         className="rounded-lg border border-red-800/70 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Delete
+                        {t('usersAdmin.delete')}
                       </button>
                     </div>
                   </td>
@@ -500,10 +514,14 @@ export function UsersView() {
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             className="rounded-lg border border-gray-700 px-3 py-1.5 hover:bg-gray-800 disabled:opacity-40"
           >
-            ← Prev
+            {t('usersAdmin.prev')}
           </button>
           <span className="text-xs">
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+            {t('usersAdmin.pageRange', {
+              from: String(offset + 1),
+              to: String(Math.min(offset + PAGE_SIZE, total)),
+              total: String(total),
+            })}
           </span>
           <button
             type="button"
@@ -511,7 +529,7 @@ export function UsersView() {
             onClick={() => setOffset(offset + PAGE_SIZE)}
             className="rounded-lg border border-gray-700 px-3 py-1.5 hover:bg-gray-800 disabled:opacity-40"
           >
-            Next →
+            {t('usersAdmin.next')}
           </button>
         </div>
       )}

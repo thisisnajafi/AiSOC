@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { clsx } from 'clsx';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface Analyst {
   id: string;
@@ -88,6 +89,7 @@ function achievementIcon(icon: Achievement['icon']) {
 }
 
 export function TeamAnalyticsView() {
+  const { t } = useLocale();
   const [sortBy, setSortBy] = useState<SortKey>('score');
   const [search, setSearch] = useState('');
 
@@ -125,19 +127,19 @@ export function TeamAnalyticsView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Team Analytics</h1>
-        <p className="mt-1 text-sm text-gray-400">Analyst performance and gamification leaderboard</p>
+        <h1 className="text-2xl font-bold tracking-tight text-white">{t('teamAnalytics.title')}</h1>
+        <p className="mt-1 text-sm text-gray-400">{t('teamAnalytics.subtitle')}</p>
       </div>
 
       {/* Aggregate stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Cases Closed This Month', value: hasData ? totalCases.toString() : '—', accent: 'text-emerald-400' },
-          { label: 'Avg Resolution Time',     value: avgResolution === null ? '—' : `${avgResolution} min`, accent: 'text-sky-400' },
-          { label: 'Team Accuracy Rate',       value: teamAccuracy === null ? '—' : `${teamAccuracy}%`,      accent: 'text-violet-400' },
-          { label: 'Total Badges Earned',      value: hasData ? totalBadges.toString() : '—', accent: 'text-amber-400' },
+          { key: 'cases', label: t('teamAnalytics.casesClosed'), value: hasData ? totalCases.toString() : '—', accent: 'text-emerald-400' },
+          { key: 'avg', label: t('teamAnalytics.avgResolution'), value: avgResolution === null ? '—' : `${avgResolution} min`, accent: 'text-sky-400' },
+          { key: 'acc', label: t('teamAnalytics.teamAccuracy'), value: teamAccuracy === null ? '—' : `${teamAccuracy}%`, accent: 'text-violet-400' },
+          { key: 'badges', label: t('teamAnalytics.totalBadges'), value: hasData ? totalBadges.toString() : '—', accent: 'text-amber-400' },
         ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-5 space-y-4">
+          <div key={stat.key} className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-5 space-y-4">
             <p className="text-xs font-medium uppercase tracking-wider text-gray-400">{stat.label}</p>
             <p className={clsx('text-3xl font-bold', stat.accent)}>{stat.value}</p>
           </div>
@@ -147,16 +149,16 @@ export function TeamAnalyticsView() {
       {/* Leaderboard */}
       <div className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-white">Analyst Leaderboard</h2>
+          <h2 className="text-lg font-semibold text-white">{t('teamAnalytics.leaderboard')}</h2>
           <div className="flex items-center gap-3">
             <input
               type="search"
-              placeholder="Search analyst…"
+              placeholder={t('teamAnalytics.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="rounded-lg border border-gray-700/60 bg-gray-900 px-3 py-1.5 text-xs text-gray-200 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-500/60 w-44"
             />
-            <span className="text-xs font-medium uppercase tracking-wider text-gray-500">Sort</span>
+            <span className="text-xs font-medium uppercase tracking-wider text-gray-500">{t('teamAnalytics.sort')}</span>
             {SORT_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
@@ -177,13 +179,13 @@ export function TeamAnalyticsView() {
         {!hasData ? (
           <EmptyState
             icon={EmptyStateIcons.search}
-            title="No analyst performance data"
+            title={t('teamAnalytics.noDataTitle')}
             description="AiSOC does not yet measure per-analyst cases closed, resolution time or accuracy, so there is nothing to rank. This view is a placeholder for that measurement rather than a report of it."
           />
         ) : sorted.length === 0 ? (
           <EmptyState
             icon={EmptyStateIcons.search}
-            title="No analysts match your search"
+            title={t('teamAnalytics.noMatchTitle')}
             description="Try a different name or clear the search to see all analysts."
             action={
               <button
@@ -277,7 +279,7 @@ export function TeamAnalyticsView() {
 
       {/* Team Highlights */}
       <div className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-5 space-y-4">
-        <h2 className="text-lg font-semibold text-white">Team Highlights</h2>
+        <h2 className="text-lg font-semibold text-white">{t('teamAnalytics.highlights')}</h2>
         {achievements.length === 0 ? (
           <p className="text-sm text-gray-500">No team milestones are recorded yet.</p>
         ) : (

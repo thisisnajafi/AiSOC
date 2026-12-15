@@ -63,7 +63,9 @@ __all__ = [
     "adopted_gateway",
     "assert_routable",
     "at_bundled_gateway",
+    "bind_saved_model",
     "chat_completions_url",
+    "has_llm_override",
     "gateway_url",
     "is_gateway_alias",
     "llm_override",
@@ -92,6 +94,36 @@ def llm_override(*, api_key: str | None = None, base_url: str | None = None, mod
         yield
     finally:
         _llm_override.reset(token)
+
+
+def has_llm_override() -> bool:
+    """True when a tenant-saved key or model is bound for this task."""
+    override = _llm_override.get()
+    return bool(override and (override.get("api_key") or override.get("model")))
+
+
+@contextlib.contextmanager
+def bind_saved_model(cfg: object) -> Iterator[None]:
+    """Route this task through the model the tenant saved, when they saved one.
+
+    Fields that came from the process environment stay unset here. Passing
+    those through would replace the role alias with whatever ``OPENAI_MODEL``
+    happens to hold, which the gateway then rejects.
+    """
+    from_tenant = any(
+        getattr(cfg, name, False)
+        for name in ("model_from_tenant", "base_url_from_tenant", "api_key_from_tenant")
+    )
+    if not getattr(cfg, "allowed", False) or not from_tenant:
+        yield
+        return
+    tenant_endpoint = bool(getattr(cfg, "base_url_from_tenant", False) or getattr(cfg, "api_key_from_tenant", False))
+    with llm_override(
+        api_key=(getattr(cfg, "api_key", None) or "aisoc-no-auth") if tenant_endpoint else None,
+        base_url=getattr(cfg, "base_url", None) if getattr(cfg, "base_url_from_tenant", False) else None,
+        model=getattr(cfg, "model", None) if getattr(cfg, "model_from_tenant", False) else None,
+    ):
+        yield
 
 
 def resolve_model_alias(role: str) -> str:

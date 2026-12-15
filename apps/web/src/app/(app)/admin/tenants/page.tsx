@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ---------------------------------------------------------------------------
 // Wire types — mirror services/api/app/api/v1/endpoints/tenant_provision.py
@@ -47,6 +48,7 @@ type TenantListResponse = {
 // ---------------------------------------------------------------------------
 
 export default function AdminTenantsPage() {
+  const { t } = useLocale();
   const [query, setQuery] = useState('');
   const [managedOnly, setManagedOnly] = useState(false);
   const [tenants, setTenants] = useState<TenantListEntry[]>([]);
@@ -99,20 +101,16 @@ export default function AdminTenantsPage() {
     <div className="space-y-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-white">
-          Tenants
+          {t('adminTenants.title')}
         </h1>
-        <p className="mt-1 text-sm text-gray-400">
-          Read-only directory of every tenant in this AiSOC deployment.
-          Managed tenants — provisioned through the waitlist flow — are
-          tagged in the list so the support team can scope their attention.
-        </p>
+        <p className="mt-1 text-sm text-gray-400">{t('adminTenants.subtitle')}</p>
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <SummaryCard label="Tenants" value={total} />
-        <SummaryCard label="Managed" value={managedCount} />
+        <SummaryCard label={t('adminTenants.cardTenants')} value={total} />
+        <SummaryCard label={t('adminTenants.cardManaged')} value={managedCount} />
         <SummaryCard
-          label="Self-hosted"
+          label={t('adminTenants.cardSelfHosted')}
           value={Math.max(total - managedCount, 0)}
         />
       </section>
@@ -122,9 +120,9 @@ export default function AdminTenantsPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search slug or name…"
+          placeholder={t('adminTenants.searchPlaceholder')}
           className="w-72 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:border-brand-500/50 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-          aria-label="Search tenants"
+          aria-label={t('adminTenants.searchAria')}
         />
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-gray-300">
           <input
@@ -133,13 +131,13 @@ export default function AdminTenantsPage() {
             onChange={(e) => setManagedOnly(e.target.checked)}
             className="h-4 w-4 rounded border-white/20 bg-white/[0.03]"
           />
-          Managed only
+          {t('adminTenants.managedOnly')}
         </label>
         <button
           onClick={() => fetchTenants()}
-          className="ml-auto rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-gray-300 transition hover:border-white/20 hover:text-white"
+          className="ms-auto rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-gray-300 transition hover:border-white/20 hover:text-white"
         >
-          Refresh
+          {t('adminTenants.refresh')}
         </button>
       </section>
 
@@ -168,7 +166,7 @@ export default function AdminTenantsPage() {
             {loading && tenants.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-sm text-gray-400">
-                  Loading…
+                  {t('adminTenants.loading')}
                 </td>
               </tr>
             )}
@@ -196,8 +194,8 @@ export default function AdminTenantsPage() {
                     {tenant.name}
                   </Link>
                   {tenant.is_managed && (
-                    <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-brand-300">
-                      Managed
+                    <span className="ms-2 inline-flex items-center gap-1 rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-brand-300">
+                      {t('adminTenants.managedBadge')}
                     </span>
                   )}
                 </td>

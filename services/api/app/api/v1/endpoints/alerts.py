@@ -45,6 +45,7 @@ from app.services.event_sanitiser import (
     SubmitPayloadTooLarge,
     sanitise_event_batch,
 )
+from app.services.fused_alert_publish import publish_submitted_alert
 from app.services.narrative_loader import build_narrative
 from app.services.narrative_projection import project_alert_to_narrative_inputs
 from app.services.timestamp_bounds import coerce_with_bounds, now_utc
@@ -317,9 +318,9 @@ class AlertSubmitRequest(BaseModel):
     The single payload synthesises one ``Alert`` row, written directly into
     the tenant's database, so the result is visible in
     ``GET /api/v1/alerts`` and the web console within the same second.
-    This deliberately bypasses the Kafka detection/correlation pipeline
-    (which fresh clones don't run by default) so the documented "alert in
-    seconds" promise in the quickstart actually holds.
+    After a successful insert the endpoint also publishes a fused envelope
+    to ``aisoc.alerts.fused`` (keyed by alert id) so the auto-triage worker
+    sees the same alert the console does — without re-running detection.
     """
 
     events: list[dict] = []
@@ -398,6 +399,28 @@ def _coerce_published(event: dict, now: datetime | None = None) -> tuple[datetim
     return coerce_with_bounds(event, now=now)
 
 
+class SubmitEventShapeError(ValueError):
+    """Event field shape that cannot be normalised for alert synthesis."""
+
+
+def _as_named_object(value: Any, *, field: str) -> dict[str, Any]:
+    """Accept a string or object for actor/client-shaped fields.
+
+    Fixture files (``examples/alerts/github-token-theft.json``,
+    ``phishing-payload.json``) carry ``actor`` as a bare username string.
+    Okta-shaped events carry an object. Anything else is a client error —
+    previously a string blew up with ``AttributeError: 'str' object has no
+    attribute 'get'`` and the endpoint returned HTTP 500.
+    """
+    if value is None or value == "":
+        return {}
+    if isinstance(value, str):
+        return {"name": value}
+    if isinstance(value, dict):
+        return value
+    raise SubmitEventShapeError(f"{field} must be a string or object, got {type(value).__name__}")
+
+
 def _synthesise_alert_from_events(
     *,
     tenant_id: uuid.UUID,
@@ -455,8 +478,8 @@ def _synthesise_alert_from_events(
     any_clamped = False
 
     for event in events:
-        actor = event.get("actor") or {}
-        client = event.get("client") or {}
+        actor = _as_named_object(event.get("actor"), field="actor")
+        client = _as_named_object(event.get("client"), field="client")
 
         # User: collect candidate identifiers in priority order; skip the
         # actor entirely if *any* of them already appears in
@@ -468,13 +491,14 @@ def _synthesise_alert_from_events(
         if actor_identifiers and not any(ident in affected_users for ident in actor_identifiers):
             affected_users.append(actor_identifiers[0])
 
-        # IP from client
-        ip = client.get("ipAddress") or client.get("ip")
+        # IP from client — also accept top-level ``source_ip`` used by the
+        # github-token-theft / phishing fixtures (no nested client object).
+        ip = client.get("ipAddress") or client.get("ip") or event.get("source_ip")
         if isinstance(ip, str) and ip and ip not in affected_ips:
             affected_ips.append(ip)
 
         # Host from client geographicalContext or client.id
-        geo = client.get("geographicalContext") or {}
+        geo = client.get("geographicalContext") if isinstance(client.get("geographicalContext"), dict) else {}
         host_hint = client.get("device") or client.get("id") or geo.get("city")
         if isinstance(host_hint, str) and host_hint and host_hint not in affected_hosts:
             affected_hosts.append(host_hint)
@@ -567,10 +591,10 @@ async def submit_alert(
     """Submit one alert directly from an OCSF event batch.
 
     This is the destination for `aisoc submit <file>` and the local-dev fast
-    path documented in the quickstart. We deliberately bypass the Kafka
-    detect/correlate/fuse pipeline (which fresh clones don't run by default)
-    so that a hand-crafted fixture lands in the database — and therefore in
-    ``GET /api/v1/alerts`` and the web console — within the same second.
+    path documented in the quickstart. Detection/correlation is skipped (fresh
+    clones often have no connector feed), but after the row is durable we
+    publish a fused envelope to ``aisoc.alerts.fused`` so auto-triage runs
+    without a manual Kafka publish.
 
     **Hardening (Batch 8 / H-5)**:
 
@@ -674,16 +698,22 @@ async def submit_alert(
             detail=str(exc),
         ) from exc
 
-    alert = _synthesise_alert_from_events(
-        tenant_id=current_user.tenant_id,
-        events=sanitised_events,
-        connector_type=payload.connector_type,
-        override_title=payload.title,
-        override_description=payload.description,
-        override_severity=payload.severity,
-        override_tags=payload.tags,
-        idempotency_key=idempotency_key,
-    )
+    try:
+        alert = _synthesise_alert_from_events(
+            tenant_id=current_user.tenant_id,
+            events=sanitised_events,
+            connector_type=payload.connector_type,
+            override_title=payload.title,
+            override_description=payload.description,
+            override_severity=payload.severity,
+            override_tags=payload.tags,
+            idempotency_key=idempotency_key,
+        )
+    except SubmitEventShapeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
     db.add(alert)
     try:
@@ -741,6 +771,12 @@ async def submit_alert(
 
     await db.refresh(alert)
 
+    # Notify auto-triage the same way fusion does after a durable insert.
+    # Fail-soft: the row is already visible in the console; a broker blip
+    # must not turn a successful submit into HTTP 500. Keyed by alert id so
+    # a retry is idempotent at the consumer (deterministic run_id).
+    published = await publish_submitted_alert(alert)
+
     logger.info(
         "alert.submitted",
         extra={
@@ -753,6 +789,7 @@ async def submit_alert(
             "timestamps_clamped": "ts-clamped" in (alert.tags or []),
             "redacted_keys": sanitise_stats.get("redacted", 0),
             "truncated_events": sanitise_stats.get("truncated", 0),
+            "fused_published": published,
         },
     )
 

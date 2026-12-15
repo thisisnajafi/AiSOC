@@ -40,6 +40,7 @@ import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 
 import { costsApi, type CostDashboard } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const WINDOW_PRESETS: { label: string; days: number }[] = [
   { label: 'Last 7 days', days: 7 },
@@ -122,6 +123,7 @@ function fmtDate(iso: string): string {
 }
 
 export function CostDashboardView() {
+  const { t } = useLocale();
   const [days, setDays] = useState<number>(30);
 
   const { data, error, isLoading, mutate } = useSWR<CostDashboard>(
@@ -139,16 +141,12 @@ export function CostDashboardView() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Cost Dashboard</h1>
-          <p className="mt-1 text-sm text-gray-400">
-            LLM spend, automation activity, and BYOK savings for the current tenant. Spend figures
-            are what the LLM gateway reported it charged. Anything it could not price is shown as
-            an estimate or as not measured — never as zero.
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t('costs.title')}</h1>
+          <p className="mt-1 text-sm text-gray-400">{t('costs.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="cost-window" className="sr-only">
-            Reporting window
+            {t('costs.windowAria')}
           </label>
           <select
             id="cost-window"
@@ -167,7 +165,7 @@ export function CostDashboardView() {
             onClick={() => mutate()}
             className="rounded border border-gray-600 bg-gray-800 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-700"
           >
-            Refresh
+            {t('costs.refresh')}
           </button>
         </div>
       </div>
@@ -242,9 +240,14 @@ function PeriodHero({ data }: { data: CostDashboard }) {
   return (
     <section className="rounded-xl border border-violet-500/30 bg-violet-950/20 p-5">
       <p className="text-xs uppercase tracking-wide text-violet-300">Reporting period</p>
-      <p className="mt-1 text-lg font-semibold text-white">{period.label}</p>
-      <p className="mt-3 text-sm leading-relaxed text-gray-200">{summary}</p>
-      <p className="mt-2 text-xs text-gray-500">
+      <p className="mt-1 text-lg font-semibold text-white" dir="ltr">
+        {period.label}
+      </p>
+      {/* English cost copy must stay LTR — otherwise `<$0.01` flips to `$0.01>`. */}
+      <p className="mt-3 text-sm leading-relaxed text-gray-200 text-start" dir="ltr">
+        {summary}
+      </p>
+      <p className="mt-2 text-xs text-gray-500 text-start ltr-isolate" dir="ltr">
         {fmtDate(period.start)} → {fmtDate(period.end)} · {period.window_days}-day window
       </p>
     </section>
@@ -660,8 +663,14 @@ function KpiCard({
   return (
     <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
       <p className="text-xs text-gray-400">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-white tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
+      <p className="mt-1 text-2xl font-semibold text-white tabular-nums ltr-isolate" dir="ltr">
+        {value}
+      </p>
+      {sub && (
+        <p className="mt-1 text-xs text-gray-500 text-start" dir="ltr">
+          {sub}
+        </p>
+      )}
     </div>
   );
 }
@@ -680,7 +689,12 @@ function Stat({
   return (
     <div>
       <dt className="text-xs text-gray-500">{label}</dt>
-      <dd className={`mt-1 text-xl font-semibold tabular-nums ${accent ?? 'text-white'}`}>{value}</dd>
+      <dd
+        className={`mt-1 text-xl font-semibold tabular-nums ltr-isolate ${accent ?? 'text-white'}`}
+        dir="ltr"
+      >
+        {value}
+      </dd>
       {hint && <p className="mt-0.5 text-[10px] text-gray-500">{hint}</p>}
     </div>
   );

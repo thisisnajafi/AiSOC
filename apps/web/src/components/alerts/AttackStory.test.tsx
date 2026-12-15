@@ -121,7 +121,7 @@ describe('buildEvidenceSources', () => {
       ],
       [],
     );
-    expect(sources.find((s) => s.source === 'Audit log')?.count).toBe(2);
+    expect(sources.find((s) => s.source === 'audit_log')?.count).toBe(2);
   });
 });
 

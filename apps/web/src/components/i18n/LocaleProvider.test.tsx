@@ -66,14 +66,16 @@ afterEach(() => {
 });
 
 describe('LocaleProvider', () => {
-  it('renders the base locale when nothing has been chosen', () => {
+  it('renders the product-default locale when nothing has been chosen', () => {
     render(
       <LocaleProvider>
         <Probe />
       </LocaleProvider>,
     );
 
-    expect(screen.getByTestId('locale').textContent).toBe('en');
+    // Product default is Persian — matches bootstrap + SSR `<html>`.
+    expect(screen.getByTestId('locale').textContent).toBe('fa');
+    expect(screen.getByTestId('dir').textContent).toBe('rtl');
     expect(screen.getByTestId('nav-alerts').textContent).toBe('Alerts');
   });
 

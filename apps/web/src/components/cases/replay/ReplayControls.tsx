@@ -20,6 +20,7 @@
 
 import { clsx } from 'clsx';
 import type { LedgerEvent } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import {
   REPLAY_SPEEDS,
   type ReplayController,
@@ -38,7 +39,19 @@ const baseBtn =
 const accentBtn =
   'inline-flex items-center justify-center rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:border-emerald-400/60 disabled:opacity-40 disabled:hover:border-emerald-500/40';
 
+function localizedKindLabel(
+  kind: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  const normalized = kind.toLowerCase();
+  const path = `ledger.kind.${normalized}`;
+  const label = t(`ledger.kind.${normalized}`);
+  return label === path ? kind.replace(/_/g, ' ') : label;
+}
+
 export function ReplayControls({ controller, currentEvent }: ReplayControlsProps) {
+  const { t, dir } = useLocale();
+
   // We deliberately use `toggle` for the play/pause button rather than
   // destructuring `play`/`pause` separately — keeps the click handler simple
   // and makes the play→pause→play cycle feel like a single keyboard target.
@@ -64,28 +77,31 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
   // cursor label still gives the operator something to look at.
   const scrubberMax = Math.max(0, total - 1);
   const scrubberValue = currentIndex ?? 0;
+  const gradientDir = dir === 'rtl' ? 'to left' : 'to right';
+  const backGlyph = dir === 'rtl' ? '▶︎' : '◀︎';
+  const forwardGlyph = dir === 'rtl' ? '◀︎' : '▶︎';
 
   return (
     <div
       className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-3 py-2"
       role="region"
-      aria-label="Investigation replay controls"
+      aria-label={t('ledger.replayRegionAria')}
     >
       {/* Mode toggle — fixed vs realtime */}
       <div className="flex items-center gap-1 rounded-md border border-slate-700/70 bg-slate-900/60 p-0.5">
         <ModeButton
           active={mode === 'fixed'}
           onClick={() => setMode('fixed')}
-          title="Fixed 1s cadence per step (good for screen recording)"
+          title={t('ledger.modeFixedTitle')}
         >
-          Fixed
+          {t('ledger.modeFixed')}
         </ModeButton>
         <ModeButton
           active={mode === 'realtime'}
           onClick={() => setMode('realtime')}
-          title="Use each step's own duration (real agent pacing, clamped 50–8000ms)"
+          title={t('ledger.modeRealtimeTitle')}
         >
-          Realtime
+          {t('ledger.modeRealtime')}
         </ModeButton>
       </div>
 
@@ -96,39 +112,39 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
           onClick={stepBackward}
           disabled={disabled || (currentIndex ?? 0) <= 0}
           className={baseBtn}
-          aria-label="Step backward"
-          title="Previous step"
+          aria-label={t('ledger.stepBackwardAria')}
+          title={t('ledger.stepBackwardTitle')}
         >
-          ◀︎
+          {backGlyph}
         </button>
         <button
           type="button"
           onClick={toggle}
           disabled={disabled}
           className={accentBtn}
-          aria-label={isPlaying ? 'Pause replay' : 'Play replay'}
+          aria-label={isPlaying ? t('ledger.pauseAria') : t('ledger.playAria')}
           aria-pressed={isPlaying}
-          title={isPlaying ? 'Pause' : 'Play'}
+          title={isPlaying ? t('ledger.pauseTitle') : t('ledger.playTitle')}
         >
-          {isPlaying ? '⏸︎ Pause' : '▶︎ Play'}
+          {isPlaying ? t('ledger.pauseLabel') : t('ledger.playLabel')}
         </button>
         <button
           type="button"
           onClick={stepForward}
           disabled={disabled || (currentIndex ?? -1) >= total - 1}
           className={baseBtn}
-          aria-label="Step forward"
-          title="Next step"
+          aria-label={t('ledger.stepForwardAria')}
+          title={t('ledger.stepForwardTitle')}
         >
-          ▶︎
+          {forwardGlyph}
         </button>
         <button
           type="button"
           onClick={stop}
           disabled={disabled}
           className={baseBtn}
-          aria-label="Stop and rewind"
-          title="Rewind to first step"
+          aria-label={t('ledger.stopAria')}
+          title={t('ledger.stopTitle')}
         >
           ⏮︎
         </button>
@@ -136,15 +152,15 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
 
       {/* Speed picker */}
       <div className="flex items-center gap-1">
-        <span className="text-[11px] uppercase tracking-wide text-slate-500">
-          Speed
+        <span className="text-[11px] tracking-wide text-slate-500">
+          {t('ledger.speed')}
         </span>
         <select
           value={String(speed)}
           onChange={(e) => setSpeed(Number(e.target.value) as ReplaySpeed)}
           disabled={disabled}
           className="rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1.5 text-xs text-slate-200 focus:border-emerald-500/40 focus:outline-none"
-          aria-label="Replay speed"
+          aria-label={t('ledger.replaySpeedAria')}
         >
           {REPLAY_SPEEDS.map((s) => (
             <option key={s} value={String(s)}>
@@ -155,7 +171,7 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
       </div>
 
       {/* Scrubber + cursor label fill remaining space */}
-      <div className="ml-auto flex min-w-[260px] flex-1 items-center gap-2">
+      <div className="ms-auto flex min-w-[260px] flex-1 items-center gap-2">
         <input
           type="range"
           min={0}
@@ -164,7 +180,7 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
           value={scrubberValue}
           onChange={(e) => seekToIndex(Number(e.target.value))}
           disabled={disabled || total <= 1}
-          aria-label="Seek to step"
+          aria-label={t('ledger.seekAria')}
           className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-800 accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           // Browsers don't expose progress styling for native range inputs, so
           // a simple gradient fills the played portion to the left of the
@@ -172,7 +188,7 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
           style={
             !disabled && total > 1
               ? {
-                  background: `linear-gradient(to right, rgb(16 185 129 / 0.6) 0%, rgb(16 185 129 / 0.6) ${
+                  background: `linear-gradient(${gradientDir}, rgb(16 185 129 / 0.6) 0%, rgb(16 185 129 / 0.6) ${
                     progress * 100
                   }%, rgb(15 23 42) ${progress * 100}%, rgb(15 23 42) 100%)`,
                 }
@@ -186,20 +202,27 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
           )}
         >
           {disabled
-            ? 'No events'
-            : `Step ${(currentIndex ?? 0) + 1} of ${total}`}
+            ? t('ledger.noEvents')
+            : t('ledger.stepOf', {
+                current: (currentIndex ?? 0) + 1,
+                total,
+              })}
         </span>
       </div>
 
       {/* Current event hint — full-width on small screens, inline on wide */}
       {currentEvent && (
         <div className="basis-full pt-1 text-[11px] text-slate-500">
-          <span className="font-mono text-slate-400">#{currentEvent.seq}</span>{' '}
-          <span className="uppercase tracking-wide text-slate-500">
-            {currentEvent.kind.replace(/_/g, ' ')}
+          <span className="font-mono text-slate-400" dir="ltr">
+            #{currentEvent.seq}
+          </span>{' '}
+          <span className="tracking-wide text-slate-500">
+            {localizedKindLabel(currentEvent.kind, t)}
           </span>{' '}
           <span className="text-slate-400">·</span>{' '}
-          <span className="text-slate-300">{currentEvent.agent}</span>
+          <span className="text-slate-300" dir="ltr">
+            {currentEvent.agent}
+          </span>
           {currentEvent.summary && (
             <>
               {' '}
@@ -213,7 +236,7 @@ export function ReplayControls({ controller, currentEvent }: ReplayControlsProps
       {/* Live-region hint so screen readers announce the playback transition
           without us having to wire a separate aria-live element. */}
       <span className="sr-only" aria-live="polite">
-        {isPlaying ? 'Replay playing' : 'Replay paused'}
+        {isPlaying ? t('ledger.replayPlaying') : t('ledger.replayPaused')}
       </span>
     </div>
   );

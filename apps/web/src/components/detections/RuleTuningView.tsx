@@ -17,17 +17,20 @@ import {
   type TuningResponse,
   type TuningSuggestion,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { DirArrow } from '@/components/i18n/DirArrow';
+import { translate } from '@/lib/i18n';
 
 const PAGE_SIZE = 25;
 
-const SUGGESTION_FILTERS: Array<{ value: 'all' | TuningSuggestion; label: string }> = [
-  { value: 'all', label: 'All suggestions' },
-  { value: 'disable', label: 'Disable' },
-  { value: 'add_suppression', label: 'Add suppression' },
-  { value: 'raise_threshold', label: 'Raise threshold' },
-  { value: 'tune_confidence', label: 'Tune confidence' },
-  { value: 'review_stale', label: 'Review stale' },
-  { value: 'healthy', label: 'Healthy' },
+const SUGGESTION_FILTER_KEYS: Array<{ value: 'all' | TuningSuggestion; labelKey: string }> = [
+  { value: 'all', labelKey: 'detectionTuning.allSuggestions' },
+  { value: 'disable', labelKey: 'detectionTuning.sugDisable' },
+  { value: 'add_suppression', labelKey: 'detectionTuning.sugAddSuppression' },
+  { value: 'raise_threshold', labelKey: 'detectionTuning.sugRaiseThreshold' },
+  { value: 'tune_confidence', labelKey: 'detectionTuning.sugTuneConfidence' },
+  { value: 'review_stale', labelKey: 'detectionTuning.sugReviewStale' },
+  { value: 'healthy', labelKey: 'detectionTuning.sugHealthy' },
 ];
 
 const SEVERITY_FILTERS = ['all', 'critical', 'high', 'medium', 'low', 'info'] as const;
@@ -35,13 +38,13 @@ const SEVERITY_FILTERS = ['all', 'critical', 'high', 'medium', 'low', 'info'] as
 type SeverityFilter = (typeof SEVERITY_FILTERS)[number];
 type SuggestionFilter = 'all' | TuningSuggestion;
 
-const SUGGESTION_LABEL: Record<TuningSuggestion, string> = {
-  disable: 'Disable',
-  add_suppression: 'Add suppression',
-  raise_threshold: 'Raise threshold',
-  tune_confidence: 'Tune confidence',
-  review_stale: 'Review stale',
-  healthy: 'Healthy',
+const SUGGESTION_LABEL_KEY: Record<TuningSuggestion, string> = {
+  disable: 'detectionTuning.sugDisable',
+  add_suppression: 'detectionTuning.sugAddSuppression',
+  raise_threshold: 'detectionTuning.sugRaiseThreshold',
+  tune_confidence: 'detectionTuning.sugTuneConfidence',
+  review_stale: 'detectionTuning.sugReviewStale',
+  healthy: 'detectionTuning.sugHealthy',
 };
 
 const SUGGESTION_TONE: Record<TuningSuggestion, string> = {
@@ -75,12 +78,16 @@ const SUGGESTION_TO_ACTION: Record<TuningSuggestion, TuningAction | null> = {
   healthy: null,
 };
 
-const APPLY_LABEL: Record<TuningAction, string> = {
-  disable: 'Disable rule',
-  add_suppression: 'Add suppression',
-  raise_threshold: 'Raise threshold',
-  acknowledge: 'Acknowledge',
+const APPLY_LABEL_KEY: Record<TuningAction, string> = {
+  disable: 'detectionTuning.applyDisable',
+  add_suppression: 'detectionTuning.applyAddSuppression',
+  raise_threshold: 'detectionTuning.applyRaiseThreshold',
+  acknowledge: 'detectionTuning.applyAcknowledge',
 };
+
+function applyLabel(action: TuningAction): string {
+  return translate('en', APPLY_LABEL_KEY[action]);
+}
 
 type BusyAction = 'apply' | 'dismiss' | 'auto_tune';
 
@@ -90,6 +97,7 @@ interface RuleTuningViewProps {
 }
 
 export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuningViewProps = {}) {
+  const { t } = useLocale();
   const [severity, setSeverity] = useState<SeverityFilter>('all');
   const [suggestion, setSuggestion] = useState<SuggestionFilter>(initialSuggestion);
   const [search, setSearch] = useState('');
@@ -147,7 +155,7 @@ export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuning
         toast.success(
           action === 'acknowledge'
             ? `Acknowledged "${entry.name}"`
-            : `Applied "${APPLY_LABEL[action]}" to "${entry.name}"`,
+            : `Applied "${applyLabel(action)}" to "${entry.name}"`,
         );
         await mutate();
       } catch (err) {
@@ -220,31 +228,31 @@ export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuning
   }, []);
 
   return (
-    <div className="space-y-8 p-6 max-w-7xl mx-auto">
+    <div className="space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Detection Tuning</h1>
-          <p className="text-gray-400 mt-1 max-w-2xl">
-            Live tuning workbench for noisy or under-performing detection rules. Suggestions
-            are scored from real false-positive rates, hit volume, and confidence — no more
-            static dashboards.
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t('detectionTuning.title')}</h1>
+          <p className="text-gray-400 mt-1 max-w-2xl">{t('detectionTuning.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-500">
           {isValidating ? (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse" />
-              Refreshing…
+              {t('detectionTuning.refreshing')}
             </span>
           ) : data ? (
-            <span>Updated {new Date(data.generated_at).toLocaleTimeString()}</span>
+            <span>
+              {t('detectionTuning.updated', {
+                time: new Date(data.generated_at).toLocaleTimeString(),
+              })}
+            </span>
           ) : null}
           <button
             type="button"
             onClick={() => mutate()}
             className="rounded-lg border border-gray-700 bg-gray-800/60 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
           >
-            Refresh
+            {t('detectionTuning.refresh')}
           </button>
         </div>
       </header>
@@ -288,8 +296,8 @@ export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuning
           ) : error ? (
             <div className="p-6">
               <ErrorState
-                title="Couldn't load tuning suggestions"
-                description="The detection tuning service didn't respond. Try again or check the service status."
+                title={t('detectionTuning.loadFailed')}
+                description={t('detectionTuning.loadFailedHint')}
                 error={error}
                 onRetry={() => mutate()}
               />
@@ -300,13 +308,13 @@ export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuning
                 icon={EmptyStateIcons.search}
                 title={
                   filtersDirty
-                    ? 'No rules match your filters'
-                    : 'No tuning suggestions right now'
+                    ? t('detectionTuning.emptyFiltered')
+                    : t('detectionTuning.emptyHealthy')
                 }
                 description={
                   filtersDirty
-                    ? 'Try clearing filters or widening the search.'
-                    : 'All enabled rules are within healthy false-positive bounds. We will surface tuning suggestions automatically as the picture changes.'
+                    ? t('detectionTuning.emptyFilteredHint')
+                    : t('detectionTuning.emptyHealthyHint')
                 }
                 action={
                   filtersDirty ? (
@@ -315,7 +323,7 @@ export default function RuleTuningView({ initialSuggestion = 'all' }: RuleTuning
                       onClick={resetFilters}
                       className="rounded-lg bg-gray-800 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
                     >
-                      Clear filters
+                      {t('detectionTuning.clearFilters')}
                     </button>
                   ) : undefined
                 }
@@ -451,14 +459,15 @@ function FilterBar({
   onReset,
   filtersDirty,
 }: FilterBarProps) {
+  const { t } = useLocale();
   return (
     <div className="border-b border-gray-800/60 px-5 py-4 flex flex-wrap items-center gap-3">
       <input
         type="search"
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
-        placeholder="Search rules…"
-        aria-label="Search rules"
+        placeholder={t('detectionTuning.searchPlaceholder')}
+        aria-label={t('detectionTuning.searchAria')}
         className="w-56 rounded-lg border border-gray-700 bg-gray-800/60 px-3 py-1.5 text-sm text-gray-200 placeholder-gray-500 focus:border-blue-500 focus:outline-none"
       />
 
@@ -471,9 +480,9 @@ function FilterBar({
         onChange={(e) => onSuggestionChange(e.target.value as SuggestionFilter)}
         className="rounded-lg border border-gray-700 bg-gray-800/60 px-3 py-1.5 text-sm text-gray-200 focus:border-blue-500 focus:outline-none"
       >
-        {SUGGESTION_FILTERS.map((opt) => (
+        {SUGGESTION_FILTER_KEYS.map((opt) => (
           <option key={opt.value} value={opt.value}>
-            {opt.label}
+            {t(opt.labelKey)}
           </option>
         ))}
       </select>
@@ -494,7 +503,7 @@ function FilterBar({
         ))}
       </select>
 
-      <label className="inline-flex items-center gap-2 text-sm text-gray-300 ml-2">
+      <label className="inline-flex items-center gap-2 text-sm text-gray-300 ms-2">
         <input
           type="checkbox"
           checked={enabledOnly}
@@ -514,7 +523,7 @@ function FilterBar({
         Include dismissed
       </label>
 
-      <div className="ml-auto">
+      <div className="ms-auto">
         {filtersDirty ? (
           <button
             type="button"
@@ -549,7 +558,7 @@ function TuningTable({
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-gray-800/60 text-left text-gray-400">
+        <tr className="border-b border-gray-800/60 text-start text-gray-400">
           <th className="px-5 py-3 font-medium">Rule</th>
           <th className="px-5 py-3 font-medium">Suggestion</th>
           <th className="px-5 py-3 font-medium text-right">FP Rate</th>
@@ -590,6 +599,7 @@ function TuningRow({
   onDismiss,
   onToggleAutoTune,
 }: TuningRowProps) {
+  const { t } = useLocale();
   const fpPct = entry.fp_rate * 100;
   const primaryAction = SUGGESTION_TO_ACTION[entry.suggestion];
   const busy = busyAction !== null;
@@ -646,7 +656,7 @@ function TuningRow({
             SUGGESTION_TONE[entry.suggestion],
           )}
         >
-          {SUGGESTION_LABEL[entry.suggestion]}
+          {t(SUGGESTION_LABEL_KEY[entry.suggestion])}
         </span>
       </td>
       <td
@@ -694,10 +704,10 @@ function TuningRow({
               title={
                 !entry.enabled
                   ? 'Rule is already disabled'
-                  : APPLY_LABEL[primaryAction]
+                  : t(APPLY_LABEL_KEY[primaryAction])
               }
             >
-              {busyAction === 'apply' ? 'Applying…' : APPLY_LABEL[primaryAction]}
+              {busyAction === 'apply' ? 'Applying…' : t(APPLY_LABEL_KEY[primaryAction])}
             </button>
           ) : (
             <button
@@ -706,7 +716,9 @@ function TuningRow({
               disabled={busy}
               className="text-xs px-2.5 py-1.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors disabled:opacity-50"
             >
-              {busyAction === 'apply' ? 'Acknowledging…' : 'Acknowledge'}
+              {busyAction === 'apply'
+                ? 'Acknowledging…'
+                : t('detectionTuning.applyAcknowledge')}
             </button>
           )}
           <button
@@ -765,7 +777,8 @@ function Pagination({ page, totalPages, total, onPageChange }: PaginationProps) 
           disabled={page <= 1}
           className="px-2.5 py-1 rounded-md border border-gray-700 bg-gray-800/60 hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed text-gray-200 transition-colors"
         >
-          ← Prev
+          <DirArrow way="back" className="me-1" />
+          Prev
         </button>
         <button
           type="button"
@@ -773,7 +786,8 @@ function Pagination({ page, totalPages, total, onPageChange }: PaginationProps) 
           disabled={page >= totalPages}
           className="px-2.5 py-1 rounded-md border border-gray-700 bg-gray-800/60 hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed text-gray-200 transition-colors"
         >
-          Next →
+          Next
+          <DirArrow way="forward" className="ms-1" />
         </button>
       </div>
     </div>

@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { mfaApi, passkeyApi, type MfaEnrollment, type MfaStatus } from "@/lib/api";
 import { createPasskey, isWebAuthnSupported } from "@/lib/responder/webauthn";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 
 type Phase = "idle" | "pending";
 
@@ -29,6 +30,7 @@ type Phase = "idle" | "pending";
 const POLICY_ROLES = ["tenant_admin", "infosec", "soc_analyst", "threat_hunter", "viewer"] as const;
 
 export function MfaView() {
+  const { t } = useLocale();
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [enrolment, setEnrolment] = useState<MfaEnrollment | null>(null);
@@ -147,10 +149,8 @@ export function MfaView() {
     <div className="space-y-6 max-w-2xl">
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-4">
         <header>
-          <h2 className="text-base font-semibold text-zinc-100">Two-factor authentication</h2>
-          <p className="text-sm text-zinc-400 mt-1">
-            A time-based code from an authenticator app, in addition to your password.
-          </p>
+          <h2 className="text-base font-semibold text-zinc-100">{t("mfa.title")}</h2>
+          <p className="text-sm text-zinc-400 mt-1">{t("mfa.subtitle")}</p>
         </header>
 
         {loadError ? (
@@ -158,7 +158,7 @@ export function MfaView() {
             {loadError}
           </p>
         ) : status === null ? (
-          <p className="text-sm text-zinc-500">Checking…</p>
+          <p className="text-sm text-zinc-500">{t("mfa.checking")}</p>
         ) : (
           <>
             <p className="text-sm text-zinc-300">
@@ -175,7 +175,7 @@ export function MfaView() {
                 disabled={phase === "pending"}
                 className="rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2 text-sm font-medium text-white transition disabled:bg-zinc-800 disabled:text-zinc-500"
               >
-                Set up
+                {t("mfa.setUp")}
               </button>
             ) : null}
 
@@ -261,7 +261,7 @@ export function MfaView() {
 
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-3">
         <header>
-          <h2 className="text-base font-semibold text-zinc-100">Security key or passkey</h2>
+          <h2 className="text-base font-semibold text-zinc-100">{t("mfa.passkeyTitle")}</h2>
           <p className="text-sm text-zinc-400 mt-1">
             A hardware key, or the fingerprint or face unlock built into this device. It counts as
             your second factor on its own, so you do not also need an authenticator app.
@@ -292,7 +292,7 @@ export function MfaView() {
 
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 space-y-3">
         <header>
-          <h2 className="text-base font-semibold text-zinc-100">Require it across this tenant</h2>
+          <h2 className="text-base font-semibold text-zinc-100">{t("mfa.policyTitle")}</h2>
           <p className="text-sm text-zinc-400 mt-1">
             Everyone signs in with a second factor. Members who have not enrolled are asked to set
             one up at their next sign-in rather than being locked out.

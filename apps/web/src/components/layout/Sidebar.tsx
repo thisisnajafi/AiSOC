@@ -5,12 +5,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { clsx } from 'clsx';
 import { LiveQueueBadge } from './LiveQueueBadge';
+import { useSidebarChrome } from './SidebarChrome';
 import { useBrandLogo, useBranding } from '@/hooks/useBranding';
 import { useConsoleVersion } from '@/hooks/useConsoleVersion';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { authApi } from '@/lib/api';
 
 interface NavItem {
-  label: string;
+  /** Catalogue key under `nav.*`. */
+  labelKey: string;
   href: string;
   icon: React.ReactNode;
   /** Hidden entirely for non-admin operators (server gates the API anyway). */
@@ -18,7 +21,7 @@ interface NavItem {
   badge?: number;
   badgeColor?: string;
   /**
-   * Optional live-data right slot. Renders in place of the static ``badge``
+   * Optional live-data end slot. Renders in place of the static ``badge``
    * pill when present, so nav items that need real-time counts (e.g. the
    * Investigation Queue) can own their own polling without bloating this
    * component.
@@ -27,7 +30,8 @@ interface NavItem {
 }
 
 interface NavSection {
-  title?: string;
+  /** Catalogue key under `nav.*`, or undefined for the untitled top block. */
+  titleKey?: string;
   items: NavItem[];
 }
 
@@ -153,230 +157,77 @@ const UsersIcon = () => (
 const navSections: NavSection[] = [
   {
     items: [
-      {
-        label: 'Dashboard',
-        href: '/dashboard',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'SOC Insights',
-        href: '/dashboards/soc-insights',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'SOC Operations',
-        href: '/dashboards/operations',
-        icon: <ChartBarIcon />,
-      },
+      { labelKey: 'nav.dashboard', href: '/dashboard', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.socInsights', href: '/dashboards/soc-insights', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.socOperations', href: '/dashboards/operations', icon: <ChartBarIcon /> },
     ],
   },
   {
-    title: 'Threat Operations',
+    titleKey: 'nav.threatOperations',
     items: [
       {
-        label: 'Alerts',
+        labelKey: 'nav.alerts',
         href: '/alerts',
         icon: <BellIcon />,
         badge: 0,
         badgeColor: 'bg-red-500',
       },
       {
-        label: 'Investigation Queue',
+        labelKey: 'nav.investigationQueue',
         href: '/queue',
         icon: <InboxIcon />,
         liveBadge: <LiveQueueBadge />,
       },
-      {
-        label: 'Cases',
-        href: '/cases',
-        icon: <FolderIcon />,
-      },
-      {
-        label: 'Hunt',
-        href: '/hunt',
-        icon: <SearchIcon />,
-      },
-      {
-        label: 'Federated Search',
-        href: '/federated-search',
-        icon: <SearchIcon />,
-      },
-      {
-        label: 'Access Review',
-        href: '/access-review',
-        icon: <ShieldIcon />,
-      },
-      {
-        label: 'Evaluate on History',
-        href: '/evaluate',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'Explore',
-        href: '/explore',
-        icon: <SearchIcon />,
-      },
-      {
-        label: 'Detection Rules',
-        href: '/detection',
-        icon: <EyeIcon />,
-      },
-      {
-        label: 'Detection Catalog',
-        href: '/detection/catalog',
-        icon: <SearchIcon />,
-      },
-      {
-        label: 'MITRE Coverage',
-        href: '/detection/coverage',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'Detection Tuning',
-        href: '/detection/tuning',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'Shifts',
-        href: '/shifts',
-        icon: <ClockIcon />,
-      },
+      { labelKey: 'nav.cases', href: '/cases', icon: <FolderIcon /> },
+      { labelKey: 'nav.hunt', href: '/hunt', icon: <SearchIcon /> },
+      { labelKey: 'nav.federatedSearch', href: '/federated-search', icon: <SearchIcon /> },
+      { labelKey: 'nav.accessReview', href: '/access-review', icon: <ShieldIcon /> },
+      { labelKey: 'nav.evaluateOnHistory', href: '/evaluate', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.explore', href: '/explore', icon: <SearchIcon /> },
+      { labelKey: 'nav.detectionRules', href: '/detection', icon: <EyeIcon /> },
+      { labelKey: 'nav.detectionCatalog', href: '/detection/catalog', icon: <SearchIcon /> },
+      { labelKey: 'nav.mitreCoverage', href: '/detection/coverage', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.detectionTuning', href: '/detection/tuning', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.shifts', href: '/shifts', icon: <ClockIcon /> },
     ],
   },
   {
-    title: 'Intelligence',
+    titleKey: 'nav.intelligence',
     items: [
-      {
-        label: 'Threat Intel',
-        href: '/threat-intel',
-        icon: <GlobeIcon />,
-      },
-      {
-        label: 'Attack Graph',
-        href: '/graph',
-        icon: <GraphIcon />,
-      },
-      {
-        label: 'AI Copilot',
-        href: '/copilot',
-        icon: <SparklesIcon />,
-      },
-      {
-        label: 'Coverage Advisor',
-        href: '/coverage-advisor',
-        icon: <ShieldIcon />,
-      },
-      {
-        label: 'EASM',
-        href: '/easm',
-        icon: <ScanIcon />,
-      },
+      { labelKey: 'nav.threatIntel', href: '/threat-intel', icon: <GlobeIcon /> },
+      { labelKey: 'nav.attackGraph', href: '/graph', icon: <GraphIcon /> },
+      { labelKey: 'nav.aiCopilot', href: '/copilot', icon: <SparklesIcon /> },
+      { labelKey: 'nav.coverageAdvisor', href: '/coverage-advisor', icon: <ShieldIcon /> },
+      { labelKey: 'nav.easm', href: '/easm', icon: <ScanIcon /> },
     ],
   },
   {
-    title: 'Automation',
+    titleKey: 'nav.automation',
     items: [
-      {
-        label: 'Playbooks',
-        href: '/playbooks',
-        icon: <PlaybookIcon />,
-      },
-      {
-        label: 'Marketplace',
-        href: '/marketplace',
-        icon: <MarketplaceIcon />,
-      },
-      {
-        label: 'File Integrity (FIM)',
-        href: '/fim',
-        icon: <FolderIcon />,
-      },
-      {
-        label: 'Honeytokens',
-        href: '/honeytokens',
-        icon: <EyeIcon />,
-      },
-      {
-        label: 'AI Estate',
-        href: '/ai-estate',
-        icon: <EyeIcon />,
-      },
-      {
-        label: 'Purple Team',
-        href: '/purple-team',
-        icon: <ShieldIcon />,
-      },
+      { labelKey: 'nav.playbooks', href: '/playbooks', icon: <PlaybookIcon /> },
+      { labelKey: 'nav.marketplace', href: '/marketplace', icon: <MarketplaceIcon /> },
+      { labelKey: 'nav.fileIntegrity', href: '/fim', icon: <FolderIcon /> },
+      { labelKey: 'nav.honeytokens', href: '/honeytokens', icon: <EyeIcon /> },
+      { labelKey: 'nav.aiEstate', href: '/ai-estate', icon: <EyeIcon /> },
+      { labelKey: 'nav.purpleTeam', href: '/purple-team', icon: <ShieldIcon /> },
     ],
   },
   {
-    title: 'Platform',
+    titleKey: 'nav.platform',
     items: [
-      {
-        label: 'Get started',
-        href: '/onboarding',
-        icon: <SparklesIcon />,
-      },
-      {
-        label: 'Connectors',
-        href: '/connectors',
-        icon: <PuzzleIcon />,
-      },
-      {
-        label: 'Users',
-        href: '/settings/users',
-        icon: <UsersIcon />,
-        adminOnly: true,
-      },
-      {
-        label: 'Roles & Permissions',
-        href: '/settings/rbac',
-        icon: <ShieldIcon />,
-      },
-      {
-        label: 'Two-factor auth',
-        href: '/settings/mfa',
-        icon: <ShieldIcon />,
-      },
-      {
-        label: 'Compliance',
-        href: '/compliance',
-        icon: <ShieldIcon />,
-      },
-      {
-        label: 'MSSP Dashboard',
-        href: '/mssp',
-        icon: <GlobeIcon />,
-      },
-      {
-        label: 'Team Analytics',
-        href: '/analytics/team',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'SLA Tracking',
-        href: '/sla',
-        icon: <ChartBarIcon />,
-      },
-      {
-        label: 'Executive Digest',
-        href: '/reports/digest',
-        icon: <DocumentReportIcon />,
-      },
-      {
-        label: 'Cost Dashboard',
-        href: '/costs',
-        icon: <CurrencyIcon />,
-      },
-      {
-        label: 'Audit Log',
-        href: '/audit',
-        icon: <EyeIcon />,
-      },
-      {
-        label: 'Settings',
-        href: '/settings',
-        icon: <CogIcon />,
-      },
+      { labelKey: 'nav.getStarted', href: '/onboarding', icon: <SparklesIcon /> },
+      { labelKey: 'nav.connectors', href: '/connectors', icon: <PuzzleIcon /> },
+      { labelKey: 'nav.users', href: '/settings/users', icon: <UsersIcon />, adminOnly: true },
+      { labelKey: 'nav.rolesPermissions', href: '/settings/rbac', icon: <ShieldIcon /> },
+      { labelKey: 'nav.twoFactorAuth', href: '/settings/mfa', icon: <ShieldIcon /> },
+      { labelKey: 'nav.compliance', href: '/compliance', icon: <ShieldIcon /> },
+      { labelKey: 'nav.msspDashboard', href: '/mssp', icon: <GlobeIcon /> },
+      { labelKey: 'nav.teamAnalytics', href: '/analytics/team', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.slaTracking', href: '/sla', icon: <ChartBarIcon /> },
+      { labelKey: 'nav.executiveDigest', href: '/reports/digest', icon: <DocumentReportIcon /> },
+      { labelKey: 'nav.costDashboard', href: '/costs', icon: <CurrencyIcon /> },
+      { labelKey: 'nav.auditLog', href: '/audit', icon: <EyeIcon /> },
+      { labelKey: 'nav.settings', href: '/settings', icon: <CogIcon /> },
     ],
   },
 ];
@@ -391,8 +242,11 @@ export function Sidebar() {
   // About read a different build-time value. One runtime source now, so the
   // two footers cannot name different releases of the same console.
   const { version: consoleVersion } = useConsoleVersion();
+  const { t, dir } = useLocale();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { collapsed, toggleCollapsed, widthClass } = useSidebarChrome();
+  const rtl = dir === 'rtl';
 
   // Only a white-labelled organisation overrides the chrome. An unbranded
   // deployment keeps the compiled Tailwind palette, so the platform console
@@ -419,12 +273,12 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile hamburger */}
+      {/* Mobile hamburger — logical start edge */}
       <button
         type="button"
-        aria-label="Open navigation"
+        aria-label={t('nav.openMenu')}
         onClick={() => setMobileOpen(true)}
-        className="md:hidden fixed top-4 left-4 z-40 p-2 rounded-lg bg-surface-card/90 text-fg-secondary hover:text-fg-primary"
+        className="md:hidden fixed top-4 start-4 z-40 p-2 rounded-lg bg-surface-card/90 text-fg-secondary hover:text-fg-primary"
       >
         <svg className="w-5 h-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -442,15 +296,26 @@ export function Sidebar() {
     <aside
       aria-label="Application sidebar"
       className={clsx(
-        'fixed inset-y-0 left-0 w-60 flex flex-col bg-surface-raised/95 border-r border-surface-border z-40 transition-transform duration-200',
-        mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        'fixed inset-y-0 start-0 flex flex-col bg-surface-raised/95 border-e border-surface-border z-40 transition-[width,transform] duration-200',
+        widthClass,
+        mobileOpen
+          ? 'translate-x-0'
+          : rtl
+            ? 'translate-x-full md:translate-x-0'
+            : '-translate-x-full md:translate-x-0',
       )}
     >
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 h-16 border-b border-surface-border">
+      {/* Logo + desktop collapse */}
+      <div
+        className={clsx(
+          'flex h-16 items-center border-b border-surface-border',
+          collapsed ? 'justify-center px-2' : 'gap-2 px-3',
+        )}
+      >
         <div
           className="flex-shrink-0 w-8 h-8 rounded-lg bg-brand-600/20 border border-brand-600/30 flex items-center justify-center overflow-hidden"
           style={brandFrameStyle}
+          title={collapsed ? (branding.is_white_labelled ? branding.product_name : 'FCA AiSOC') : undefined}
         >
           {logoSrc ? (
             // An object URL over bytes this deployment served. The raw path
@@ -464,61 +329,83 @@ export function Sidebar() {
             </span>
           )}
         </div>
-        <div>
-          {branding.is_white_labelled ? (
-            <span className="text-fg-primary font-bold text-base tracking-tight" style={{ color: branding.primary_color }}>
-              {branding.product_name}
-            </span>
-          ) : (
-            <>
-              <span className="text-fg-primary font-bold text-base tracking-tight">Ai</span>
-              <span className="text-brand-400 font-bold text-base tracking-tight">SOC</span>
-              <p className="text-xs text-fg-subtle -mt-0.5">open-source</p>
-            </>
-          )}
-        </div>
-        {/* No status pill here. There is no data source in this file, so the
-            green animated "Live" dot that used to sit beside the product name
-            rendered on every page including one whose API was entirely down.
-            `LiveFeedPanel` drives the same idea off the realtime socket and
-            distinguishes connected-but-silent from receiving. */}
+        {!collapsed ? (
+          <>
+            <div className="min-w-0 flex-1">
+              {branding.is_white_labelled ? (
+                <span className="text-fg-primary font-bold text-base tracking-tight truncate" style={{ color: branding.primary_color }}>
+                  {branding.product_name}
+                </span>
+              ) : (
+                <>
+                  <span className="text-fg-primary font-bold text-base tracking-tight">
+                    FCA{' '}
+                  </span>
+                  <span className="text-fg-primary font-bold text-base tracking-tight">Ai</span>
+                  <span className="text-brand-400 font-bold text-base tracking-tight">SOC</span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={t('nav.collapseSidebar')}
+              aria-expanded
+              className="hidden md:inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-fg-subtle transition-colors hover:bg-surface-hover hover:text-fg-primary"
+            >
+              <svg className="h-4 w-4 rtl-flip" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                {/* Points toward the rail edge in LTR; `.rtl-flip` mirrors in RTL. */}
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
+              </svg>
+            </button>
+          </>
+        ) : null}
       </div>
 
       {/* Nav */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
+      <nav aria-label="Main navigation" className={clsx('flex-1 overflow-y-auto py-4 space-y-5', collapsed ? 'px-2' : 'px-3')}>
         {navSections.map((section, si) => (
           <div key={si}>
-            {section.title && (
+            {section.titleKey && !collapsed ? (
               <p className="px-3 mb-1.5 text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-                {section.title}
+                {t(section.titleKey)}
               </p>
-            )}
+            ) : null}
             <ul className="space-y-0.5">
               {section.items.filter((item) => !item.adminOnly || isAdmin).map((item) => {
                 const active = isActive(item.href);
+                const label = t(item.labelKey);
                 return (
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      title={collapsed ? label : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={clsx(
-                        'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150',
+                        'flex items-center rounded-lg text-sm font-medium transition-all duration-150',
+                        collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
                         active
                           ? 'bg-brand-600/15 text-brand-300 border border-brand-600/20'
                           : 'text-fg-muted hover:text-fg-secondary hover:bg-surface-hover'
                       )}
                     >
                       <span className={active ? 'text-brand-400' : 'text-fg-subtle'}>{item.icon}</span>
-                      <span>{item.label}</span>
-                      {item.liveBadge
+                      {!collapsed ? <span className="truncate">{label}</span> : null}
+                      {!collapsed && item.liveBadge
                         ? item.liveBadge
-                        : typeof item.badge === 'number' && item.badge > 0 && (
+                        : !collapsed && typeof item.badge === 'number' && item.badge > 0 ? (
                             <span
-                              className={`ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full text-white ${item.badgeColor ?? 'bg-gray-600'}`}
+                              className={`ms-auto text-xs font-bold px-1.5 py-0.5 rounded-full text-white ${item.badgeColor ?? 'bg-gray-600'}`}
+                              dir="ltr"
                             >
                               {item.badge > 99 ? '99+' : item.badge}
                             </span>
-                          )}
+                          ) : null}
                     </Link>
                   </li>
                 );
@@ -529,25 +416,45 @@ export function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t border-surface-border">
-        <div className="flex items-center gap-2 text-xs text-fg-subtle">
-          {/* Nothing until the answer arrives, then the answer — including
-              "unknown". A placeholder here would be a guess rendered in the
-              same place a real version goes. */}
-          <span className="font-mono">
-            {consoleVersion === null ? '' : consoleVersion === 'unknown' ? 'version unknown' : `v${consoleVersion}`}
-          </span>
-          <span>·</span>
-          <a
-            href="https://github.com/beenuar/AiSOC"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-fg-muted transition-colors"
-          >
-            AGPL-3.0 License
-          </a>
+      {!collapsed ? (
+        <div className="p-4 border-t border-surface-border">
+          <div className="flex items-center gap-2 text-xs text-fg-subtle">
+            {/* Nothing until the answer arrives, then the answer — including
+                "unknown". A placeholder here would be a guess rendered in the
+                same place a real version goes. */}
+            <span className="font-mono">
+              {consoleVersion === null ? '' : consoleVersion === 'unknown' ? 'version unknown' : `v${consoleVersion}`}
+            </span>
+            <span>·</span>
+            <a
+              href="https://github.com/beenuar/AiSOC"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-fg-muted transition-colors"
+            >
+              AGPL-3.0 License
+            </a>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="border-t border-surface-border p-2">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={t('nav.expandSidebar')}
+            className="flex w-full items-center justify-center rounded-md p-2 text-fg-subtle hover:bg-surface-hover hover:text-fg-primary"
+          >
+            <svg className="h-4 w-4 rotate-180 rtl-flip" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 19l-7-7 7-7"
+              />
+            </svg>
+          </button>
+        </div>
+      )}
     </aside>
     </>
   );

@@ -27,28 +27,30 @@ vi.mock('next/link', () => ({
 import { Sidebar } from './Sidebar';
 
 describe('Sidebar', () => {
-  it('renders the AiSOC mark and the major nav sections', () => {
+  it('renders the FCA AiSOC mark and the major nav sections', () => {
     render(<Sidebar />);
 
     // Brand
+    expect(screen.getByText(/FCA/)).toBeInTheDocument();
     expect(screen.getByText('Ai')).toBeInTheDocument();
     expect(screen.getByText('SOC')).toBeInTheDocument();
 
     // Section headings — Dashboard sits in an unlabelled lead section,
     // everything else is grouped under one of these four titles.
-    expect(screen.getByText('Threat Operations')).toBeInTheDocument();
-    expect(screen.getByText('Intelligence')).toBeInTheDocument();
-    expect(screen.getByText('Automation')).toBeInTheDocument();
-    expect(screen.getByText('Platform')).toBeInTheDocument();
+    // Product default locale is Persian (fa).
+    expect(screen.getByText('عملیات تهدید')).toBeInTheDocument();
+    expect(screen.getByText('اطلاعات تهدید')).toBeInTheDocument();
+    expect(screen.getByText('اتوماسیون')).toBeInTheDocument();
+    expect(screen.getByText('پلتفرم')).toBeInTheDocument();
   });
 
   it('exposes the marketplace and compliance entry points', () => {
     render(<Sidebar />);
 
-    const marketplace = screen.getByRole('link', { name: /marketplace/i });
+    const marketplace = screen.getByRole('link', { name: /بازارچه/i });
     expect(marketplace).toHaveAttribute('href', '/marketplace');
 
-    const compliance = screen.getByRole('link', { name: /compliance/i });
+    const compliance = screen.getByRole('link', { name: /انطباق/i });
     expect(compliance).toHaveAttribute('href', '/compliance');
   });
 

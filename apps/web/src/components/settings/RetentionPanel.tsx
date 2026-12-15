@@ -30,6 +30,7 @@ import toast from 'react-hot-toast';
 
 import { retentionApi, type RetentionPolicy } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 function inputClass() {
   return 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:border-blue-500 focus:outline-none';
@@ -68,6 +69,7 @@ const FIELDS: Field[] = [
 ];
 
 export function RetentionPanel() {
+  const { t } = useLocale();
   const [policy, setPolicy] = useState<RetentionPolicy | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -139,23 +141,21 @@ export function RetentionPanel() {
   return (
     <div data-testid="retention-panel">
       <div className="border-b border-gray-800 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-100">Retention</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          How long this tenant keeps each class of data. Compliance evidence
-          reads these windows, so they are worth setting even where deletion is
-          not switched on.
-        </p>
+        <h2 className="text-base font-semibold text-gray-100">
+          {t('settings.panelRetentionTitle')}
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">{t('settings.panelRetentionDesc')}</p>
       </div>
 
       <div className="space-y-5 px-6 py-5">
         {loadError ? (
-          <EmptyState title="Could not load the retention policy" description={loadError} />
+          <EmptyState title={t('settings.retentionLoadFailed')} description={loadError} />
         ) : loading ? (
-          <EmptyState title="Loading retention policy…" description="" />
+          <EmptyState title={t('settings.retentionLoading')} description="" />
         ) : policy === null ? (
           <EmptyState
-            title="Could not load the retention policy"
-            description="The server did not return a policy."
+            title={t('settings.retentionLoadFailed')}
+            description={t('settings.retentionMissing')}
           />
         ) : (
           <>

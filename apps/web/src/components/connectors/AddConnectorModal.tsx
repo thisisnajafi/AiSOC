@@ -47,6 +47,12 @@ import {
   type OAuthAppView,
   type TroubleshootResponse,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
 
 /**
  * Turn a thrown request error into something an operator can act on.
@@ -158,6 +164,7 @@ interface FieldInputProps {
 }
 
 export function FieldInput({ field, value, onChange, id }: FieldInputProps) {
+  const { t } = useLocale();
   const baseClass =
     'w-full bg-gray-950/60 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/30 transition-colors';
 
@@ -196,7 +203,9 @@ export function FieldInput({ field, value, onChange, id }: FieldInputProps) {
           className={baseClass}
           required={field.required}
         >
-          {!field.required && <option value="">— none —</option>}
+          {!field.required && (
+            <option value="">{t('connectorWizard.noneOption')}</option>
+          )}
           {(field.options ?? []).map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
@@ -214,7 +223,9 @@ export function FieldInput({ field, value, onChange, id }: FieldInputProps) {
             onChange={(e) => onChange(e.target.checked)}
             className="h-4 w-4 rounded border-gray-700 bg-gray-900 text-blue-500 focus:ring-blue-500/30"
           />
-          <span className="text-sm text-gray-300">{field.placeholder ?? 'Enabled'}</span>
+          <span className="text-sm text-gray-300">
+            {field.placeholder ?? t('connectorWizard.enabled')}
+          </span>
         </label>
       );
     case 'number':
@@ -273,6 +284,28 @@ export const CATEGORY_LABEL: Record<string, string> = {
   network: 'Network',
 };
 
+/** Localised category chrome; English `CATEGORY_LABEL` stays for onboarding. */
+function wizardCategoryLabel(cat: string, t: Translate): string {
+  switch (cat) {
+    case 'edr':
+      return t('connectorWizard.catEdr');
+    case 'siem':
+      return t('connectorWizard.catSiem');
+    case 'cloud':
+      return t('connectorWizard.catCloud');
+    case 'iam':
+      return t('connectorWizard.catIam');
+    case 'saas':
+      return t('connectorWizard.catSaas');
+    case 'vcs':
+      return t('connectorWizard.catVcs');
+    case 'network':
+      return t('connectorWizard.catNetwork');
+    default:
+      return CATEGORY_LABEL[cat] ?? cat;
+  }
+}
+
 /**
  * Hand-curated short-list of "most teams pick" connectors that we surface
  * at the very top of the picker. The order is intentional (highest-volume
@@ -283,6 +316,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
  * connector class never breaks the picker.
  */
 export const MOST_TEAMS_PICK: string[] = [
+  'kaspersky',
   'crowdstrike',
   'sentinelone',
   'microsoft_defender',
@@ -312,6 +346,7 @@ function CatalogGrid({
    */
   categoryFilter?: string | null;
 }) {
+  const { t } = useLocale();
   // Apply category and free-text filters in order. Category is a hard cut
   // (operator clicked "Endpoint" — they want endpoint connectors and only
   // endpoint connectors); the search is then applied on top of that.
@@ -354,7 +389,7 @@ function CatalogGrid({
   if (entries.length === 0) {
     return (
       <div className="text-center text-sm text-gray-500 py-12">
-        No connector types are registered in this build.
+        {t('connectorWizard.emptyCatalog')}
       </div>
     );
   }
@@ -362,7 +397,7 @@ function CatalogGrid({
   if (filtered.length === 0) {
     return (
       <div className="text-center text-sm text-gray-500 py-12">
-        No connectors match <span className="text-gray-300">{query}</span>.
+        {t('connectorWizard.noMatch', { query })}
       </div>
     );
   }
@@ -379,7 +414,7 @@ function CatalogGrid({
             id="cat-popular"
             className="text-[11px] uppercase tracking-wider text-amber-300/80 font-semibold mb-2"
           >
-            Most teams pick
+            {t('connectorWizard.mostTeamsPick')}
           </h3>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             {popular.map((entry) => (
@@ -395,7 +430,7 @@ function CatalogGrid({
                   </span>
                   {entry.oauth?.supported_in_hosted && (
                     <span className="text-[10px] uppercase tracking-wider text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/30 rounded px-1.5 py-0.5">
-                      OAuth one-click
+                      {t('connectorWizard.oauthOneClick')}
                     </span>
                   )}
                 </div>
@@ -413,7 +448,7 @@ function CatalogGrid({
             id={`cat-${category}`}
             className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold mb-2"
           >
-            {CATEGORY_LABEL[category] ?? category}
+            {wizardCategoryLabel(category, t)}
           </h3>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             {groupEntries.map((entry) => (
@@ -429,7 +464,7 @@ function CatalogGrid({
                   </span>
                   {entry.oauth?.supported_in_hosted && (
                     <span className="text-[10px] uppercase tracking-wider text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/30 rounded px-1.5 py-0.5">
-                      OAuth one-click
+                      {t('connectorWizard.oauthOneClick')}
                     </span>
                   )}
                 </div>
@@ -463,6 +498,7 @@ function TroubleshootPanel({
   testResult: ConnectorTestResult;
   authConfigKeys: string[];
 }) {
+  const { t } = useLocale();
   const [loading, setLoading] = useState(false);
   const [advice, setAdvice] = useState<TroubleshootResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -485,12 +521,19 @@ function TroubleshootPanel({
     try {
       const result = await connectorsApi.troubleshoot({
         connector_type: connectorId,
-        error: testResult.error ?? testResult.message ?? 'Unknown error',
+        error:
+          testResult.error ??
+          testResult.message ??
+          t('connectorWizard.unknownError'),
         auth_config_keys: authConfigKeys,
       });
       setAdvice(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to ask the troubleshooter');
+      setError(
+        err instanceof Error
+          ? err.message
+          : t('connectorWizard.troubleshootFailed'),
+      );
     } finally {
       setLoading(false);
     }
@@ -501,10 +544,12 @@ function TroubleshootPanel({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-red-300">
-            Connection failed
+            {t('connectorWizard.connectionFailedTitle')}
           </p>
           <p className="text-xs text-red-200/80 mt-1 break-words">
-            {testResult.error ?? testResult.message ?? 'Unknown error'}
+            {testResult.error ??
+              testResult.message ??
+              t('connectorWizard.unknownError')}
           </p>
         </div>
         {!advice && !loading && (
@@ -513,7 +558,7 @@ function TroubleshootPanel({
             onClick={handleAsk}
             className="text-xs whitespace-nowrap bg-red-500/20 hover:bg-red-500/30 text-red-100 border border-red-500/30 px-3 py-1.5 rounded-md transition-colors"
           >
-            Ask AI to fix
+            {t('connectorWizard.askAi')}
           </button>
         )}
       </div>
@@ -521,13 +566,13 @@ function TroubleshootPanel({
       {loading && (
         <div className="flex items-center gap-2 text-xs text-red-200">
           <span className="animate-spin w-3.5 h-3.5 border-2 border-red-300 border-t-transparent rounded-full" />
-          Diagnosing failure…
+          {t('connectorWizard.diagnosing')}
         </div>
       )}
 
       {error && (
         <p className="text-xs text-red-200/80">
-          Troubleshooter unavailable: {error}
+          {t('connectorWizard.troubleshootUnavailable', { error })}
         </p>
       )}
 
@@ -535,13 +580,13 @@ function TroubleshootPanel({
         <div className="space-y-2">
           <div>
             <p className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold mb-1">
-              Likely cause
+              {t('connectorWizard.likelyCause')}
             </p>
             <p className="text-xs text-gray-200">{advice.likely_cause}</p>
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold mb-1">
-              Try this
+              {t('connectorWizard.tryThis')}
             </p>
             <ol className="list-decimal list-inside space-y-1 text-xs text-gray-200 marker:text-gray-500">
               {advice.fix_steps.map((step, idx) => (
@@ -556,7 +601,7 @@ function TroubleshootPanel({
               rel="noreferrer"
               className="inline-block text-xs text-blue-400 hover:text-blue-300 underline-offset-2 hover:underline"
             >
-              Open setup guide →
+              {t('connectorWizard.openGuide')}
             </a>
           )}
         </div>
@@ -606,6 +651,7 @@ function OAuthPanel({
   entry: ConnectorCatalogEntry;
   instanceName: string;
 }) {
+  const { t } = useLocale();
   const [appView, setAppView] = useState<OAuthAppView | null>(null);
   const [loadingApp, setLoadingApp] = useState(true);
   const [appLoadError, setAppLoadError] = useState<string | null>(null);
@@ -646,7 +692,11 @@ function OAuthPanel({
           // click away instead of two.
           setShowRegisterForm(true);
         } else {
-          setAppLoadError(err instanceof Error ? err.message : 'Failed to load OAuth app');
+          setAppLoadError(
+            err instanceof Error
+              ? err.message
+              : t('connectorWizard.oauthLoadFailed'),
+          );
         }
       })
       .finally(() => {
@@ -656,7 +706,7 @@ function OAuthPanel({
     return () => {
       cancelled = true;
     };
-  }, [entry.connector_id]);
+  }, [entry.connector_id, t]);
 
   const handleConnect = async () => {
     if (connecting) return;
@@ -676,7 +726,10 @@ function OAuthPanel({
       // CSRF gate).
       window.location.href = startResp.authorize_url;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to start OAuth flow';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : t('connectorWizard.oauthStartFailed');
       toast.error(msg);
       setConnecting(false);
     }
@@ -698,22 +751,25 @@ function OAuthPanel({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-wider text-emerald-300/90 font-semibold">
-            One-click OAuth
+            {t('connectorWizard.oneClickOauth')}
           </p>
           <p className="text-sm text-gray-100 mt-1">
-            Connect with {entry.connector_name} via OAuth
+            {t('connectorWizard.connectViaOauth', {
+              name: entry.connector_name,
+            })}
           </p>
           <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-            Recommended. We&apos;ll redirect you to {entry.connector_name} to grant access, then
-            store the rotated tokens in the AiSOC vault. No long-lived secrets to paste.
+            {t('connectorWizard.oauthHint', { name: entry.connector_name })}
           </p>
         </div>
         {appView && !showRegisterForm && (
           <span
             className="shrink-0 inline-flex items-center text-[10px] uppercase tracking-wider text-emerald-200 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded"
-            title={`OAuth app last updated ${new Date(appView.updated_at).toLocaleString()}`}
+            title={t('connectorWizard.oauthUpdatedTitle', {
+              when: new Date(appView.updated_at).toLocaleString(),
+            })}
           >
-            App registered
+            {t('connectorWizard.appRegistered')}
           </span>
         )}
       </div>
@@ -721,11 +777,11 @@ function OAuthPanel({
       {loadingApp ? (
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span className="animate-spin w-3.5 h-3.5 border-2 border-gray-500 border-t-transparent rounded-full" />
-          Checking OAuth registration…
+          {t('connectorWizard.checkingOauth')}
         </div>
       ) : appLoadError ? (
         <p className="text-xs text-amber-200">
-          Couldn&apos;t check OAuth registration: {appLoadError}
+          {t('connectorWizard.oauthCheckFailed', { error: appLoadError })}
         </p>
       ) : appView && !showRegisterForm ? (
         // ─── Registered: render the connect button ────────────────────────
@@ -740,14 +796,16 @@ function OAuthPanel({
               {connecting && (
                 <span className="animate-spin w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full" />
               )}
-              Connect with {entry.connector_name}
+              {t('connectorWizard.connectWith', {
+                name: entry.connector_name,
+              })}
             </button>
             <button
               type="button"
               onClick={() => setShowRegisterForm(true)}
               className="text-xs text-gray-400 hover:text-gray-200 px-2 py-1 transition-colors"
             >
-              Rotate client credentials
+              {t('connectorWizard.rotateCredentials')}
             </button>
           </div>
           <p className="text-[11px] text-gray-500 font-mono break-all">
@@ -797,6 +855,7 @@ function OAuthAppRegistrationForm({
   onSaved: () => Promise<void> | void;
   onCancel?: () => void;
 }) {
+  const { t } = useLocale();
   const [clientId, setClientId] = useState(existing?.client_id ?? '');
   const [clientSecret, setClientSecret] = useState('');
   const [authorizeUrl, setAuthorizeUrl] = useState(
@@ -813,7 +872,7 @@ function OAuthAppRegistrationForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientId.trim() || !clientSecret.trim()) {
-      toast.error('Client ID and Client Secret are required');
+      toast.error(t('connectorWizard.clientIdRequired'));
       return;
     }
     setSaving(true);
@@ -833,10 +892,13 @@ function OAuthAppRegistrationForm({
       // it around once the vault has it. The next render of this form will
       // get a blank secret box, which is the right UX for "registered".
       setClientSecret('');
-      toast.success('OAuth app registered');
+      toast.success(t('connectorWizard.oauthRegisteredToast'));
       await onSaved();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to register OAuth app';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : t('connectorWizard.oauthRegisterFailed');
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -849,13 +911,15 @@ function OAuthAppRegistrationForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3 pt-1">
       <p className="text-xs text-gray-400 leading-relaxed">
-        First time connecting? Register your OAuth app in {entry.connector_name} (using the
-        redirect URI shown in the docs), then paste the client credentials below.
+        {t('connectorWizard.oauthRegisterHint', {
+          name: entry.connector_name,
+        })}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-            Client ID <span className="text-red-400">*</span>
+            {t('connectorWizard.clientId')}{' '}
+            <span className="text-red-400">*</span>
           </label>
           <input
             type="text"
@@ -869,13 +933,18 @@ function OAuthAppRegistrationForm({
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-            Client Secret <span className="text-red-400">*</span>
+            {t('connectorWizard.clientSecret')}{' '}
+            <span className="text-red-400">*</span>
           </label>
           <input
             type="password"
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
-            placeholder={existing ? 'Re-enter to rotate' : '••••••••'}
+            placeholder={
+              existing
+                ? t('connectorWizard.secretRotatePlaceholder')
+                : '••••••••'
+            }
             className={clsx(fieldClass, 'font-mono')}
             required
             autoComplete="new-password"
@@ -885,12 +954,12 @@ function OAuthAppRegistrationForm({
 
       <details className="group">
         <summary className="cursor-pointer text-[11px] text-gray-500 hover:text-gray-300 select-none">
-          Override authorize URL, token URL, or scopes
+          {t('connectorWizard.overrideUrls')}
         </summary>
         <div className="mt-3 space-y-3">
           <div>
             <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-              Authorize URL
+              {t('connectorWizard.authorizeUrl')}
             </label>
             <input
               type="url"
@@ -903,7 +972,7 @@ function OAuthAppRegistrationForm({
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-              Token URL
+              {t('connectorWizard.tokenUrl')}
             </label>
             <input
               type="url"
@@ -916,7 +985,7 @@ function OAuthAppRegistrationForm({
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-gray-300 mb-1">
-              Scopes (space- or comma-separated)
+              {t('connectorWizard.scopes')}
             </label>
             <input
               type="text"
@@ -928,7 +997,9 @@ function OAuthAppRegistrationForm({
             />
             {schemaHints?.scopes && schemaHints.scopes.length > 0 && (
               <p className="mt-1 text-[10px] text-gray-600 font-mono">
-                Schema default: {schemaHints.scopes.join(' ')}
+                {t('connectorWizard.schemaDefault', {
+                  scopes: schemaHints.scopes.join(' '),
+                })}
               </p>
             )}
           </div>
@@ -944,7 +1015,9 @@ function OAuthAppRegistrationForm({
           {saving && (
             <span className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full" />
           )}
-          {existing ? 'Update OAuth app' : 'Register OAuth app'}
+          {existing
+            ? t('connectorWizard.updateOauthApp')
+            : t('connectorWizard.registerOauthApp')}
         </button>
         {onCancel && (
           <button
@@ -953,7 +1026,7 @@ function OAuthAppRegistrationForm({
             disabled={saving}
             className="text-xs text-gray-400 hover:text-gray-200 px-2 py-2 transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('connectorWizard.cancel')}
           </button>
         )}
       </div>
@@ -981,6 +1054,7 @@ function ConfigStep({
   setInstanceName,
   testResult,
 }: ConfigStepProps) {
+  const { t } = useLocale();
   const updateField = (name: string, next: string | number | boolean) => {
     setValues({ ...values, [name]: next });
   };
@@ -1004,7 +1078,7 @@ function ConfigStep({
           by "Falcon — production" / "Falcon — staging". */}
       <div>
         <label className="block text-xs font-semibold text-gray-300 mb-1">
-          Instance name
+          {t('connectorWizard.instanceName')}
           <span className="text-red-400 ml-0.5">*</span>
         </label>
         <input
@@ -1016,7 +1090,7 @@ function ConfigStep({
           required
         />
         <p className="mt-1 text-xs text-gray-500">
-          Shown in the connectors list and on alerts ingested through this connector.
+          {t('connectorWizard.instanceHint')}
         </p>
       </div>
 
@@ -1034,7 +1108,7 @@ function ConfigStep({
       {supportsHostedOAuth ? (
         <details className="group rounded-lg border border-gray-800/80 bg-gray-900/30">
           <summary className="cursor-pointer select-none px-4 py-3 text-xs font-semibold text-gray-400 hover:text-gray-200 transition-colors">
-            Or use static credentials instead
+            {t('connectorWizard.orStaticCreds')}
           </summary>
           <div className="px-4 pb-4 pt-1 space-y-5">
             {entry.fields.map((f) => (
@@ -1072,14 +1146,14 @@ function ConfigStep({
 
       {entry.docs_url && (
         <p className="text-xs text-gray-500">
-          Need help?{' '}
+          {t('connectorWizard.needHelp')}{' '}
           <a
             href={entry.docs_url}
             target="_blank"
             rel="noreferrer"
             className="text-blue-400 hover:text-blue-300 underline-offset-2 hover:underline"
           >
-            View setup guide
+            {t('connectorWizard.viewSetupGuide')}
           </a>
         </p>
       )}
@@ -1120,6 +1194,7 @@ function VerifyStep({
   connector: Connector;
   onDone: () => void;
 }) {
+  const { t } = useLocale();
   const [lastEvent, setLastEvent] = useState<ConnectorLastEvent | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -1147,7 +1222,11 @@ function VerifyStep({
         }
       } catch (err) {
         if (cancelled) return;
-        setPollError(err instanceof Error ? err.message : 'Polling failed');
+        setPollError(
+          err instanceof Error
+            ? err.message
+            : t('connectorWizard.pollingFailed'),
+        );
       }
     };
 
@@ -1169,7 +1248,7 @@ function VerifyStep({
       if (pollTimer) clearInterval(pollTimer);
       if (tickTimer) clearInterval(tickTimer);
     };
-  }, [connector.id]);
+  }, [connector.id, t]);
 
   const arrived = Boolean(lastEvent?.last_event_at);
   const timedOut = !arrived && elapsed >= MAX_ELAPSED_SEC;
@@ -1198,43 +1277,35 @@ function VerifyStep({
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-gray-100">
               {arrived
-                ? 'Data is flowing'
+                ? t('connectorWizard.dataFlowing')
                 : timedOut
-                  ? 'No data yet'
-                  : 'Waiting for first event…'}
+                  ? t('connectorWizard.noDataYet')
+                  : t('connectorWizard.waitingFirst')}
             </h3>
             <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-              {arrived ? (
-                <>
-                  AiSOC received the first event from{' '}
-                  <span className="text-gray-200">{connector.name}</span>. The connector is
-                  healthy and on its normal poll cadence.
-                </>
-              ) : timedOut ? (
-                <>
-                  We didn&apos;t see any events from{' '}
-                  <span className="text-gray-200">{connector.name}</span> in five minutes.
-                  This is normal for low-volume sources, but if you expect activity, check the
-                  connector&apos;s Health tab for poll errors.
-                </>
-              ) : (
-                <>
-                  AiSOC is polling <span className="text-gray-200">{connector.name}</span> on
-                  its configured cadence. The first batch usually lands within a minute or two.
-                </>
-              )}
+              {arrived
+                ? t('connectorWizard.arrivedBody', { name: connector.name })
+                : timedOut
+                  ? t('connectorWizard.timedOutBody', { name: connector.name })
+                  : t('connectorWizard.waitingBody', { name: connector.name })}
             </p>
 
             {arrived && lastEvent?.last_event_at && (
               <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                <dt className="text-gray-500">First event</dt>
+                <dt className="text-gray-500">
+                  {t('connectorWizard.firstEvent')}
+                </dt>
                 <dd className="text-gray-200 font-mono">
                   {new Date(lastEvent.last_event_at).toLocaleString()}
                 </dd>
                 {lastEvent.last_event_kind && (
                   <>
-                    <dt className="text-gray-500">Kind</dt>
-                    <dd className="text-gray-200 font-mono">{lastEvent.last_event_kind}</dd>
+                    <dt className="text-gray-500">
+                      {t('connectorWizard.kind')}
+                    </dt>
+                    <dd className="text-gray-200 font-mono">
+                      {lastEvent.last_event_kind}
+                    </dd>
                   </>
                 )}
               </dl>
@@ -1242,20 +1313,23 @@ function VerifyStep({
 
             {!arrived && !timedOut && (
               <p className="mt-3 text-xs text-gray-600 font-mono">
-                {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} elapsed
+                {t('connectorWizard.elapsed', {
+                  time: `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`,
+                })}
               </p>
             )}
 
             {pollError && (
-              <p className="mt-2 text-xs text-red-400">Polling error: {pollError}</p>
+              <p className="mt-2 text-xs text-red-400">
+                {t('connectorWizard.pollingError', { error: pollError })}
+              </p>
             )}
           </div>
         </div>
       </div>
 
       <div className="text-xs text-gray-500 leading-relaxed">
-        You can close this dialog at any time — verification keeps running in the background.
-        Health and freshness for this connector live on its detail page.
+        {t('connectorWizard.verifyHint')}
       </div>
 
       <div className="flex justify-end">
@@ -1269,7 +1343,9 @@ function VerifyStep({
               : 'bg-gray-800 hover:bg-gray-700 text-gray-200',
           )}
         >
-          {arrived ? 'Done' : 'Close — keep waiting in background'}
+          {arrived
+            ? t('connectorWizard.done')
+            : t('connectorWizard.closeKeepWaiting')}
         </button>
       </div>
     </div>
@@ -1307,6 +1383,7 @@ export function AddConnectorModal({
   primedConnectorId,
   activeCategory,
 }: AddConnectorModalProps) {
+  const { t } = useLocale();
   const [step, setStep] = useState<WizardStep>('pick');
   const [catalog, setCatalog] = useState<ConnectorCatalogEntry[] | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -1370,7 +1447,10 @@ export function AddConnectorModal({
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        const msg = err instanceof Error ? err.message : 'Failed to load connector catalog';
+        const msg =
+          err instanceof Error
+            ? err.message
+            : t('connectorWizard.unknownError');
         setCatalogError(msg);
       });
 
@@ -1425,9 +1505,13 @@ export function AddConnectorModal({
       });
       setTestResult(result);
       if (result.success) {
-        toast.success('Connection test passed');
+        toast.success(t('connectorWizard.testPassedToast'));
       } else {
-        toast.error(result.error ?? result.message ?? 'Connection test failed');
+        toast.error(
+          result.error ??
+            result.message ??
+            t('connectorWizard.testFailedToast'),
+        );
       }
     } catch (err) {
       // `ApiError.message` is only "API 502 Bad Gateway — /api/v1/connectors/test".
@@ -1435,7 +1519,7 @@ export function AddConnectorModal({
       // status, and what to set — is in the response body, so a bare `.message`
       // here reproduced the dead end this panel is meant to have stopped
       // showing. Prefer the API's `detail`, fall back to the status line.
-      const msg = describeApiError(err, 'Test request failed');
+      const msg = describeApiError(err, t('connectorWizard.testRequestFailed'));
       setTestResult({ success: false, error: msg });
       toast.error(msg);
     } finally {
@@ -1446,7 +1530,7 @@ export function AddConnectorModal({
   const handleSave = async () => {
     if (!selected) return;
     if (!instanceName.trim()) {
-      toast.error('Please give this connector an instance name');
+      toast.error(t('connectorWizard.needInstanceName'));
       return;
     }
     setSaving(true);
@@ -1459,7 +1543,7 @@ export function AddConnectorModal({
         auth_config,
         connector_config,
       });
-      toast.success(`Connected ${created.name}`);
+      toast.success(t('connectorWizard.connectedToast', { name: created.name }));
       // Notify parent immediately so the connectors list refreshes in the
       // background while the operator watches for the first event. We don't
       // close the modal here — the verify step is the third leg of the
@@ -1472,7 +1556,7 @@ export function AddConnectorModal({
       // Same reasoning as handleTest: a save refused by the credential vault
       // answers 500 with a detail that names AISOC_CREDENTIAL_KEY, and the
       // status line names nothing.
-      const msg = describeApiError(err, 'Failed to save connector');
+      const msg = describeApiError(err, t('connectorWizard.saveFailed'));
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -1524,23 +1608,27 @@ export function AddConnectorModal({
                     className="text-base font-semibold text-gray-100"
                   >
                     {step === 'pick'
-                      ? 'Add connector'
+                      ? t('connectorWizard.titleAdd')
                       : step === 'configure'
-                        ? `Configure ${selected?.connector_name ?? ''}`
-                        : `Verifying ${createdConnector?.name ?? ''}`}
+                        ? t('connectorWizard.titleConfigure', {
+                            name: selected?.connector_name ?? '',
+                          })
+                        : t('connectorWizard.titleVerifying', {
+                            name: createdConnector?.name ?? '',
+                          })}
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {step === 'pick'
-                      ? 'Pick a security tool to connect. Credentials are encrypted with the AiSOC vault.'
+                      ? t('connectorWizard.subtitlePick')
                       : step === 'configure'
-                        ? 'Credentials are tested against the upstream API and only saved on success.'
-                        : 'Watching for the first event to land. This is normally seconds for high-volume sources.'}
+                        ? t('connectorWizard.subtitleConfigure')
+                        : t('connectorWizard.subtitleVerify')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close"
+                  aria-label={t('connectorWizard.closeAria')}
                   className="text-gray-500 hover:text-gray-300 transition-colors p-1"
                 >
                   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1575,7 +1663,7 @@ export function AddConnectorModal({
                         type="search"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Search by name, vendor, or capability"
+                        placeholder={t('connectorWizard.searchPlaceholder')}
                         className="w-full bg-gray-950/60 border border-gray-800 rounded-lg pl-9 pr-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/30"
                         autoFocus
                       />
@@ -1586,15 +1674,15 @@ export function AddConnectorModal({
                         filter so the operator can browse the full catalog. */}
                     {categoryFilter && (
                       <div className="flex items-center gap-2 text-xs text-gray-400">
-                        <span>Filtered to</span>
+                        <span>{t('connectorWizard.filteredTo')}</span>
                         <button
                           type="button"
                           onClick={() => setCategoryFilter(null)}
                           className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-200 px-2.5 py-0.5 hover:bg-blue-500/20 transition-colors"
-                          title="Clear category filter"
+                          title={t('connectorWizard.clearFilter')}
                         >
                           <span className="font-medium">
-                            {CATEGORY_LABEL[categoryFilter] ?? categoryFilter}
+                            {wizardCategoryLabel(categoryFilter, t)}
                           </span>
                           <svg
                             className="h-3 w-3"
@@ -1619,7 +1707,9 @@ export function AddConnectorModal({
                       </div>
                     ) : catalogError ? (
                       <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-                        Failed to load connector catalog: {catalogError}
+                        {t('connectorWizard.catalogFailed', {
+                          error: catalogError,
+                        })}
                       </div>
                     ) : (
                       <CatalogGrid
@@ -1653,15 +1743,20 @@ export function AddConnectorModal({
                 {step === 'pick' ? (
                   <>
                     <p className="text-xs text-gray-600">
-                      {(catalog?.length ?? 0)} connector type
-                      {(catalog?.length ?? 0) === 1 ? '' : 's'} available
+                      {(catalog?.length ?? 0) === 1
+                        ? t('connectorWizard.typesAvailable', {
+                            count: catalog?.length ?? 0,
+                          })
+                        : t('connectorWizard.typesAvailablePlural', {
+                            count: catalog?.length ?? 0,
+                          })}
                     </p>
                     <button
                       type="button"
                       onClick={onClose}
                       className="text-sm text-gray-400 hover:text-gray-200 px-3 py-2 rounded-lg transition-colors"
                     >
-                      Cancel
+                      {t('connectorWizard.cancel')}
                     </button>
                   </>
                 ) : step === 'configure' ? (
@@ -1673,7 +1768,7 @@ export function AddConnectorModal({
                         disabled={saving}
                         className="text-sm text-gray-400 hover:text-gray-200 px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
                       >
-                        ← Back
+                        {t('connectorWizard.back')}
                       </button>
                       {testResult && (
                         <span
@@ -1686,8 +1781,11 @@ export function AddConnectorModal({
                           title={testResult.message ?? testResult.error ?? ''}
                         >
                           {testResult.success
-                            ? testResult.message ?? 'Connection successful'
-                            : testResult.error ?? testResult.message ?? 'Connection failed'}
+                            ? testResult.message ??
+                              t('connectorWizard.connectionSuccessful')
+                            : testResult.error ??
+                              testResult.message ??
+                              t('connectorWizard.connectionFailed')}
                         </span>
                       )}
                     </div>
@@ -1701,7 +1799,7 @@ export function AddConnectorModal({
                         {testing && (
                           <span className="animate-spin w-3.5 h-3.5 border-2 border-blue-400 border-t-transparent rounded-full" />
                         )}
-                        Test connection
+                        {t('connectorWizard.testConnection')}
                       </button>
                       <button
                         type="button"
@@ -1712,7 +1810,7 @@ export function AddConnectorModal({
                         {saving && (
                           <span className="animate-spin w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full" />
                         )}
-                        Save connector
+                        {t('connectorWizard.saveConnector')}
                       </button>
                     </div>
                   </>
@@ -1722,7 +1820,7 @@ export function AddConnectorModal({
                   // shows secondary status. Keeping a lightweight footer
                   // preserves visual rhythm with the previous two steps.
                   <p className="text-xs text-gray-600">
-                    Verification continues in the background even after you close.
+                    {t('connectorWizard.verifyFooter')}
                   </p>
                 )}
               </div>

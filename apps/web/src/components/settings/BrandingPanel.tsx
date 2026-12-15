@@ -33,6 +33,7 @@ import toast from 'react-hot-toast';
 
 import { ApiError, brandingApi, type Branding, type BrandingUpdate } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 function inputClass() {
   return 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:border-blue-500 focus:outline-none';
@@ -74,6 +75,7 @@ function orNull(value: string): string | null {
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 export function BrandingPanel() {
+  const { t } = useLocale();
   const [branding, setBranding] = useState<Branding | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -188,21 +190,22 @@ export function BrandingPanel() {
   return (
     <div data-testid="branding-panel">
       <div className="border-b border-gray-800 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-100">Branding</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          The product name, colours and support details this organisation&apos;s
-          tenants see — and that appear in approval emails and exported
-          reports.
-        </p>
+        <h2 className="text-base font-semibold text-gray-100">
+          {t('settings.panelBrandingTitle')}
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">{t('settings.panelBrandingDesc')}</p>
       </div>
 
       <div className="space-y-5 px-6 py-5">
         {loadError ? (
-          <EmptyState title="Could not load branding" description={loadError} />
+          <EmptyState title={t('settings.brandingLoadFailed')} description={loadError} />
         ) : loading ? (
-          <EmptyState title="Loading branding…" description="" />
+          <EmptyState title={t('settings.brandingLoading')} description="" />
         ) : draft === null ? (
-          <EmptyState title="Could not load branding" description="The server did not return a branding record." />
+          <EmptyState
+            title={t('settings.brandingLoadFailed')}
+            description={t('settings.brandingMissing')}
+          />
         ) : (
           <>
             {noOrg ? (

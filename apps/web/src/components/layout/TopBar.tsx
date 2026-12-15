@@ -9,36 +9,41 @@ import { TimeWindowSelector } from './TimeWindowSelector';
 import { TenantSwitcher } from './TenantSwitcher';
 import { RoleBadge } from './RoleBadge';
 import { useTenant } from './TenantProvider';
+import { useSidebarChrome } from './SidebarChrome';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { bcp47 } from '@/lib/i18n';
+import { clsx } from 'clsx';
 
 // Order matters: longer/more specific paths first so startsWith() picks
 // the right label for nested routes (e.g. /detection/catalog before /detection).
-const routeLabels: Record<string, { title: string; description: string }> = {
-  '/detection/catalog': { title: 'Detection Catalog', description: 'Curated rule packs and templates' },
-  '/settings/rbac': { title: 'Roles & Permissions', description: 'Access control and team management' },
-  '/settings/mfa': { title: 'Two-factor authentication', description: 'Your second factor, and whether this tenant requires one' },
-  '/settings/users': { title: 'Users', description: 'Member and role management' },
-  '/dashboards/soc-insights': { title: 'SOC Insights', description: 'Operational performance and trends' },
-  '/dashboards/operations': { title: 'SOC operations', description: 'Detection pipeline health and throughput' },
-  '/dashboard': { title: 'Dashboard', description: 'SOC overview and metrics' },
-  '/alerts': { title: 'Alerts', description: 'Security alerts and incidents' },
-  '/cases': { title: 'Cases', description: 'Incident case management' },
-  '/hunt': { title: 'Threat Hunting', description: 'Proactive threat hunts and queries' },
-  '/detection': { title: 'Detection Rules', description: 'SIEM detection rules and tuning' },
-  '/threat-intel': { title: 'Threat Intelligence', description: 'IOC lookup and threat feeds' },
-  '/graph': { title: 'Attack Graph', description: 'Visualize relationships across alerts and assets' },
-  '/copilot': { title: 'AI Copilot', description: 'AI-assisted investigation and triage' },
-  '/playbooks': { title: 'Playbooks', description: 'Automated response and SOAR workflows' },
-  '/marketplace': { title: 'Marketplace', description: 'Plugins, integrations, and content packs' },
-  '/honeytokens': { title: 'Honeytokens', description: 'Deception assets and trip-wire alerts' },
-  '/ai-estate': { title: 'AI Estate', description: 'Observed AI apps, agents, MCP servers, keys and grants' },
-  '/purple-team': { title: 'Purple Team', description: 'Adversary emulation and detection coverage' },
-  '/connectors': { title: 'Connectors', description: 'Security tool integrations' },
-  '/compliance': { title: 'Compliance', description: 'Frameworks, controls, and evidence' },
-  '/sla': { title: 'SLA Tracking', description: 'Response time targets and breach risk' },
-  '/audit': { title: 'Audit Log', description: 'Platform activity and security events' },
-  '/settings': { title: 'Settings', description: 'Platform configuration' },
-  '/': { title: 'Dashboard', description: 'SOC overview and metrics' },
-};
+const ROUTE_KEYS: ReadonlyArray<{ path: string; titleKey: string; descKey: string }> = [
+  { path: '/detection/catalog', titleKey: 'routes.detectionCatalogTitle', descKey: 'routes.detectionCatalogDesc' },
+  { path: '/settings/rbac', titleKey: 'routes.rbacTitle', descKey: 'routes.rbacDesc' },
+  { path: '/settings/mfa', titleKey: 'routes.mfaTitle', descKey: 'routes.mfaDesc' },
+  { path: '/settings/users', titleKey: 'routes.usersTitle', descKey: 'routes.usersDesc' },
+  { path: '/dashboards/soc-insights', titleKey: 'routes.socInsightsTitle', descKey: 'routes.socInsightsDesc' },
+  { path: '/dashboards/operations', titleKey: 'routes.socOpsTitle', descKey: 'routes.socOpsDesc' },
+  { path: '/dashboard', titleKey: 'routes.dashboardTitle', descKey: 'routes.dashboardDesc' },
+  { path: '/alerts', titleKey: 'routes.alertsTitle', descKey: 'routes.alertsDesc' },
+  { path: '/queue', titleKey: 'routes.queueTitle', descKey: 'routes.queueDesc' },
+  { path: '/cases', titleKey: 'routes.casesTitle', descKey: 'routes.casesDesc' },
+  { path: '/hunt', titleKey: 'routes.huntTitle', descKey: 'routes.huntDesc' },
+  { path: '/detection', titleKey: 'routes.detectionTitle', descKey: 'routes.detectionDesc' },
+  { path: '/threat-intel', titleKey: 'routes.threatIntelTitle', descKey: 'routes.threatIntelDesc' },
+  { path: '/graph', titleKey: 'routes.graphTitle', descKey: 'routes.graphDesc' },
+  { path: '/copilot', titleKey: 'routes.copilotTitle', descKey: 'routes.copilotDesc' },
+  { path: '/playbooks', titleKey: 'routes.playbooksTitle', descKey: 'routes.playbooksDesc' },
+  { path: '/marketplace', titleKey: 'routes.marketplaceTitle', descKey: 'routes.marketplaceDesc' },
+  { path: '/honeytokens', titleKey: 'routes.honeytokensTitle', descKey: 'routes.honeytokensDesc' },
+  { path: '/ai-estate', titleKey: 'routes.aiEstateTitle', descKey: 'routes.aiEstateDesc' },
+  { path: '/purple-team', titleKey: 'routes.purpleTeamTitle', descKey: 'routes.purpleTeamDesc' },
+  { path: '/connectors', titleKey: 'routes.connectorsTitle', descKey: 'routes.connectorsDesc' },
+  { path: '/compliance', titleKey: 'routes.complianceTitle', descKey: 'routes.complianceDesc' },
+  { path: '/sla', titleKey: 'routes.slaTitle', descKey: 'routes.slaDesc' },
+  { path: '/audit', titleKey: 'routes.auditTitle', descKey: 'routes.auditDesc' },
+  { path: '/settings', titleKey: 'routes.settingsTitle', descKey: 'routes.settingsDesc' },
+  { path: '/', titleKey: 'routes.dashboardTitle', descKey: 'routes.dashboardDesc' },
+];
 
 interface TopBarProps {
   /**
@@ -52,33 +57,29 @@ interface TopBarProps {
 export function TopBar({ demoOffset = false }: TopBarProps) {
   const pathname = usePathname();
   const [now, setNow] = useState<Date | null>(null);
-  const [shortcut, setShortcut] = useState<'⌘K' | 'Ctrl K'>('⌘K');
+  const [shortcut, setShortcut] = useState<'⌘K' | 'Ctrl K'>('Ctrl K');
   const { userRole } = useTenant();
+  const { topBarStartClass } = useSidebarChrome();
+  const { t, locale } = useLocale();
+  const tag = bcp47(locale);
 
-  // Update the clock every second on the client only (avoids hydration drift).
   useEffect(() => {
     setNow(new Date());
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Show the right OS-specific shortcut hint without breaking SSR.
   useEffect(() => {
     if (typeof navigator === 'undefined') return;
     const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform);
     setShortcut(isMac ? '⌘K' : 'Ctrl K');
   }, []);
 
-  // Match the most specific path first. Object insertion order is preserved
-  // and routeLabels lists nested routes (e.g. /detection/catalog) before
-  // their parents so startsWith() picks the deepest match.
-  const routeKey = Object.keys(routeLabels).find(
-    (key) => key !== '/' && (pathname === key || pathname.startsWith(`${key}/`))
-  ) || (pathname === '/' ? '/' : null);
+  const matched = ROUTE_KEYS.find(
+    (entry) =>
+      entry.path !== '/' && (pathname === entry.path || pathname.startsWith(`${entry.path}/`)),
+  ) || (pathname === '/' ? ROUTE_KEYS[ROUTE_KEYS.length - 1] : null);
 
-  // Derive a sensible title for unknown routes from the URL itself instead
-  // of silently falling back to "Alerts", which used to make every page
-  // look like the alerts page.
   const fallbackFromPath = (() => {
     const segment = pathname.split('/').filter(Boolean)[0] ?? '';
     const title = segment
@@ -86,15 +87,15 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
           .split('-')
           .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
           .join(' ')
-      : 'AiSOC';
+      : 'FCA AiSOC';
     return { title, description: '' };
   })();
 
-  const routeInfo = routeKey ? routeLabels[routeKey] : fallbackFromPath;
+  const routeInfo = matched
+    ? { title: t(matched.titleKey), description: t(matched.descKey) }
+    : fallbackFromPath;
 
   const openPalette = () => {
-    // Synthesize the same keystroke the palette listens for. Keeps a single
-    // source of truth — the palette itself owns the open/close logic.
     const event = new KeyboardEvent('keydown', {
       key: 'k',
       metaKey: true,
@@ -105,7 +106,7 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
   };
 
   const timeStr = now
-    ? now.toLocaleTimeString('en-US', {
+    ? now.toLocaleTimeString(tag, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -113,7 +114,7 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
       })
     : '—';
   const dateStr = now
-    ? now.toLocaleDateString('en-US', {
+    ? now.toLocaleDateString(tag, {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
@@ -123,119 +124,102 @@ export function TopBar({ demoOffset = false }: TopBarProps) {
 
   return (
     <header
-      className={`fixed left-60 right-0 h-16 flex items-center justify-between px-6 bg-surface-raised/90 backdrop-blur-sm border-b border-surface-border z-20 ${
-        demoOffset ? 'top-9' : 'top-0'
-      }`}
+      className={clsx(
+        // `start`/`end` are generated; `inset-inline-*` is not — without these
+        // the fixed bar shrink-wraps and leaves grey gutters on both sides.
+        'fixed start-0 end-0 h-16 z-20 min-w-0 w-auto overflow-hidden bg-surface-raised/90 backdrop-blur-sm border-b border-surface-border',
+        topBarStartClass,
+        demoOffset ? 'top-9' : 'top-0',
+      )}
     >
-      {/* Page title */}
-      <div>
-        <h1 className="text-base font-semibold text-fg-primary leading-tight">{routeInfo.title}</h1>
-        <p className="text-xs text-fg-subtle">{routeInfo.description}</p>
-      </div>
+      {/*
+        Inner row owns padding so overflow cannot paint past the viewport
+        edge (RTL: avatar sits on the physical left / inline-end).
+      */}
+      <div className="flex h-full min-w-0 w-full items-center gap-2 md:gap-3 ps-4 pe-4 md:ps-6 md:pe-6">
+        <div className="shrink-0 min-w-0 max-w-[9rem] sm:max-w-[14rem] lg:max-w-[16rem]">
+          <h1 className="text-base font-semibold text-fg-primary leading-tight truncate">
+            {routeInfo.title}
+          </h1>
+          {routeInfo.description ? (
+            <p className="text-xs text-fg-subtle truncate hidden sm:block">
+              {routeInfo.description}
+            </p>
+          ) : null}
+        </div>
 
-      {/* Center: command palette launcher */}
-      <div className="flex-1 max-w-lg mx-8">
-        <button
-          type="button"
-          onClick={openPalette}
-          aria-label="Open command palette"
-          className="group relative flex w-full items-center gap-3 rounded-lg border border-surface-border bg-surface-card/60 px-3 py-2 text-left text-sm text-fg-muted transition-all hover:border-brand-500/40 hover:bg-surface-card focus:border-brand-500/60 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-        >
-          <svg
-            className="h-4 w-4 text-fg-subtle transition-colors group-hover:text-fg-secondary"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+        <div className="flex-1 min-w-0 max-w-md xl:max-w-xl">
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label={t('routes.openPalette')}
+            className="group relative flex w-full min-w-0 items-center gap-2 rounded-lg border border-surface-border bg-surface-card/60 px-3 py-2 text-start text-sm text-fg-muted transition-all hover:border-brand-500/40 hover:bg-surface-card focus:border-brand-500/60 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
-          <span className="flex-1 truncate text-fg-muted group-hover:text-fg-secondary">
-            Search alerts, cases, rules, or run a command…
-          </span>
-          <kbd className="pointer-events-none rounded bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-fg-secondary">
-            {shortcut}
-          </kbd>
-        </button>
-      </div>
-
-      {/* Right: time window, tenant, role badge, clock, theme toggle, notifications, user */}
-      <div className="flex items-center gap-3">
-        {/*
-          v1.5 W4: Global time-window selector. Lives next to the tenant
-          switcher in the TopBar so every page reads from the same context.
-          Hidden on small screens to keep the bar from wrapping.
-        */}
-        <div className="hidden md:block">
-          <TimeWindowSelector />
+            <svg
+              className="h-4 w-4 shrink-0 text-fg-subtle transition-colors group-hover:text-fg-secondary"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+            <span className="flex-1 truncate text-fg-muted group-hover:text-fg-secondary">
+              {t('routes.searchPlaceholder')}
+            </span>
+            <kbd className="pointer-events-none hidden sm:inline shrink-0 rounded bg-surface-hover px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-fg-secondary">
+              {shortcut}
+            </kbd>
+          </button>
         </div>
 
-        {/*
-          v1.5 W5: Tenant switcher. For MSSP parents this is a dropdown of
-          tenants they can pivot into; for standalone tenants this collapses
-          into a read-only badge.
-        */}
-        <div className="hidden md:block">
-          <TenantSwitcher />
-        </div>
-
-        {/*
-          v1.5 W5: Role badge — surfaces the operator's effective role
-          (analyst / analyst-lead / admin / viewer / mssp-admin) so
-          permission boundaries are visible at a glance. The badge intentionally
-          renders even when userRole is null so the slot doesn't reflow as it
-          resolves.
-        */}
-        <div className="hidden lg:block">
-          <RoleBadge role={userRole} />
-        </div>
-
-        {/* Divider between v1.5 console context and existing top-bar chrome. */}
-        <div className="hidden lg:block h-6 w-px bg-surface-border" aria-hidden />
-
-        {/* Clock */}
-        <div className="text-right hidden lg:block">
-          <p className="text-sm font-mono text-fg-secondary" suppressHydrationWarning>{timeStr}</p>
-          <p className="text-xs text-fg-subtle" suppressHydrationWarning>{dateStr}</p>
-        </div>
-
-        {/* Theme toggle (WS-F1) */}
-        <ThemeToggle />
-
-        {/* Notifications — the alert inbox is the notification surface;
-            the bell deep-links there instead of opening a dead dropdown. */}
-        <Link
-          href="/alerts"
-          aria-label="Open notifications"
-          className="relative p-1.5 text-fg-muted hover:text-fg-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 rounded"
-        >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            aria-hidden
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-          </svg>
-          <span
-            aria-hidden
-            className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-surface-raised"
-          />
-        </Link>
-
-        {/* User avatar */}
-        <div className="flex items-center gap-2 cursor-pointer group">
-          <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-xs font-bold text-white">
-            SO
+        <div className="flex min-w-0 shrink items-center justify-end gap-1.5 md:gap-2">
+          <div className="hidden xl:block">
+            <TimeWindowSelector />
           </div>
           <div className="hidden lg:block">
-            <p className="text-xs font-medium text-fg-secondary">SOC Analyst</p>
-            <p className="text-xs text-fg-subtle">Admin</p>
+            <TenantSwitcher />
+          </div>
+          <div className="hidden xl:block">
+            <RoleBadge role={userRole} />
+          </div>
+          <div className="hidden xl:block h-6 w-px bg-surface-border" aria-hidden />
+          <div className="hidden xl:block text-start">
+            <p
+              className="text-sm font-mono text-fg-secondary tabular-nums ltr-isolate"
+              suppressHydrationWarning
+            >
+              {timeStr}
+            </p>
+            <p className="text-xs text-fg-subtle" suppressHydrationWarning>
+              {dateStr}
+            </p>
+          </div>
+          <ThemeToggle />
+          <Link
+            href="/alerts"
+            aria-label={t('routes.alertsTitle')}
+            className="relative shrink-0 p-1.5 text-fg-muted hover:text-fg-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 rounded"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+            </svg>
+            <span aria-hidden className="absolute top-1 end-1 w-2 h-2 bg-red-500 rounded-full ring-2 ring-surface-raised" />
+          </Link>
+          <div className="flex shrink-0 items-center gap-2 cursor-pointer group">
+            <div className="hidden 2xl:block text-start">
+              <p className="text-xs font-medium text-fg-secondary">
+                {t('topBar.socAnalyst')}
+              </p>
+              <p className="text-xs text-fg-subtle">{t('topBar.roleAdmin')}</p>
+            </div>
+            <div className="w-8 h-8 shrink-0 rounded-full bg-brand-600 flex items-center justify-center text-xs font-bold text-white">
+              SO
+            </div>
           </div>
         </div>
       </div>

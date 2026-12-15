@@ -32,12 +32,12 @@ import { entityAlertsHref } from '@/lib/alertEntityFilter';
 
 const ENTITY_TYPE_CONFIG: Record<
   EntityType,
-  { label: string; icon: string; tint: string }
+  { labelKey: string; icon: string; tint: string }
 > = {
-  user: { label: 'User', icon: '👤', tint: 'text-purple-300' },
-  host: { label: 'Host', icon: '🖥️', tint: 'text-cyan-300' },
-  ip: { label: 'IP', icon: '🌐', tint: 'text-blue-300' },
-  domain: { label: 'Domain', icon: '🔗', tint: 'text-emerald-300' },
+  user: { labelKey: 'alerts.entityUser', icon: '👤', tint: 'text-purple-300' },
+  host: { labelKey: 'alerts.entityHost', icon: '🖥️', tint: 'text-cyan-300' },
+  ip: { labelKey: 'alerts.entityIp', icon: '🌐', tint: 'text-blue-300' },
+  domain: { labelKey: 'alerts.entityDomain', icon: '🔗', tint: 'text-emerald-300' },
 };
 
 const SEVERITY_DOT: Record<string, string> = {
@@ -152,7 +152,7 @@ export function describeQueueFailure(error: unknown): string {
 }
 
 function bandFor(score: number, threshold: number): {
-  label: string;
+  labelKey: 'severity.critical' | 'severity.high' | 'severity.medium' | 'severity.low';
   text: string;
   bg: string;
   bar: string;
@@ -161,7 +161,7 @@ function bandFor(score: number, threshold: number): {
   // visually reflects the operator's tuning, not magic numbers.
   if (score >= threshold) {
     return {
-      label: 'Critical',
+      labelKey: 'severity.critical',
       text: 'text-red-300',
       bg: 'bg-red-500/10 border-red-500/30',
       bar: 'bg-red-500',
@@ -169,7 +169,7 @@ function bandFor(score: number, threshold: number): {
   }
   if (score >= threshold * 0.66) {
     return {
-      label: 'High',
+      labelKey: 'severity.high',
       text: 'text-orange-300',
       bg: 'bg-orange-500/10 border-orange-500/30',
       bar: 'bg-orange-500',
@@ -177,14 +177,14 @@ function bandFor(score: number, threshold: number): {
   }
   if (score >= threshold * 0.33) {
     return {
-      label: 'Medium',
+      labelKey: 'severity.medium',
       text: 'text-yellow-300',
       bg: 'bg-yellow-500/10 border-yellow-500/30',
       bar: 'bg-yellow-500',
     };
   }
   return {
-    label: 'Low',
+    labelKey: 'severity.low',
     text: 'text-blue-300',
     bg: 'bg-blue-500/10 border-blue-500/30',
     bar: 'bg-blue-500',
@@ -208,10 +208,10 @@ function RatioStat({
   // off sample data while the queue below it was disclosed as unavailable.
   if (alertCount === undefined || incidentCount === undefined) {
     return (
-      <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
-        <p className="text-xs text-gray-500">Alert → Incident</p>
-        <p className="text-2xl font-bold mt-1 text-gray-600">—</p>
-        <p className="text-[10px] text-gray-600 mt-0.5">{t('common.notMeasured')}</p>
+      <div className="bg-surface-card border border-surface-border rounded-xl px-4 py-3">
+        <p className="text-xs text-fg-muted">{t('alerts.alertToIncident')}</p>
+        <p className="text-2xl font-bold mt-1 text-fg-subtle">—</p>
+        <p className="text-[10px] text-fg-subtle mt-0.5">{t('common.notMeasured')}</p>
       </div>
     );
   }
@@ -228,18 +228,19 @@ function RatioStat({
     ? '0:0'
     : `${ratio.toFixed(1)}:1`;
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
-      <p className="text-xs text-gray-500">Alert → Incident</p>
+    <div className="bg-surface-card border border-surface-border rounded-xl px-4 py-3">
+      <p className="text-xs text-fg-muted">{t('alerts.alertToIncident')}</p>
       <p
         className={clsx(
           'text-2xl font-bold mt-1',
           meets ? 'text-green-400' : 'text-yellow-400',
         )}
+        dir="ltr"
       >
         {display}
       </p>
-      <p className="text-[10px] text-gray-600 mt-0.5">
-        2026 bar ≥ 50:1 {meets ? '✓' : '↑'}
+      <p className="text-[10px] text-fg-subtle mt-0.5">
+        {t('alerts.kpiBar', { mark: meets ? '✓' : '↑' })}
       </p>
     </div>
   );
@@ -265,7 +266,7 @@ function SeverityHistogram({
         return (
           <span
             key={sev}
-            className="flex items-center gap-1 text-[11px] text-gray-400"
+            className="flex items-center gap-1 text-[11px] text-fg-muted"
             title={`${count} ${sev}`}
           >
             <span
@@ -293,7 +294,7 @@ function ScoreBar({
   const pct = Math.min(100, (score / max) * 100);
   return (
     <div className="flex items-center gap-2 w-32 shrink-0">
-      <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+      <div className="flex-1 h-1.5 bg-surface-hover rounded-full overflow-hidden">
         <div
           className={clsx('h-full rounded-full', band.bar)}
           style={{ width: `${pct}%` }}
@@ -320,7 +321,7 @@ function EntityRow({
     <button
       type="button"
       onClick={onSelect}
-      className="w-full flex items-center gap-4 px-4 py-3 hover:bg-gray-800/20 transition-colors border-b border-gray-800/40 last:border-0 text-left"
+      className="w-full flex items-center gap-4 px-4 py-3 hover:bg-surface-hover/20 transition-colors border-b border-surface-border/40 last:border-0 text-start"
     >
       <span className="text-base shrink-0" aria-hidden>
         {cfg.icon}
@@ -329,50 +330,54 @@ function EntityRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className={clsx('text-xs uppercase tracking-wider', cfg.tint)}>
-            {cfg.label}
+            {t(cfg.labelKey)}
           </span>
-          <span className="text-sm text-gray-200 truncate font-medium">
+          <span className="text-sm text-fg-primary truncate font-medium" dir="ltr">
             {record.entity_value}
           </span>
           {record.promoted && (
             <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30 shrink-0">
-              Promoted
+              {t('alerts.promoted')}
             </span>
           )}
         </div>
         {(record.hosts?.length ?? 0) > 0 && (
           <div className="flex items-center gap-1.5 mt-1 min-w-0" data-testid="entity-hosts">
-            <span className="text-[10px] uppercase tracking-wider text-gray-600 shrink-0">
-              Seen on
+            <span className="text-[10px] uppercase tracking-wider text-fg-subtle shrink-0">
+              {t('alerts.seenOn')}
             </span>
             {(record.hosts ?? []).slice(0, 3).map((host) => (
               <span
                 key={host.name}
-                className="truncate rounded bg-gray-800/80 px-1.5 py-0.5 font-mono text-[11px] text-gray-300"
+                className="truncate rounded bg-gray-800/80 px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary"
                 title={`${host.alert_count} alert${host.alert_count === 1 ? '' : 's'} on ${host.name}`}
               >
                 {host.name}
               </span>
             ))}
             {(record.hosts?.length ?? 0) > 3 && (
-              <span className="shrink-0 text-[11px] text-gray-500">
+              <span className="shrink-0 text-[11px] text-fg-muted">
                 +{(record.hosts?.length ?? 0) - 3}
               </span>
             )}
           </div>
         )}
         <div className="flex items-center gap-3 mt-1">
-          <span className="text-xs text-gray-500">
-            {record.alert_count} alert{record.alert_count === 1 ? '' : 's'}
+          <span className="text-xs text-fg-muted">
+            {record.alert_count === 1
+              ? t('alerts.countOne')
+              : t('alerts.count', { count: record.alert_count })}
           </span>
           <span className="text-gray-700">·</span>
           <SeverityHistogram histogram={record.severity_histogram} />
           <span className="text-gray-700">·</span>
-          <span className="text-xs text-gray-500" suppressHydrationWarning>
+          <span className="text-xs text-fg-muted" suppressHydrationWarning>
             {t('alerts.lastSeen')}{' '}
-            {formatDistanceToNow(new Date(record.last_seen), {
-              addSuffix: true,
-            })}
+            <span dir="ltr">
+              {formatDistanceToNow(new Date(record.last_seen), {
+                addSuffix: true,
+              })}
+            </span>
           </span>
         </div>
       </div>
@@ -386,7 +391,7 @@ function EntityRow({
           band.bg,
         )}
       >
-        {band.label}
+        {t(band.labelKey)}
       </span>
     </button>
   );
@@ -415,14 +420,14 @@ function EntityDetailDrawer({
   const alertsHref = entityAlertsHref(record.entity_type, record.entity_value);
 
   return (
-    <div className="fixed inset-0 z-50 flex">
+    <div className="fixed inset-0 z-50">
       <div
-        className="flex-1 bg-black/60"
+        className="absolute inset-0 bg-black/60"
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="w-[480px] max-w-[90vw] bg-gray-950 border-l border-gray-800 overflow-y-auto">
-        <header className="px-5 py-4 border-b border-gray-800 flex items-start justify-between gap-3 sticky top-0 bg-gray-950 z-10">
+      <aside className="absolute inset-y-0 end-0 w-[480px] max-w-[90vw] overflow-y-auto border-s border-surface-border bg-gray-950">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-surface-border bg-gray-950 px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-base" aria-hidden>
@@ -434,16 +439,16 @@ function EntityDetailDrawer({
                   cfg.tint,
                 )}
               >
-                {cfg.label}
+                {t(cfg.labelKey)}
               </span>
             </div>
-            <h2 className="text-lg text-gray-100 font-medium truncate mt-1">
+            <h2 className="text-lg text-fg-primary font-medium truncate mt-1" dir="ltr">
               {record.entity_value}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-300 text-xl leading-none px-2"
+            className="text-fg-muted hover:text-fg-secondary text-xl leading-none px-2"
             aria-label={t('common.close')}
           >
             ×
@@ -453,28 +458,30 @@ function EntityDetailDrawer({
         <div className="px-5 py-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={clsx('rounded-xl px-3 py-2.5 border', band.bg)}>
-              <p className="text-[10px] uppercase tracking-wider text-gray-500">
-                Risk score
+              <p className="text-[10px] uppercase tracking-wider text-fg-muted">
+                {t('alerts.riskScore')}
               </p>
-              <p className={clsx('text-2xl font-bold', band.text)}>
+              <p className={clsx('text-2xl font-bold', band.text)} dir="ltr">
                 {Math.round(record.score)}
               </p>
-              <p className="text-[10px] text-gray-500 mt-0.5">
-                threshold {Math.round(record.threshold)}
+              <p className="text-[10px] text-fg-muted mt-0.5">
+                {t('alerts.thresholdLabel', { threshold: Math.round(record.threshold) })}
               </p>
             </div>
-            <div className="rounded-xl px-3 py-2.5 border border-gray-800/60 bg-gray-900/60">
-              <p className="text-[10px] uppercase tracking-wider text-gray-500">
-                Alerts (window)
+            <div className="rounded-xl px-3 py-2.5 border border-surface-border bg-surface-card">
+              <p className="text-[10px] uppercase tracking-wider text-fg-muted">
+                {t('alerts.alertsWindow')}
               </p>
-              <p className="text-2xl font-bold text-gray-200">
+              <p className="text-2xl font-bold text-fg-primary" dir="ltr">
                 {record.alert_count}
               </p>
-              <p className="text-[10px] text-gray-500 mt-0.5" suppressHydrationWarning>
+              <p className="text-[10px] text-fg-muted mt-0.5" suppressHydrationWarning>
                 {t('alerts.firstSeen')}{' '}
-                {formatDistanceToNow(new Date(record.first_seen), {
-                  addSuffix: true,
-                })}
+                <span dir="ltr">
+                  {formatDistanceToNow(new Date(record.first_seen), {
+                    addSuffix: true,
+                  })}
+                </span>
               </p>
             </div>
           </div>
@@ -482,9 +489,9 @@ function EntityDetailDrawer({
           {record.promoted && record.promoted_incident_id && (
             <div className="rounded-xl px-3 py-2.5 border border-red-500/30 bg-red-500/10">
               <p className="text-[10px] uppercase tracking-wider text-red-300">
-                Promoted to incident
+                {t('alerts.promotedToIncident')}
               </p>
-              <p className="text-sm font-mono text-red-200 mt-1 break-all">
+              <p className="text-sm font-mono text-red-200 mt-1 break-all" dir="ltr">
                 {record.promoted_incident_id}
               </p>
             </div>
@@ -492,17 +499,17 @@ function EntityDetailDrawer({
 
           {(record.hosts?.length ?? 0) > 0 && (
             <div>
-              <h3 className="text-xs uppercase tracking-wider text-gray-500 mb-2">
-                Seen on
+              <h3 className="text-xs uppercase tracking-wider text-fg-muted mb-2">
+                {t('alerts.seenOn')}
               </h3>
               <ul className="space-y-1" data-testid="entity-hosts-detail">
                 {(record.hosts ?? []).map((host) => (
                   <li
                     key={host.name}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-gray-800/60 bg-gray-900/40 px-3 py-1.5 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-surface-border bg-surface-card px-3 py-1.5 text-sm"
                   >
-                    <span className="truncate font-mono text-gray-200">{host.name}</span>
-                    <span className="shrink-0 text-[11px] text-gray-500">
+                    <span className="truncate font-mono text-fg-primary">{host.name}</span>
+                    <span className="shrink-0 text-[11px] text-fg-muted">
                       {host.alert_count} alert{host.alert_count === 1 ? '' : 's'}
                       {host.last_seen && (
                         <span suppressHydrationWarning>
@@ -531,22 +538,22 @@ function EntityDetailDrawer({
               }}
               className="mb-3 inline-flex rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm text-blue-300 hover:bg-blue-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
             >
-              View all alerts for this entity
+              {t('alerts.viewEntityAlerts')}
             </Link>
-            <p className="mb-3 text-xs text-gray-500">Includes matching alerts outside the current risk window.</p>
-            <h3 className="text-xs uppercase tracking-wider text-gray-500 mb-2">
-              Contributing alerts
+            <p className="mb-3 text-xs text-fg-muted">{t('alerts.viewEntityAlertsHint')}</p>
+            <h3 className="text-xs uppercase tracking-wider text-fg-muted mb-2">
+              {t('alerts.contributingAlerts')}
             </h3>
             {record.contributions.length === 0 ? (
-              <p className="text-sm text-gray-600">
-                No contributions in the current decay window.
+              <p className="text-sm text-fg-subtle">
+                {t('alerts.noContributions')}
               </p>
             ) : (
               <ol className="space-y-1.5">
                 {record.contributions.map((c) => (
                   <li
                     key={c.alert_id}
-                    className="flex items-start gap-2 text-sm border border-gray-800/60 bg-gray-900/40 rounded-lg px-3 py-2"
+                    className="flex items-start gap-2 text-sm border border-surface-border bg-surface-card rounded-lg px-3 py-2"
                   >
                     <span
                       className={clsx(
@@ -556,19 +563,19 @@ function EntityDetailDrawer({
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-gray-200 truncate">
+                        <span className="text-fg-primary truncate">
                           {c.title ?? c.alert_id}
                         </span>
-                        <span className="text-[10px] text-gray-500 shrink-0">
+                        <span className="text-[10px] text-fg-muted shrink-0">
                           +{Math.round(c.raw_points)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-gray-500">
+                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-fg-muted">
                         {c.source && <span>{c.source}</span>}
                         {c.source && <span className="text-gray-700">·</span>}
                         {c.host && (
                           <>
-                            <span className="truncate font-mono text-gray-400">{c.host}</span>
+                            <span className="truncate font-mono text-fg-muted">{c.host}</span>
                             <span className="text-gray-700">·</span>
                           </>
                         )}
@@ -638,63 +645,65 @@ export function EntityRiskQueue({ onViewAlerts }: { onViewAlerts?: () => void } 
           role="status"
           className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-200"
         >
-          <span className="font-semibold">Entity-risk queue unavailable:</span>{' '}
-          {describeQueueFailure(failure)} No entity or alert counts are shown
-          below.
+          <span className="font-semibold">{t('alerts.queueUnavailable')}</span>{' '}
+          {describeQueueFailure(failure)} {t('alerts.queueCountsHidden')}
         </div>
       )}
 
       {/* Stats strip — anchored on the 2026 KPI bar */}
       <div className="grid grid-cols-4 gap-3">
-        <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
-          <p className="text-xs text-gray-500">Active entities</p>
+        <div className="bg-surface-card border border-surface-border rounded-xl px-4 py-3">
+          <p className="text-xs text-fg-muted">{t('alerts.activeEntities')}</p>
           <p
             className={clsx(
               'text-2xl font-bold mt-1',
-              total === undefined ? 'text-gray-600' : 'text-gray-200',
+              total === undefined ? 'text-fg-subtle' : 'text-fg-primary',
             )}
+            dir="ltr"
           >
             {total ?? '—'}
           </p>
-          <p className="text-[10px] text-gray-600 mt-0.5">
+          <p className="text-[10px] text-fg-subtle mt-0.5">
             {total === undefined
               ? t('common.notMeasured')
-              : `threshold ${Math.round(threshold)} pts`}
+              : t('alerts.thresholdPts', { threshold: Math.round(threshold) })}
           </p>
         </div>
-        <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
-          <p className="text-xs text-gray-500">Promoted</p>
+        <div className="bg-surface-card border border-surface-border rounded-xl px-4 py-3">
+          <p className="text-xs text-fg-muted">{t('alerts.promoted')}</p>
           <p
             className={clsx(
               'text-2xl font-bold mt-1',
-              promotedCount === undefined ? 'text-gray-600' : 'text-red-400',
+              promotedCount === undefined ? 'text-fg-subtle' : 'text-red-400',
             )}
+            dir="ltr"
           >
             {promotedCount ?? '—'}
           </p>
-          <p className="text-[10px] text-gray-600 mt-0.5">
-            {promotedCount === undefined ? t('common.notMeasured') : 'entity-incidents'}
+          <p className="text-[10px] text-fg-subtle mt-0.5">
+            {promotedCount === undefined ? t('common.notMeasured') : t('alerts.entityIncidents')}
           </p>
         </div>
-        <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
-          <p className="text-xs text-gray-500">Contributing alerts</p>
+        <div className="bg-surface-card border border-surface-border rounded-xl px-4 py-3">
+          <p className="text-xs text-fg-muted">{t('alerts.contributingAlerts')}</p>
           <p
             className={clsx(
               'text-2xl font-bold mt-1',
-              alertCount === undefined ? 'text-gray-600' : 'text-gray-200',
+              alertCount === undefined ? 'text-fg-subtle' : 'text-fg-primary',
             )}
+            dir="ltr"
           >
             {alertCount ?? '—'}
           </p>
-          <p className="text-[10px] text-gray-600 mt-0.5">
-            {alertCount === undefined ? t('common.notMeasured') : 'current decay window'}
+          <p className="text-[10px] text-fg-subtle mt-0.5">
+            {alertCount === undefined ? t('common.notMeasured') : t('alerts.decayWindow')}
           </p>
         </div>
         <RatioStat alertCount={alertCount} incidentCount={promotedCount} />
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-3 flex-wrap py-3 px-4 bg-gray-900/40 border border-gray-800/60 rounded-xl">
+      <div className="flex items-center gap-3 flex-wrap py-3 px-4 bg-surface-card border border-surface-border rounded-xl">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setPromotedOnly(false)}
@@ -702,10 +711,10 @@ export function EntityRiskQueue({ onViewAlerts }: { onViewAlerts?: () => void } 
               'text-xs px-2.5 py-1 rounded-lg transition-colors',
               !promotedOnly
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800/60',
+                : 'text-fg-muted hover:text-fg-secondary hover:bg-surface-hover/60',
             )}
           >
-            All entities
+            {t('alerts.allEntities')}
           </button>
           <button
             onClick={() => setPromotedOnly(true)}
@@ -713,33 +722,32 @@ export function EntityRiskQueue({ onViewAlerts }: { onViewAlerts?: () => void } 
               'text-xs px-2.5 py-1 rounded-lg transition-colors',
               promotedOnly
                 ? 'bg-red-600 text-white'
-                : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800/60',
+                : 'text-fg-muted hover:text-fg-secondary hover:bg-surface-hover/60',
             )}
           >
-            Promoted only
+            {t('alerts.promotedOnly')}
           </button>
         </div>
-        <span className="ml-auto text-xs text-gray-600">
-          {entities.length} shown
+        <span className="ms-auto text-xs text-fg-subtle">
+          {t('alerts.shownCount', { count: entities.length })}
         </span>
       </div>
 
       {/* Queue */}
-      <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl overflow-hidden">
-        <div className="flex items-center px-4 py-2 border-b border-gray-800/60 bg-gray-900/80 gap-4">
-          <span className="text-xs text-gray-500 flex-1">ENTITY</span>
-          <span className="text-xs text-gray-500 w-32">RISK</span>
-          <span className="text-xs text-gray-500 w-20 text-center">BAND</span>
+      <div className="bg-surface-card border border-surface-border rounded-xl overflow-hidden">
+        <div className="flex items-center px-4 py-2 border-b border-surface-border bg-gray-900/80 gap-4">
+          <span className="text-xs text-fg-muted flex-1">{t('alerts.colEntity')}</span>
+          <span className="text-xs text-fg-muted w-32">{t('alerts.colRisk')}</span>
+          <span className="text-xs text-fg-muted w-20 text-center">{t('alerts.colBand')}</span>
         </div>
 
         {queueError ? (
-          <div className="flex flex-col items-center justify-center h-32 text-gray-500 gap-1 px-4 text-center">
+          <div className="flex flex-col items-center justify-center h-32 text-fg-muted gap-1 px-4 text-center">
             <p className="text-sm text-amber-200/80">
-              The entity queue could not be loaded.
+              {t('alerts.queueLoadFailed')}
             </p>
-            <p className="text-[11px] text-gray-600">
-              Treat this as unknown rather than as an empty queue — see the
-              message above.
+            <p className="text-[11px] text-fg-subtle">
+              {t('alerts.queueUnknownHint')}
             </p>
           </div>
         ) : queueLoading && entities.length === 0 ? (
@@ -747,14 +755,14 @@ export function EntityRiskQueue({ onViewAlerts }: { onViewAlerts?: () => void } 
             <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : entities.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-32 text-gray-500 gap-1">
+          <div className="flex flex-col items-center justify-center h-32 text-fg-muted gap-1">
             <p className="text-sm">
               {promotedOnly
-                ? 'No entities have crossed the promotion threshold yet.'
-                : 'No entities are currently being tracked.'}
+                ? t('alerts.noPromotedEntities')
+                : t('alerts.noTrackedEntities')}
             </p>
-            <p className="text-[11px] text-gray-600">
-              Decay window: 24h · half-life: 4h
+            <p className="text-[11px] text-fg-subtle">
+              {t('alerts.decayHint')}
             </p>
           </div>
         ) : (

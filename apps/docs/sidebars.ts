@@ -144,6 +144,7 @@ const sidebars: SidebarsConfig = {
         "connectors/imperva",
         "connectors/jira",
         "connectors/jumpcloud",
+        "connectors/kaspersky",
         "connectors/kubernetes-audit",
         "connectors/lacework",
         "connectors/llm_usage",

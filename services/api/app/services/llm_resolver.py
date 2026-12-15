@@ -49,7 +49,11 @@ from app.core.config import settings
 from app.models.llm_credential import TenantLlmCredential
 from app.security.credential_vault import CredentialVaultError, get_vault
 from app.services.llm_credential_transport import is_unroutable
-from app.services.llm_tenant_routing import allows_unauthenticated, tenant_route
+from app.services.llm_tenant_routing import (
+    allows_unauthenticated,
+    deployment_key_for_saved_endpoint,
+    tenant_route,
+)
 from app.services.model_aliases import gateway_url, is_gateway_alias, resolve_api_key
 
 logger = logging.getLogger(__name__)
@@ -268,6 +272,11 @@ async def resolve_llm_config(db: AsyncSession, tenant_id: uuid.UUID) -> LlmConfi
                 tenant_contributed_key = True
             # A failed decrypt may use an environment key only when it
             # belongs to this same endpoint. Otherwise the call is refused.
+
+    if not api_key:
+        inherited = deployment_key_for_saved_endpoint(base_url)
+        if inherited:
+            api_key = inherited
 
     source = _classify_source(
         env_base_url=env_base_url,

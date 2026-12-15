@@ -4,6 +4,7 @@ import { useState } from "react";
 import useSWR, { mutate } from "swr";
 import { useTenantId } from "@/components/layout/TenantProvider";
 import { apiFetch, apiHeaders } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // Same-origin by default — Next.js rewrites proxy `/api/v1/honeytokens/*`
 // to the honeytokens service. Override with `NEXT_PUBLIC_HONEYTOKENS_URL`
@@ -129,6 +130,7 @@ function CreateTokenModal({
   onClose: () => void;
   onCreate: () => void;
 }) {
+  const { t } = useLocale();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [tokenType, setTokenType] = useState("aws_key");
@@ -165,7 +167,7 @@ function CreateTokenModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
       <div className="bg-gray-900 rounded-lg shadow-xl border border-gray-700 w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-gray-100 mb-4">Create Honeytoken</h2>
+        <h2 className="text-lg font-semibold text-gray-100 mb-4">{t('honeytokens.createTitle')}</h2>
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">Name *</label>
@@ -303,6 +305,7 @@ function TriggersPanel({ tokenId, onClose }: { tokenId: string; onClose: () => v
 }
 
 export default function HoneytokensPage() {
+  const { t } = useLocale();
   const tenantId = useTenantId();
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("");
@@ -353,10 +356,8 @@ export default function HoneytokensPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-100">Honeytokens</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Deploy deception tokens and get alerted on first access.
-          </p>
+          <h1 className="text-2xl font-bold text-gray-100">{t('honeytokens.title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('honeytokens.subtitle')}</p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
@@ -364,7 +365,7 @@ export default function HoneytokensPage() {
           title={tenantId ? undefined : 'Waiting for the active tenant to resolve'}
           className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
         >
-          + New Token
+          {t('honeytokens.newToken')}
         </button>
       </div>
 

@@ -122,7 +122,15 @@ function CaseCard({ c }: { c: Case }) {
               <span
                 className={clsx("text-xs font-medium px-2 py-0.5 rounded border", sev.className)}
               >
-                {sev.label}
+                {c.severity === "critical"
+                  ? t("severity.critical")
+                  : c.severity === "high"
+                    ? t("severity.high")
+                    : c.severity === "medium"
+                      ? t("severity.medium")
+                      : c.severity === "low"
+                        ? t("severity.low")
+                        : sev.label}
               </span>
               <span
                 className={clsx(
@@ -131,16 +139,30 @@ function CaseCard({ c }: { c: Case }) {
                 )}
               >
                 <span className={clsx("w-1.5 h-1.5 rounded-full", sts.dot)} />
-                {sts.label}
+                {c.status === "contained"
+                  ? t("cases.contained")
+                  : c.status === "closed"
+                    ? t("cases.closed")
+                    : c.status === "new"
+                      ? t("status.new")
+                      : c.status === "triaged"
+                        ? t("status.triaged")
+                        : c.status === "investigating"
+                          ? t("status.investigating")
+                          : c.status === "resolved"
+                            ? t("status.resolved")
+                            : sts.label}
               </span>
             </div>
             <h3 className="text-sm font-medium text-gray-200 group-hover:text-white truncate">
               {c.title}
             </h3>
             <div className="flex items-center gap-3 mt-2">
-              <span className="text-xs text-gray-500">#{displayId}</span>
+              <span className="text-xs text-gray-500" dir="ltr">#{displayId}</span>
               <span className="text-xs text-gray-500">·</span>
-              <span className="text-xs text-gray-500">{c.alertCount ?? 0} alerts</span>
+              <span className="text-xs text-gray-500">
+                {t("cases.alertCount", { count: c.alertCount ?? 0 })}
+              </span>
               {c.assignee && (
                 <>
                   <span className="text-xs text-gray-500">·</span>
@@ -149,10 +171,10 @@ function CaseCard({ c }: { c: Case }) {
               )}
             </div>
           </div>
-          <div className="text-right shrink-0 flex flex-col items-end gap-2">
+            <div className="text-end shrink-0 flex flex-col items-end gap-2">
             {/* A bare timestamp in the corner of a card says nothing about
                 which event it marks. */}
-            <p className="text-xs text-gray-500" title={t("cases.openedAt")} suppressHydrationWarning>
+            <p className="text-xs text-gray-500" title={t("cases.openedAt")} suppressHydrationWarning dir="ltr">
               {format(new Date(c.createdAt), "MMM dd, HH:mm")}
             </p>
             {c.tags && c.tags.length > 0 && (
@@ -170,7 +192,7 @@ function CaseCard({ c }: { c: Case }) {
             <button
               onClick={(e) => {
                 e.preventDefault();
-                toast.success("Incident report generated — downloading PDF");
+                toast.success(t("cases.reportReady"));
               }}
               className="flex items-center gap-1 text-xs text-gray-500 hover:text-blue-400 transition-colors opacity-0 group-hover:opacity-100"
             >
@@ -182,7 +204,7 @@ function CaseCard({ c }: { c: Case }) {
                   d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 />
               </svg>
-              {t("common.export")} Report
+              {t("cases.exportReport")}
             </button>
           </div>
         </div>
@@ -259,13 +281,13 @@ export function CasesView() {
         <div>
           <h1 className="text-xl font-semibold text-gray-100">{t("cases.title")}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Manage security investigations and incidents
+            {t("cases.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             disabled
-            title="Case creation wizard is planned for v1.1"
+            title={t("cases.newCasePlanned")}
             className="flex items-center gap-2 bg-gray-700 text-gray-400 text-sm font-medium px-4 py-2 rounded-lg cursor-not-allowed select-none"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -276,10 +298,10 @@ export function CasesView() {
                 d="M12 4v16m8-8H4"
               />
             </svg>
-            New Case
+            {t("cases.newCase")}
           </button>
           <span className="text-xs font-medium rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5">
-            Planned for v1.1
+            {t("alerts.plannedV11")}
           </span>
         </div>
       </div>
@@ -304,7 +326,7 @@ export function CasesView() {
               key={s}
               onClick={() => setStatusFilter(s)}
               className={clsx(
-                "bg-gray-900/60 border rounded-xl p-4 text-left transition-all",
+                "bg-gray-900/60 border rounded-xl p-4 text-start transition-all",
                 statusFilter === s
                   ? "border-blue-500/50 bg-blue-500/5"
                   : "border-gray-800/60 hover:border-gray-700"
@@ -315,11 +337,20 @@ export function CasesView() {
                   "text-2xl font-bold",
                   statCounts[s] === null ? "text-gray-600" : "text-gray-100"
                 )}
+                dir="ltr"
               >
                 {statCounts[s] === null ? "—" : statCounts[s]}
               </p>
               <p className="text-xs text-gray-500 mt-0.5 capitalize">
-                {s === "all" ? "All Cases" : s.replace("_", " ")}
+                {s === "all"
+                  ? t("cases.allCases")
+                  : s === "new"
+                    ? t("status.new")
+                    : s === "investigating"
+                      ? t("status.investigating")
+                      : s === "resolved"
+                        ? t("status.resolved")
+                        : t("cases.closed")}
               </p>
             </button>
           );
@@ -350,7 +381,7 @@ export function CasesView() {
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
           <svg
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"
+            className="absolute inset-inline-start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -366,11 +397,11 @@ export function CasesView() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search cases…"
+            placeholder={t("cases.searchPlaceholder")}
             // The placeholder disappears the moment anything is typed, so
             // it is not a label. This one is, and it translates.
             aria-label={t("common.search")}
-            className="w-full pl-9 pr-4 py-2 bg-gray-900/60 border border-gray-800 rounded-lg text-sm text-gray-300 placeholder-gray-600 focus:outline-none focus:border-blue-500/50"
+            className="w-full ps-9 pe-4 py-2 bg-gray-900/60 border border-gray-800 rounded-lg text-sm text-gray-300 placeholder-gray-600 focus:outline-none focus:border-blue-500/50"
           />
         </div>
 
@@ -380,16 +411,16 @@ export function CasesView() {
             in a filter row whose meaning is carried by the options
             themselves for a sighted reader. */}
         <select
-          aria-label="Filter cases by severity"
+          aria-label={t("cases.filterSeverity")}
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value as Case["severity"] | "all")}
           className="bg-gray-900/60 border border-gray-800 rounded-lg text-sm text-gray-400 px-3 py-2 focus:outline-none focus:border-blue-500/50"
         >
-          <option value="all">All Severities</option>
-          <option value="critical">Critical</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
+          <option value="all">{t("cases.allSeverities")}</option>
+          <option value="critical">{t("severity.critical")}</option>
+          <option value="high">{t("severity.high")}</option>
+          <option value="medium">{t("severity.medium")}</option>
+          <option value="low">{t("severity.low")}</option>
         </select>
 
         {/* The same `countsUnknown` the five stat cards above already honour.
@@ -401,11 +432,11 @@ export function CasesView() {
           className="text-xs text-gray-500"
           title={
             countsUnknown
-              ? "The case service has not answered, so there is no count to show."
+              ? t("cases.serviceSilent")
               : undefined
           }
         >
-          {countsUnknown ? "— cases" : `${cases.length} cases`}
+          {countsUnknown ? t("cases.casesUnknown") : t("cases.casesCount", { count: cases.length })}
         </span>
       </div>
 
@@ -418,7 +449,7 @@ export function CasesView() {
         <EmptyState
           icon={EmptyStateIcons.case}
           title={t("cases.loadFailed")}
-          description="The case service did not answer. This is not a report that no cases exist — retry, or check the API is reachable."
+          description={t("cases.loadFailedHint")}
         />
       ) : cases.length === 0 ? (
         // WS-F5 — distinguish "filter miss" from "no cases ever". The former
@@ -427,8 +458,8 @@ export function CasesView() {
         statusFilter !== "all" || severityFilter !== "all" || search ? (
           <EmptyState
             icon={EmptyStateIcons.search}
-            title="No cases match these filters"
-            description="Try clearing the status, severity, or search filter to widen the view."
+            title={t("cases.noMatchTitle")}
+            description={t("cases.noMatchHint")}
             action={
               <button
                 onClick={() => {
@@ -438,7 +469,7 @@ export function CasesView() {
                 }}
                 className="text-xs px-3 py-1.5 rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 transition-colors"
               >
-                Clear filters
+                {t("cases.clearFilters")}
               </button>
             }
           />
@@ -446,7 +477,7 @@ export function CasesView() {
           <EmptyState
             icon={EmptyStateIcons.case}
             title={t("cases.empty")}
-            description="Cases bundle related alerts, evidence, and analyst notes into a single investigation. Promote alerts to a case from the Alerts tab, or click ‘New Case’ to start a manual investigation."
+            description={t("cases.emptyHint")}
           />
         )
       ) : (

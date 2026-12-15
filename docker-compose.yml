@@ -812,6 +812,10 @@ services:
       # Opt-in: 0/off/false spends the token ceiling on answer tokens instead
       # of hidden reasoning (thinking-tier models). Unset = provider default.
       AISOC_LLM_THINKING: ${AISOC_LLM_THINKING:-}
+      # Analyst-facing LLM prose language. ``fa`` asks triage / investigation /
+      # explain / summary / report prompts to answer in Persian while keeping
+      # technical terms, JSON keys and verdict enums in English.
+      AISOC_OUTPUT_LANGUAGE: ${AISOC_OUTPUT_LANGUAGE:-fa}
       REALTIME_URL: ${REALTIME_URL:-http://realtime:4000}
       # The investigation agent sends this when it asks threatintel for actor
       # attribution; threatintel's gate fails closed, so the caller must hold

@@ -25,6 +25,7 @@
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { metricsApi, type FunnelMetrics } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Period = '1h' | '24h' | '7d' | '30d';
 
@@ -116,29 +117,29 @@ function Tile({ label, value, delta, lowerIsBetter = false, unit, sampleCount }:
         : delta > 0;
   const deltaColor =
     isGood === null
-      ? 'text-gray-500'
+      ? 'text-fg-subtle'
       : isGood
-        ? 'text-green-400'
-        : 'text-red-400';
+        ? 'text-emerald-600 [[data-theme=dark]_&]:text-green-400'
+        : 'text-red-600 [[data-theme=dark]_&]:text-red-400';
 
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4 min-w-0">
-      <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider truncate">
+    <div className="bg-surface-card border border-surface-border rounded-xl p-4 min-w-0 shadow-sm">
+      <p className="text-[11px] text-fg-muted font-medium uppercase tracking-wider truncate">
         {label}
       </p>
       <p
         className={clsx(
           'mt-1 tabular-nums truncate',
           unmeasured
-            ? 'text-2xl font-bold text-gray-500'
-            : 'text-2xl font-bold text-gray-100',
+            ? 'text-2xl font-bold text-fg-subtle'
+            : 'text-2xl font-bold text-fg-primary',
         )}
       >
         {unmeasured ? '—' : value}
       </p>
       <div className="flex items-baseline gap-2 mt-1">
         {unmeasured ? (
-          <span className="text-[11px] text-gray-500 truncate">
+          <span className="text-[11px] text-fg-subtle truncate">
             not measured{unit ? ` · no ${unit}` : ''}
           </span>
         ) : (
@@ -146,7 +147,7 @@ function Tile({ label, value, delta, lowerIsBetter = false, unit, sampleCount }:
             <span className={clsx('text-xs font-medium tabular-nums', deltaColor)}>
               {formatDelta(delta)}
             </span>
-            {unit && <span className="text-[11px] text-gray-600 truncate">{unit}</span>}
+            {unit && <span className="text-[11px] text-fg-subtle truncate">{unit}</span>}
           </>
         )}
       </div>
@@ -156,29 +157,29 @@ function Tile({ label, value, delta, lowerIsBetter = false, unit, sampleCount }:
 
 function LoadingTile({ label }: { label: string }) {
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4 min-w-0">
-      <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider truncate">
+    <div className="bg-surface-card border border-surface-border rounded-xl p-4 min-w-0 shadow-sm">
+      <p className="text-[11px] text-fg-muted font-medium uppercase tracking-wider truncate">
         {label}
       </p>
-      <div className="mt-2 h-7 w-20 rounded bg-gray-800/60 animate-pulse" />
-      <div className="mt-2 h-3 w-12 rounded bg-gray-800/40 animate-pulse" />
+      <div className="mt-2 h-7 w-20 rounded bg-surface-hover animate-pulse" />
+      <div className="mt-2 h-3 w-12 rounded bg-surface-subtle animate-pulse" />
     </div>
   );
 }
-
-const TILE_LABELS = [
-  'Events of Interest',
-  'Correlation Instances',
-  'Alerts Generated',
-  'Signal / Noise',
-  'MTTD',
-  'Analyst Queue',
-] as const;
 
 export function FunnelKpiBar({
   period = '24h',
   cacheKey,
 }: FunnelKpiBarProps = {}) {
+  const { t } = useLocale();
+  const tileLabels = [
+    t('dashboard.eventsOfInterest'),
+    t('dashboard.correlationInstances'),
+    t('dashboard.alertsGenerated'),
+    t('dashboard.signalNoise'),
+    t('dashboard.mttd'),
+    t('dashboard.analystQueue'),
+  ];
   const key = cacheKey ?? `funnel-metrics:${period}`;
   const { data, error, isLoading } = useSWR<FunnelMetrics>(
     key,
@@ -205,20 +206,22 @@ export function FunnelKpiBar({
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-100">
-              Operations Funnel
+            <h2 className="text-base font-semibold text-fg-primary">
+              {t('dashboard.funnelTitle')}
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Live tenant pipeline: events → correlations → alerts
+            <p className="text-xs text-fg-subtle mt-0.5">
+              {t('dashboard.funnelHint')}
             </p>
           </div>
-          <span className="text-xs text-gray-500">Last {period}</span>
+          <span className="text-xs text-fg-subtle">
+            {t('dashboard.lastPeriod', { period })}
+          </span>
         </div>
-        <div className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">
-          <p className="font-semibold">Funnel metrics unavailable</p>
+        <div className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-700 [[data-theme=dark]_&]:text-red-200">
+          <p className="font-semibold">{t('dashboard.funnelUnavailable')}</p>
           <p className="mt-1 text-xs text-red-300/80">{errorMessage}</p>
           <p className="mt-1 text-xs text-red-300/60">
-            SWR will keep retrying every 4s; refresh the page if it persists.
+            {t('dashboard.funnelRetryHint')}
           </p>
         </div>
       </div>
@@ -229,11 +232,13 @@ export function FunnelKpiBar({
     return (
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold text-gray-100">Operations Funnel</h2>
-          <span className="text-xs text-gray-500">Last {period}</span>
+          <h2 className="text-base font-semibold text-fg-primary">{t('dashboard.funnelTitle')}</h2>
+          <span className="text-xs text-fg-subtle">
+            {t('dashboard.lastPeriod', { period })}
+          </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {TILE_LABELS.map((l) => (
+          {tileLabels.map((l) => (
             <LoadingTile key={l} label={l} />
           ))}
         </div>
@@ -247,56 +252,58 @@ export function FunnelKpiBar({
     <div>
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h2 className="text-base font-semibold text-gray-100">
-            Operations Funnel
+          <h2 className="text-base font-semibold text-fg-primary">
+            {t('dashboard.funnelTitle')}
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Live tenant pipeline: events → correlations → alerts
+          <p className="text-xs text-fg-subtle mt-0.5">
+            {t('dashboard.funnelHint')}
           </p>
         </div>
-        <span className="text-xs text-gray-500">Last {period}</span>
+        <span className="text-xs text-fg-subtle">
+          {t('dashboard.lastPeriod', { period })}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <Tile
-          label="Events of Interest"
+          label={t('dashboard.eventsOfInterest')}
           value={formatNumber(data.events_of_interest)}
           delta={deltas.events_of_interest}
-          unit="events"
+          unit={t('dashboard.unitEvents')}
         />
         <Tile
-          label="Correlation Instances"
+          label={t('dashboard.correlationInstances')}
           value={formatNumber(data.correlation_instances)}
           delta={deltas.correlation_instances}
-          unit="groups"
+          unit={t('dashboard.unitGroups')}
         />
         <Tile
-          label="Alerts Generated"
+          label={t('dashboard.alertsGenerated')}
           value={formatNumber(data.alerts_generated)}
           delta={deltas.alerts_generated}
-          unit="alerts"
+          unit={t('dashboard.unitAlerts')}
         />
         <Tile
-          label="Signal / Noise"
+          label={t('dashboard.signalNoise')}
           value={formatPercent(data.signal_to_noise)}
           delta={deltas.signal_to_noise}
           sampleCount={data.signal_to_noise_sample_count}
-          unit="decided verdicts"
+          unit={t('dashboard.unitVerdicts')}
         />
         <Tile
-          label="MTTD"
+          label={t('dashboard.mttd')}
           value={formatDurationSeconds(data.mttd_seconds)}
           delta={deltas.mttd_seconds}
           sampleCount={data.mttd_sample_count}
           lowerIsBetter
-          unit="acknowledged alerts"
+          unit={t('dashboard.unitAckAlerts')}
         />
         <Tile
-          label="Analyst Queue"
+          label={t('dashboard.analystQueue')}
           value={formatNumber(data.analyst_queue_depth)}
           delta={deltas.analyst_queue_depth}
           lowerIsBetter
-          unit="open"
+          unit={t('dashboard.unitOpen')}
         />
       </div>
     </div>

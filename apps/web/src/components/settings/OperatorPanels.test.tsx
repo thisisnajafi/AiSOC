@@ -97,7 +97,7 @@ afterEach(() => {
 
 describe('BrandingPanel', () => {
   const branding = {
-    product_name: 'AiSOC',
+    product_name: 'FCA AiSOC',
     primary_color: '#1d4ed8',
     accent_color: '#0ea5e9',
     support_email: 'soc@example.com',
@@ -557,7 +557,7 @@ describe('DelegationsPanel — granting and revoking', () => {
 
 describe('BrandingPanel — saving and assets', () => {
   const branding = {
-    product_name: 'AiSOC',
+    product_name: 'FCA AiSOC',
     primary_color: '#1d4ed8',
     accent_color: '#0ea5e9',
     support_email: 'soc@example.com',

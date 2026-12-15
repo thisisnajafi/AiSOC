@@ -19,6 +19,7 @@ import { MitreRuleHeatmap } from './MitreRuleHeatmap';
 import { ConfidenceTrends } from './ConfidenceTrends';
 import { DriftInbox } from './DriftInbox';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Demo fallback ────────────────────────────────────────────────────────────
 
@@ -124,51 +125,32 @@ const LANG_LABEL: Record<DetectionLanguage, string> = {
 };
 
 const LANG_BADGE: Record<DetectionLanguage, string> = {
-  sigma: 'bg-blue-500/10 text-blue-300 ring-blue-500/30',
-  yara: 'bg-purple-500/10 text-purple-300 ring-purple-500/30',
-  kql: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
-  eql: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
-  lucene: 'bg-cyan-500/10 text-cyan-300 ring-cyan-500/30',
-  regex: 'bg-pink-500/10 text-pink-300 ring-pink-500/30',
-  'aisoc-match': 'bg-slate-500/10 text-slate-300 ring-slate-500/30',
+  sigma: 'bg-blue-500/10 text-blue-700 ring-blue-500/30 dark:text-blue-300',
+  yara: 'bg-purple-500/10 text-purple-700 ring-purple-500/30 dark:text-purple-300',
+  kql: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300',
+  eql: 'bg-amber-500/10 text-amber-800 ring-amber-500/30 dark:text-amber-300',
+  lucene: 'bg-cyan-500/10 text-cyan-800 ring-cyan-500/30 dark:text-cyan-300',
+  regex: 'bg-pink-500/10 text-pink-700 ring-pink-500/30 dark:text-pink-300',
+  'aisoc-match': 'bg-slate-500/10 text-fg-secondary ring-surface-border',
 };
 
 const SEVERITY_BADGE: Record<string, string> = {
-  critical: 'bg-red-500/10 text-red-300 ring-red-500/40',
-  high: 'bg-orange-500/10 text-orange-300 ring-orange-500/40',
-  medium: 'bg-yellow-500/10 text-yellow-300 ring-yellow-500/40',
-  low: 'bg-blue-500/10 text-blue-300 ring-blue-500/40',
-  info: 'bg-slate-500/10 text-slate-300 ring-slate-500/40',
+  critical: 'bg-red-500/10 text-red-700 ring-red-500/40 dark:text-red-300',
+  high: 'bg-orange-500/10 text-orange-700 ring-orange-500/40 dark:text-orange-300',
+  medium: 'bg-yellow-500/10 text-yellow-800 ring-yellow-500/40 dark:text-yellow-300',
+  low: 'bg-blue-500/10 text-blue-700 ring-blue-500/40 dark:text-blue-300',
+  info: 'bg-slate-500/10 text-fg-secondary ring-surface-border',
 };
 
 // ─── Tabs ────────────────────────────────────────────────────────────────────
 
 type DetectionsTab = 'rules' | 'coverage' | 'confidence' | 'drift';
 
-const TABS: { id: DetectionsTab; label: string; description: string }[] = [
-  {
-    id: 'rules',
-    label: 'Rules',
-    description: 'Author, tune, and operate the active rule library.',
-  },
-  {
-    id: 'coverage',
-    label: 'Coverage',
-    description:
-      'Rule-centric MITRE ATT&CK heatmap — see what kill-chain stages are well covered and where the tuning gaps are.',
-  },
-  {
-    id: 'confidence',
-    label: 'Confidence',
-    description:
-      'How trustworthy is your rule library? Distribution, per-tactic averages, and the rules dragging the average down.',
-  },
-  {
-    id: 'drift',
-    label: 'Drift',
-    description:
-      'Rules that need attention: noisy false-positive rates, low confidence, or stale ones that have stopped firing.',
-  },
+const TABS: { id: DetectionsTab; labelKey: string }[] = [
+  { id: 'rules', labelKey: 'detection.tabRules' },
+  { id: 'coverage', labelKey: 'detection.tabCoverage' },
+  { id: 'confidence', labelKey: 'detection.tabConfidence' },
+  { id: 'drift', labelKey: 'detection.tabDrift' },
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -179,6 +161,7 @@ const TABS: { id: DetectionsTab; label: string; description: string }[] = [
 const PAGE_SIZE = 50;
 
 export function DetectionsView() {
+  const { t: tr } = useLocale();
   const [tab, setTab] = useState<DetectionsTab>('rules');
   const [search, setSearch] = useState('');
   const [language, setLanguage] = useState<DetectionLanguage | 'all'>('all');
@@ -390,20 +373,20 @@ export function DetectionsView() {
       {/* Header */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-100">
-            Detection rules
+          <h1 className="text-2xl font-semibold text-fg-primary">
+            {tr('detection.title')}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-gray-500">
-            {TABS.find((t) => t.id === tab)?.description ??
-              'Author, test, and operate detection logic across log sources.'}
+          <p className="mt-1 max-w-2xl text-sm text-fg-muted">
+            {TABS.find((tabDef) => tabDef.id === tab)?.description ??
+              tr('detection.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/detection/proposals"
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-800 px-3 py-2 text-sm text-gray-300 hover:bg-gray-800"
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm text-fg-secondary transition-colors hover:bg-surface-hover"
           >
-            Proposals
+            {tr('detection.proposals')}
           </Link>
           <Link
             href="/detection/new"
@@ -418,60 +401,59 @@ export function DetectionsView() {
             >
               <path d="M12 5v14M5 12h14" strokeLinecap="round" />
             </svg>
-            New rule
+            {tr('detection.newRule')}
           </Link>
         </div>
       </div>
 
       {/* Tabs */}
       <div
-        className="flex gap-1 rounded-md border border-gray-800 bg-gray-950 p-0.5 text-sm"
+        className="flex gap-1 rounded-md border border-surface-border bg-surface-subtle p-0.5 text-sm"
         role="tablist"
-        aria-label="Detection management views"
+        aria-label={tr('detection.tabsAria')}
       >
-        {TABS.map((t) => (
+        {TABS.map((tabDef) => (
           <button
-            key={t.id}
+            key={tabDef.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={tab === tabDef.id}
             onClick={() => {
-              setTab(t.id);
-              if (t.id !== 'rules') clearSelection();
+              setTab(tabDef.id);
+              if (tabDef.id !== 'rules') clearSelection();
             }}
             className={clsx(
               'flex-1 rounded px-3 py-1.5 transition-colors sm:flex-none sm:min-w-[7rem]',
-              tab === t.id
-                ? 'bg-gray-800 text-gray-100'
-                : 'text-gray-400 hover:text-gray-200',
+              tab === tabDef.id
+                ? 'bg-surface-card text-fg-primary shadow-sm ring-1 ring-surface-border'
+                : 'text-fg-muted hover:text-fg-primary',
             )}
           >
-            {t.label}
+            {tr(tabDef.labelKey)}
           </button>
         ))}
       </div>
 
       {/* Demo banner */}
       {useFallback && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-200">
-          Detection API unreachable — showing curated demo rules so you can
-          explore the workflow.
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+          {tr('detection.demoBanner')}
         </div>
       )}
 
       {tab === 'rules' && (
         <>
           {/* Filters */}
-          <div className="flex flex-col gap-3 rounded-lg border border-gray-800 bg-gray-900/40 p-3 lg:flex-row lg:items-center">
+          <div className="flex flex-col gap-3 rounded-lg border border-surface-border bg-surface-card p-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, tag, or technique (T1059, lolbin, identity)…"
-                className="w-full rounded-md border border-gray-800 bg-gray-950 px-9 py-2 text-sm text-gray-200 placeholder-gray-600 outline-none transition-colors focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/40"
+                placeholder={tr('detection.searchPlaceholder')}
+                className="w-full rounded-md border border-surface-border bg-surface-base ps-9 pe-3 py-2 text-sm text-fg-primary placeholder:text-fg-subtle outline-none transition-colors focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/40"
               />
               <svg
-                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500"
+                className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -487,9 +469,9 @@ export function DetectionsView() {
               onChange={(e) =>
                 setLanguage(e.target.value as DetectionLanguage | 'all')
               }
-              className="rounded-md border border-gray-800 bg-gray-950 px-3 py-2 text-sm text-gray-300 outline-none focus:border-blue-500/60"
+              className="rounded-md border border-surface-border bg-surface-base px-3 py-2 text-sm text-fg-secondary outline-none focus:border-blue-500/60"
             >
-              <option value="all">All languages</option>
+              <option value="all">{tr('detection.allLanguages')}</option>
               <option value="aisoc-match">Engine (compiled)</option>
               <option value="sigma">Sigma</option>
               <option value="yara">YARA</option>
@@ -499,7 +481,7 @@ export function DetectionsView() {
               <option value="regex">Regex</option>
             </select>
 
-            <div className="inline-flex rounded-md border border-gray-800 bg-gray-950 p-0.5 text-xs">
+            <div className="inline-flex rounded-md border border-surface-border bg-surface-base p-0.5 text-xs">
               {(['all', 'on', 'off'] as const).map((opt) => (
                 <button
                   key={opt}
@@ -508,11 +490,15 @@ export function DetectionsView() {
                   className={clsx(
                     'rounded px-3 py-1.5 transition-colors',
                     enabledFilter === opt
-                      ? 'bg-gray-800 text-gray-100'
-                      : 'text-gray-400 hover:text-gray-200',
+                      ? 'bg-surface-card text-fg-primary shadow-sm ring-1 ring-surface-border'
+                      : 'text-fg-muted hover:text-fg-primary',
                   )}
                 >
-                  {opt === 'all' ? 'All' : opt === 'on' ? 'Enabled' : 'Disabled'}
+                  {opt === 'all'
+                    ? tr('detection.filterAll')
+                    : opt === 'on'
+                      ? tr('detection.filterEnabled')
+                      : tr('detection.filterDisabled')}
                 </button>
               ))}
             </div>
@@ -525,34 +511,35 @@ export function DetectionsView() {
               role="toolbar"
               aria-label="Bulk rule actions"
             >
-              <span className="text-blue-200">
-                <span className="font-mono font-semibold">{selected.size}</span>{' '}
-                rule{selected.size === 1 ? '' : 's'} selected
+              <span className="text-blue-800 dark:text-blue-200">
+                {selected.size === 1
+                  ? tr('detection.selectedOne', { n: String(selected.size) })
+                  : tr('detection.selectedMany', { n: String(selected.size) })}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ms-auto flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => runBulkToggle(true)}
                   disabled={bulkPending}
                   className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Enable
+                  {tr('detection.enable')}
                 </button>
                 <button
                   type="button"
                   onClick={() => runBulkToggle(false)}
                   disabled={bulkPending}
-                  className="rounded-md bg-gray-700 px-3 py-1.5 text-xs font-medium text-gray-100 transition-colors hover:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-md bg-surface-hover px-3 py-1.5 text-xs font-medium text-fg-primary transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Disable
+                  {tr('detection.disable')}
                 </button>
                 <button
                   type="button"
                   onClick={clearSelection}
                   disabled={bulkPending}
-                  className="rounded-md border border-gray-700 px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-800 disabled:opacity-60"
+                  className="rounded-md border border-surface-border px-3 py-1.5 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-60"
                 >
-                  Clear
+                  {tr('detection.clear')}
                 </button>
               </div>
             </div>
@@ -562,7 +549,7 @@ export function DetectionsView() {
               different questions: the page used to answer neither, printing
               "No detection rules yet" beside a tile crediting 2,511 rules. */}
           {!isLoading && !error && (
-            <p className="px-1 text-xs text-gray-500">
+            <p className="px-1 text-xs text-fg-subtle">
               {matchedTotal.toLocaleString()} matching
               {libraryTotal > 0 && (
                 <>
@@ -580,7 +567,7 @@ export function DetectionsView() {
               total as if it were the whole corpus is the same mistake in a
               quieter costume. */}
           {missingArtefacts.length > 0 && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-200">
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
               Part of the compiled corpus is missing from this deployment (
               {missingArtefacts.join(', ')}), so the library below is
               incomplete. Rebuild the API image from a tree where{' '}
@@ -601,8 +588,10 @@ export function DetectionsView() {
             // Saying "no rules" here would repeat the defect the surface was
             // reported for, in the one case where it is most misleading.
             <EmptyState
-              title="The built-in rule library could not be read"
-              description={`The detection engine still loads and fires these rules — this service cannot see the compiled corpus to list them. ${catalogError}`}
+              title={tr('detection.catalogUnreadTitle')}
+              description={tr('detection.catalogUnreadHint', {
+                detail: String(catalogError),
+              })}
             />
           ) : error && !useFallback ? (
             // "No detection rules yet" on a failed read tells an operator
@@ -610,8 +599,8 @@ export function DetectionsView() {
             // ErrorState below is a sibling rather than an alternative, so
             // both used to render — the reassuring one first.
             <EmptyState
-              title="Could not load detection rules"
-              description="The detection service did not answer. This is not a report that no rules exist."
+              title={tr('detection.loadFailed')}
+              description={tr('detection.loadFailedHint')}
             />
           ) : filtered.length === 0 ? (
             libraryTotal === 0 ? (
@@ -620,21 +609,21 @@ export function DetectionsView() {
               // nothing. A default install ships 2,614 engine rules, so this
               // now means what it says.
               <EmptyState
-                title="No detection rules yet"
-                description="This deployment carries no compiled detection corpus and no rules have been authored here. Write one in Sigma, KQL, or EQL to start building coverage."
+                title={tr('detection.emptyYetTitle')}
+                description={tr('detection.emptyYetHint')}
                 action={
                   <Link
                     href="/detection/new"
                     className="rounded-md bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
                   >
-                    Create a rule
+                    {tr('detection.createRule')}
                   </Link>
                 }
               />
             ) : (
               <EmptyState
-                title="No rules match your filters"
-                description="Try clearing the search, switching language, or showing all enabled states."
+                title={tr('detection.noMatchTitle')}
+                description={tr('detection.noMatchHint')}
                 action={
                   <button
                     type="button"
@@ -643,9 +632,9 @@ export function DetectionsView() {
                       setLanguage('all');
                       setEnabledFilter('all');
                     }}
-                    className="rounded-md border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800"
+                    className="rounded-md border border-surface-border bg-surface-card px-4 py-2 text-sm text-fg-secondary hover:bg-surface-hover"
                   >
-                    Clear filters
+                    {tr('detection.clearFilters')}
                   </button>
                 }
               />
@@ -653,7 +642,7 @@ export function DetectionsView() {
           ) : (
             <>
               {/* Select-all header — small horizontal strip above the list */}
-              <div className="flex items-center gap-2 px-1 text-xs text-gray-500">
+              <div className="flex items-center gap-2 px-1 text-xs text-fg-subtle">
                 <input
                   type="checkbox"
                   checked={allFilteredSelected}
@@ -663,7 +652,7 @@ export function DetectionsView() {
                       ? 'Deselect all visible rules'
                       : 'Select all visible rules'
                   }
-                  className="h-3.5 w-3.5 cursor-pointer rounded border-gray-700 bg-gray-950 accent-blue-500"
+                  className="h-3.5 w-3.5 cursor-pointer rounded border-surface-border bg-surface-base accent-blue-500"
                 />
                 <span>
                   {allFilteredSelected
@@ -686,14 +675,14 @@ export function DetectionsView() {
 
               {pageCount > 1 && (
                 <nav
-                  className="flex items-center justify-between gap-3 px-1 text-xs text-gray-400"
+                  className="flex items-center justify-between gap-3 px-1 text-xs text-fg-muted"
                   aria-label="Rule library pages"
                 >
                   <button
                     type="button"
                     onClick={() => setPage((p) => Math.max(0, p - 1))}
                     disabled={page === 0}
-                    className="rounded-md border border-gray-800 px-3 py-1.5 text-gray-300 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-md border border-surface-border bg-surface-card px-3 py-1.5 text-fg-secondary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -706,7 +695,7 @@ export function DetectionsView() {
                       setPage((p) => Math.min(pageCount - 1, p + 1))
                     }
                     disabled={page >= pageCount - 1}
-                    className="rounded-md border border-gray-800 px-3 py-1.5 text-gray-300 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-md border border-surface-border bg-surface-card px-3 py-1.5 text-fg-secondary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -755,10 +744,10 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
     <Link
       href={`/detection/${rule.id}`}
       className={clsx(
-        'group block rounded-lg border bg-gray-900/40 p-4 transition-colors',
+        'group block rounded-lg border bg-surface-card p-4 transition-colors',
         selected
           ? 'border-blue-500/50 bg-blue-500/5 hover:bg-blue-500/10'
-          : 'border-gray-800 hover:border-gray-700 hover:bg-gray-900/70',
+          : 'border-surface-border hover:bg-surface-hover',
       )}
     >
       <div className="flex items-start gap-4">
@@ -777,14 +766,14 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
               // Click handler does the work; keep onChange to satisfy React.
             }}
             aria-label={`Select rule ${rule.name}`}
-            className="h-3.5 w-3.5 cursor-pointer rounded border-gray-700 bg-gray-950 accent-blue-500"
+            className="h-3.5 w-3.5 cursor-pointer rounded border-surface-border bg-surface-base accent-blue-500"
           />
           <span
             className={clsx(
               'inline-flex h-2.5 w-2.5 rounded-full',
               rule.enabled
                 ? 'bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.18)]'
-                : 'bg-gray-600',
+                : 'bg-fg-subtle/40',
             )}
           />
         </div>
@@ -792,7 +781,7 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
         {/* Body */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-sm font-semibold text-gray-100 group-hover:text-blue-300">
+            <h3 className="truncate text-sm font-semibold text-fg-primary group-hover:text-blue-600 dark:group-hover:text-blue-300">
               {rule.name}
             </h3>
             <span
@@ -807,7 +796,8 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
               <span
                 className={clsx(
                   'rounded-md px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ring-1',
-                  SEVERITY_BADGE[rule.severity] ?? 'bg-gray-800 text-gray-300',
+                  SEVERITY_BADGE[rule.severity] ??
+                    'bg-surface-hover text-fg-secondary ring-surface-border',
                 )}
               >
                 {rule.severity}
@@ -816,7 +806,7 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
             {rule.isBuiltin && (
               <span
                 title="Loaded and evaluated by the detection engine. Disabling it here stops the engine firing it for this tenant."
-                className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-sky-300 ring-1 ring-sky-500/30"
+                className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-sky-700 ring-1 ring-sky-500/30 dark:text-sky-300"
               >
                 Built-in
               </span>
@@ -827,22 +817,23 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
             // The id an alert carries. An analyst reading "detection:
             // det-cloud-063" off an alert searches for exactly this string,
             // so it belongs on the card rather than one click deeper.
-            <p className="mt-1 font-mono text-[11px] text-gray-500">
+            <p className="mt-1 font-mono text-[11px] text-fg-subtle" dir="ltr">
               {rule.sourceId}
             </p>
           )}
 
           {rule.description && (
-            <p className="mt-1 text-sm text-gray-400 line-clamp-2">
+            <p className="mt-1 line-clamp-2 text-sm text-fg-muted">
               {rule.description}
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
             {rule.mitre?.slice(0, 4).map((id) => (
               <span
                 key={id}
-                className="rounded-md bg-gray-800/60 px-1.5 py-0.5 font-mono text-[11px] text-gray-300"
+                className="rounded-md bg-surface-hover px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary"
+                dir="ltr"
               >
                 {id}
               </span>
@@ -850,7 +841,7 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
             {rule.tags?.slice(0, 5).map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-gray-800/40 px-2 py-0.5 text-[11px] text-gray-400"
+                className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] text-fg-muted"
               >
                 #{tag}
               </span>
@@ -858,12 +849,12 @@ function RuleCard({ rule, selected, onSelect, onToggle }: RuleCardProps) {
           </div>
         </div>
 
-        {/* Right meta + toggle */}
+        {/* End meta + toggle */}
         <div className="flex flex-col items-end gap-2">
-          <div className="text-right text-xs text-gray-500">
+          <div className="text-end text-xs text-fg-subtle">
             {!rule.isBuiltin && (
               <div>
-                <span className="font-mono text-gray-300">
+                <span className="font-mono text-fg-secondary">
                   {rule.hitCount ?? 0}
                 </span>{' '}
                 hits
@@ -905,16 +896,13 @@ function Toggle({ enabled, onChange }: ToggleProps) {
       aria-checked={enabled}
       aria-label={enabled ? 'Disable rule' : 'Enable rule'}
       className={clsx(
-        'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-        enabled ? 'bg-emerald-500/70' : 'bg-gray-700',
+        'inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
+        enabled
+          ? 'justify-end bg-emerald-500'
+          : 'justify-start bg-surface-hover ring-1 ring-surface-border',
       )}
     >
-      <span
-        className={clsx(
-          'inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform',
-          enabled ? 'translate-x-4' : 'translate-x-0.5',
-        )}
-      />
+      <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
     </button>
   );
 }

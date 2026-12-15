@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react';
 
 import type { InsightTile } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface InsightTileCardProps {
   tile: InsightTile;
@@ -19,12 +20,13 @@ interface InsightTileCardProps {
 }
 
 export function InsightTileCard({ tile, sparkline }: InsightTileCardProps) {
+  const { t } = useLocale();
   const direction = deltaDirection(tile);
   const deltaLabel = formatDelta(tile.delta_pct);
   const deltaTitle =
     tile.delta_pct === null
-      ? 'No data for the previous window — delta undefined.'
-      : `Compared to the previous window: ${deltaLabel}.`;
+      ? t('socInsights.deltaUndefined')
+      : t('socInsights.deltaCompared', { delta: deltaLabel });
 
   return (
     <div
@@ -32,7 +34,7 @@ export function InsightTileCard({ tile, sparkline }: InsightTileCardProps) {
       // The `aria-label` rolls the value + delta into one string so a
       // screen reader announces the change without us shipping a
       // table-with-headers.
-      aria-label={`${tile.label}: ${formatValue(tile)}, ${deltaTitle}`}
+      aria-label={`${tile.label}: ${formatValue(tile, t)}, ${deltaTitle}`}
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs uppercase tracking-wide text-fg-muted">
@@ -53,7 +55,9 @@ export function InsightTileCard({ tile, sparkline }: InsightTileCardProps) {
       </div>
 
       <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
-        <span className="text-3xl font-bold tabular-nums text-fg-primary">{formatValue(tile)}</span>
+        <span className="text-3xl font-bold tabular-nums text-fg-primary">
+          {formatValue(tile, t)}
+        </span>
         <div className="text-fg-muted">{sparkline}</div>
       </div>
     </div>
@@ -64,7 +68,9 @@ export function InsightTileCard({ tile, sparkline }: InsightTileCardProps) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function formatValue(tile: InsightTile): string {
+type TFn = (key: string, values?: Record<string, string | number>) => string;
+
+function formatValue(tile: InsightTile, t: TFn): string {
   // An averaging tile that averaged nothing publishes 0.0 with a
   // `sample_count` of 0, because making the mean nullable would break
   // every generated client. The pair is the measurement, so the console
@@ -73,7 +79,7 @@ function formatValue(tile: InsightTile): string {
   //
   // `=== 0` rather than falsiness, and only when the field is present, so
   // an older server that does not send it is unaffected.
-  if (tile.sample_count === 0) return 'not measured';
+  if (tile.sample_count === 0) return t('socInsights.notMeasured');
 
   switch (tile.unit) {
     case 'hours':

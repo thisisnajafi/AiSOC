@@ -150,7 +150,7 @@ async def test_old_failure_text_does_not_poison_the_next_question(monkeypatch):
     make_model = factory.make_chat_model
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
         monkeypatch.setattr(factory, "make_chat_model", lambda *a, **kw: make_model(*a, http_async_client=client, **kw))
-        text, source, reason = await copilot._get_openai_reply(
+        text, source, reason, _notice = await copilot._get_openai_reply(
             {
                 "messages": [
                     {"role": "user", "content": "Investigate this alert."},

@@ -91,7 +91,7 @@ class TestCopilotProvenance:
     @pytest.mark.asyncio
     async def test_no_api_key_is_reported_as_template(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-        text, source, reason = await copilot_mod._get_openai_reply({"messages": []}, "what happened?")
+        text, source, reason, _notice = await copilot_mod._get_openai_reply({"messages": []}, "what happened?")
         assert source == "template"
         assert text, "the fallback should still say something useful"
         # The reason is carried alongside the source (issue #1275): "nothing
@@ -108,7 +108,7 @@ class TestCopilotProvenance:
             raise RuntimeError("provider unreachable")
 
         monkeypatch.setattr("app.llm.factory.make_chat_model", _boom, raising=False)
-        _text, source, reason = await copilot_mod._get_openai_reply({"messages": []}, "hello")
+        _text, source, reason, _notice = await copilot_mod._get_openai_reply({"messages": []}, "hello")
         assert source == "template"
         assert reason == copilot_mod.CALL_FAILED
 

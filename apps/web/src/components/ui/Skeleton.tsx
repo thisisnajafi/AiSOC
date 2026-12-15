@@ -23,7 +23,7 @@ export function Skeleton({ className, rounded = 'md', ...props }: SkeletonProps)
   return (
     <div
       className={clsx(
-        'animate-pulse bg-gradient-to-r from-gray-800/40 via-gray-700/40 to-gray-800/40 bg-[length:200%_100%]',
+        'animate-pulse bg-gradient-to-r from-surface-hover via-surface-subtle to-surface-hover bg-[length:200%_100%]',
         roundedClass,
         className,
       )}
@@ -51,7 +51,7 @@ export function SkeletonList({ count = 5, className, rowClassName }: SkeletonLis
 
 export function SkeletonCard() {
   return (
-    <div className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-5 space-y-4">
+    <div className="rounded-xl border border-surface-border bg-surface-card p-5 space-y-4">
       <Skeleton className="h-4 w-1/3" />
       <Skeleton className="h-8 w-2/3" />
       <Skeleton className="h-3 w-full" />

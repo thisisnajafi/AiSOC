@@ -28,6 +28,7 @@ import dynamic from 'next/dynamic';
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { format, formatDistanceToNow } from 'date-fns';
+import { faIR } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import {
   huntApi,
@@ -63,12 +64,12 @@ const LANGS: Array<{ id: Lang; label: string; monaco: string }> = [
   { id: 'esql', label: 'ES|QL', monaco: 'plaintext' },
 ];
 
-const TIME_PRESETS: Array<{ id: string; label: string; ms: number }> = [
-  { id: '15m', label: 'Last 15 min', ms: 15 * 60 * 1000 },
-  { id: '1h', label: 'Last hour', ms: 60 * 60 * 1000 },
-  { id: '24h', label: 'Last 24 hours', ms: 24 * 60 * 60 * 1000 },
-  { id: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60 * 1000 },
-  { id: '30d', label: 'Last 30 days', ms: 30 * 24 * 60 * 60 * 1000 },
+const TIME_PRESETS: Array<{ id: string; labelKey: string; ms: number }> = [
+  { id: '15m', labelKey: 'hunt.last15m', ms: 15 * 60 * 1000 },
+  { id: '1h', labelKey: 'hunt.last1h', ms: 60 * 60 * 1000 },
+  { id: '24h', labelKey: 'hunt.last24h', ms: 24 * 60 * 60 * 1000 },
+  { id: '7d', labelKey: 'hunt.last7d', ms: 7 * 24 * 60 * 60 * 1000 },
+  { id: '30d', labelKey: 'hunt.last30d', ms: 30 * 24 * 60 * 60 * 1000 },
 ];
 
 /**
@@ -76,15 +77,12 @@ const TIME_PRESETS: Array<{ id: string; label: string; ms: number }> = [
  * block. They double as ground-truth canaries for the NL translator —
  * if any of these stop returning a parseable ES|QL response we want CI
  * to fail loudly. Keep them tight, varied across data sources, and
- * vendor-neutral.
+ * vendor-neutral. Labels are resolved via t() at render time.
  */
-const NL_EXAMPLE_PILLS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: 'iran', label: 'Did we get any new attacks from Iran?' },
-  {
-    id: 'iam',
-    label: 'Show me everyone who touched our prod IAM role in the last 7 days',
-  },
-  { id: 'github', label: 'Any GitHub auth from a new device this week?' },
+const NL_EXAMPLE_PILL_KEYS: ReadonlyArray<{ id: string; labelKey: string }> = [
+  { id: 'iran', labelKey: 'hunt.pillIran' },
+  { id: 'iam', labelKey: 'hunt.pillIam' },
+  { id: 'github', labelKey: 'hunt.pillGithub' },
 ] as const;
 
 const STARTERS: Record<Lang, string> = {
@@ -208,20 +206,27 @@ const DEMO_SAVED: SavedSearch[] = [
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const SEVERITY_BADGE: Record<AlertSeverity, string> = {
-  critical: 'bg-red-500/15 text-red-300 ring-red-500/30',
-  high: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
-  medium: 'bg-yellow-500/15 text-yellow-300 ring-yellow-500/30',
-  low: 'bg-blue-500/15 text-blue-300 ring-blue-500/30',
-  info: 'bg-slate-500/15 text-slate-300 ring-slate-500/30',
+  critical: 'bg-red-500/15 text-red-700 ring-red-500/30 dark:text-red-300',
+  high: 'bg-orange-500/15 text-orange-700 ring-orange-500/30 dark:text-orange-300',
+  medium: 'bg-yellow-500/15 text-yellow-800 ring-yellow-500/30 dark:text-yellow-300',
+  low: 'bg-blue-500/15 text-blue-700 ring-blue-500/30 dark:text-blue-300',
+  info: 'bg-slate-500/15 text-fg-secondary ring-surface-border',
 };
 
 function severityClass(s?: AlertSeverity) {
-  return s ? SEVERITY_BADGE[s] : 'bg-slate-500/15 text-slate-300 ring-slate-500/30';
+  return s ? SEVERITY_BADGE[s] : 'bg-slate-500/15 text-fg-secondary ring-surface-border';
 }
 
-function copyToClipboard(text: string) {
+function copyToClipboard(text: string, successMessage: string) {
   if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-  void navigator.clipboard.writeText(text).then(() => toast.success('Copied'));
+  void navigator.clipboard.writeText(text).then(() => toast.success(successMessage));
+}
+
+function relativeWhen(iso: string, locale: string): string {
+  return formatDistanceToNow(new Date(iso), {
+    addSuffix: true,
+    locale: locale === 'fa' ? faIR : undefined,
+  });
 }
 
 // ─── NL hero block ───────────────────────────────────────────────────────────
@@ -249,21 +254,24 @@ interface NLHeroProps {
 function NLHero({ value, onChange, onSubmit, pending }: NLHeroProps) {
   const { t } = useLocale();
   const trimmed = value.trim();
+  const pills = NL_EXAMPLE_PILL_KEYS.map((pill) => ({
+    id: pill.id,
+    label: t(pill.labelKey),
+  }));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/40 via-slate-900/40 to-slate-900/40 p-6 shadow-[0_0_60px_-30px_rgba(16,185,129,0.4)]">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+    <div className="overflow-hidden rounded-xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-surface-card to-surface-subtle p-6 shadow-sm">
+      <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-emerald-700 [[data-theme=dark]_&]:text-emerald-400">
         <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
           <path d="M10 3.5a.75.75 0 01.75.75v.578l4.97 1.243a.75.75 0 01.531.97l-1.5 5.25a.75.75 0 01-.5.51l-3.501 1.167V16h2.5a.75.75 0 010 1.5h-6.5a.75.75 0 010-1.5h2.5v-2.032l-3.5-1.166a.75.75 0 01-.5-.51l-1.5-5.25a.75.75 0 01.53-.971l4.97-1.243V4.25A.75.75 0 0110 3.5z" />
         </svg>
-        AiSOC Hunt
+        {t('hunt.brand')}
       </div>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-        Hunt at the speed of thought.
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-fg-primary sm:text-3xl">
+        {t('hunt.heroTitle')}
       </h1>
-      <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
-        Ask in plain English and we&apos;ll translate it to ES|QL, KQL, and SPL.
-        Save the questions that matter, schedule the ones that should run themselves.
+      <p className="mt-1.5 max-w-2xl text-sm text-fg-secondary">
+        {t('hunt.heroBody')}
       </p>
 
       <form
@@ -278,7 +286,7 @@ function NLHero({ value, onChange, onSubmit, pending }: NLHeroProps) {
         </label>
         <div className="relative flex-1">
           <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -291,11 +299,11 @@ function NLHero({ value, onChange, onSubmit, pending }: NLHeroProps) {
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="e.g. Show me suspicious sudo from contractors in the last 4 hours"
+            placeholder={t('hunt.placeholder')}
             autoComplete="off"
             spellCheck={false}
             disabled={pending}
-            className="w-full rounded-lg border border-slate-700/70 bg-slate-950/60 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60"
+            className="w-full rounded-lg border border-surface-border bg-surface-base py-2.5 ps-9 pe-3 text-sm text-fg-primary placeholder:text-fg-muted focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60"
           />
         </div>
         <button
@@ -304,41 +312,41 @@ function NLHero({ value, onChange, onSubmit, pending }: NLHeroProps) {
           className={clsx(
             'flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
             pending || !trimmed
-              ? 'cursor-not-allowed bg-slate-800 text-slate-500'
+              ? 'cursor-not-allowed bg-surface-hover text-fg-muted'
               : 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400',
           )}
         >
           {pending ? (
             <>
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-emerald-950 border-t-transparent" />
-              Translating…
+              {t('hunt.translating')}
             </>
           ) : (
-            <>Translate &amp; run →</>
+            <>{t('hunt.translateRun')}</>
           )}
         </button>
       </form>
 
       <div className="mt-5">
-        <div className="text-[11px] uppercase tracking-wider text-slate-500">
-          Try one of these
+        <div className="text-[11px] tracking-wider text-fg-muted">
+          {t('hunt.tryThese')}
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          {NL_EXAMPLE_PILLS.map((pill) => (
+          {pills.map((pill) => (
             <button
               key={pill.id}
               type="button"
               onClick={() => onSubmit(pill.label)}
               disabled={pending}
               className={clsx(
-                'group inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-200 transition-colors',
+                'group inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface-card px-3 py-1.5 text-xs text-fg-primary transition-colors',
                 pending
                   ? 'cursor-not-allowed opacity-60'
-                  : 'hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-200',
+                  : 'hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-800 [[data-theme=dark]_&]:hover:text-emerald-200',
               )}
             >
               <span
-                className="h-1.5 w-1.5 rounded-full bg-emerald-400/70 group-hover:bg-emerald-400"
+                className="h-1.5 w-1.5 rounded-full bg-emerald-500/70 group-hover:bg-emerald-500"
                 aria-hidden
               />
               {pill.label}
@@ -372,11 +380,13 @@ function SavedHuntsPanel({
   onDelete,
   onRetry,
 }: SavedHuntsPanelProps) {
+  const { t, locale } = useLocale();
+
   if (isLoading) return <Skeleton className="h-32 w-full rounded-lg" />;
   if (error)
     return (
       <ErrorState
-        title="Couldn't load saved hunts"
+        title={t('hunt.savedHuntsLoadFailed')}
         error={error}
         onRetry={onRetry}
       />
@@ -384,32 +394,35 @@ function SavedHuntsPanel({
   if (items.length === 0)
     return (
       <EmptyState
-        title="No saved hunts yet"
-        description="Ask a question above and click Save to add it here."
+        title={t('hunt.noSavedHunts')}
+        description={t('hunt.noSavedHuntsHint')}
+        className="border-0 bg-transparent px-3 py-6"
+        headingLevel="h3"
       />
     );
 
   return (
-    <ul className="divide-y divide-slate-800/60">
+    <ul className="divide-y divide-surface-border">
       {items.map((h) => (
         <li
           key={h.id}
           className={clsx(
             'group flex items-start gap-2 px-3 py-2.5 transition-colors',
             selectedId === h.id
-              ? 'bg-emerald-500/5 border-l-2 border-l-emerald-500'
-              : 'hover:bg-slate-800/30',
+              ? 'bg-emerald-500/5 border-s-2 border-s-emerald-500'
+              : 'hover:bg-surface-muted',
           )}
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="rounded border border-slate-700/70 bg-slate-800/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-300">
+              <span className="rounded border border-surface-border bg-surface-muted px-1.5 py-0.5 text-[10px] tracking-wide text-fg-secondary" dir="ltr">
                 NL · {h.language}
               </span>
               {h.schedule && (
                 <span
-                  className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300"
-                  title={`Scheduled: ${h.schedule}`}
+                  className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-300"
+                  title={t('hunt.scheduledTitle', { schedule: h.schedule })}
+                  dir="ltr"
                 >
                   <svg className="h-2.5 w-2.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .2.08.39.22.53l3 3a.75.75 0 101.06-1.06l-2.78-2.78V5z" clipRule="evenodd" />
@@ -418,31 +431,31 @@ function SavedHuntsPanel({
                 </span>
               )}
             </div>
-            <p className="mt-1 truncate text-sm font-medium text-slate-100" title={h.name}>
+            <p className="mt-1 truncate text-sm font-medium text-fg-primary" title={h.name}>
               {h.name}
             </p>
-            <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-400" title={h.nl_query}>
+            <p className="mt-0.5 line-clamp-2 text-[11px] text-fg-muted" title={h.nl_query} dir="auto">
               {h.nl_query}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500" suppressHydrationWarning>
+            <p className="mt-1 text-[11px] text-fg-muted" suppressHydrationWarning>
               {h.last_run_at
-                ? `Last run ${formatDistanceToNow(new Date(h.last_run_at), { addSuffix: true })}`
-                : `Saved ${formatDistanceToNow(new Date(h.created_at), { addSuffix: true })}`}
+                ? t('hunt.lastRun', { when: relativeWhen(h.last_run_at, locale) })
+                : t('hunt.savedAt', { when: relativeWhen(h.created_at, locale) })}
             </p>
           </div>
           <div className="flex shrink-0 flex-col gap-1">
             <button
               onClick={() => onRun(h)}
-              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 transition-colors hover:border-emerald-500/60 hover:bg-emerald-500/20"
-              title="Re-run this hunt"
+              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 transition-colors hover:border-emerald-500/60 hover:bg-emerald-500/20 dark:text-emerald-300"
+              title={t('hunt.reRunTitle')}
             >
-              ▶ Run
+              ▶ {t('hunt.runAgain')}
             </button>
             <button
               onClick={() => onDelete(h)}
-              className="rounded-md p-1 text-slate-600 opacity-0 transition-all hover:bg-red-500/10 hover:text-red-400 group-hover:opacity-100"
-              title="Delete"
-              aria-label={`Delete saved hunt ${h.name}`}
+              className="rounded-md p-1 text-fg-muted opacity-0 transition-all hover:bg-red-500/10 hover:text-red-500 group-hover:opacity-100"
+              title={t('hunt.delete')}
+              aria-label={`${t('hunt.delete')} ${h.name}`}
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -476,11 +489,13 @@ function SavedList({
   onDelete,
   onRetry,
 }: SavedListProps) {
+  const { t, locale } = useLocale();
+
   if (isLoading) return <Skeleton className="h-32 w-full rounded-lg" />;
   if (error)
     return (
       <ErrorState
-        title="Couldn't load saved searches"
+        title={t('hunt.savedSearchesLoadFailed')}
         error={error}
         onRetry={onRetry}
       />
@@ -488,45 +503,47 @@ function SavedList({
   if (items.length === 0)
     return (
       <EmptyState
-        title="No saved searches yet"
-        description="Save a query and it will show up here."
+        title={t('hunt.noSavedSearches')}
+        description={t('hunt.noSavedSearchesHint')}
+        className="border-0 bg-transparent px-3 py-6"
+        headingLevel="h3"
       />
     );
 
   return (
-    <ul className="divide-y divide-slate-800/60">
+    <ul className="divide-y divide-surface-border">
       {items.map((s) => (
         <li
           key={s.id}
           className={clsx(
             'group flex items-start gap-2 px-3 py-2.5 transition-colors',
             selectedId === s.id
-              ? 'bg-emerald-500/5 border-l-2 border-l-emerald-500'
-              : 'hover:bg-slate-800/30',
+              ? 'bg-emerald-500/5 border-s-2 border-s-emerald-500'
+              : 'hover:bg-surface-muted',
           )}
         >
           <button
             onClick={() => onSelect(s)}
-            className="flex-1 text-left"
+            className="flex-1 text-start"
           >
             <div className="flex items-center gap-2">
-              <span className="rounded border border-slate-700/70 bg-slate-800/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-300">
+              <span className="rounded border border-surface-border bg-surface-muted px-1.5 py-0.5 text-[10px] tracking-wide text-fg-secondary" dir="ltr">
                 {s.language}
               </span>
               {s.pinned && (
-                <span className="text-[10px] text-amber-300">pinned</span>
+                <span className="text-[10px] text-amber-700 dark:text-amber-300">{t('hunt.pinned')}</span>
               )}
             </div>
-            <p className="mt-1 truncate text-sm text-slate-200">{s.name}</p>
-            <p className="mt-0.5 text-[11px] text-slate-500" suppressHydrationWarning>
-              {formatDistanceToNow(new Date(s.createdAt), { addSuffix: true })}
+            <p className="mt-1 truncate text-sm text-fg-primary">{s.name}</p>
+            <p className="mt-0.5 text-[11px] text-fg-muted" suppressHydrationWarning>
+              {t('hunt.savedAt', { when: relativeWhen(s.createdAt, locale) })}
             </p>
           </button>
           <button
             onClick={() => onDelete(s.id)}
-            className="rounded-md p-1 text-slate-600 opacity-0 transition-all hover:bg-red-500/10 hover:text-red-400 group-hover:opacity-100"
-            title="Delete"
-            aria-label="Delete saved search"
+            className="rounded-md p-1 text-fg-muted opacity-0 transition-all hover:bg-red-500/10 hover:text-red-500 group-hover:opacity-100"
+            title={t('hunt.delete')}
+            aria-label={t('hunt.delete')}
           >
             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -541,6 +558,7 @@ function SavedList({
 // ─── Result row ───────────────────────────────────────────────────────────────
 
 function ResultRow({ result }: { result: HuntResult }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const fieldEntries = useMemo(
     () => Object.entries(result.fields),
@@ -552,10 +570,10 @@ function ResultRow({ result }: { result: HuntResult }) {
     .filter(([, v]) => v != null && v !== '');
 
   return (
-    <li className="border-b border-slate-800/60 last:border-b-0">
+    <li className="border-b border-surface-border last:border-b-0">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-800/30"
+        className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-surface-muted"
       >
         <span
           className={clsx(
@@ -566,25 +584,25 @@ function ResultRow({ result }: { result: HuntResult }) {
           {result.severity ?? 'event'}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
-            <span className="font-mono text-slate-300" suppressHydrationWarning>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted">
+            <span className="font-mono text-fg-secondary" suppressHydrationWarning>
               {format(new Date(result.timestamp), 'MMM dd HH:mm:ss')}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="rounded bg-slate-800/60 px-1.5 py-0.5 text-[10px] text-slate-400">
+            <span className="text-fg-muted">·</span>
+            <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-fg-muted">
               {result.source}
             </span>
             {summary.map(([k, v]) => (
-              <span key={k} className="truncate text-slate-400">
-                <span className="text-emerald-400">{k}=</span>
-                <span className="text-slate-300">{String(v)}</span>
+              <span key={k} className="truncate text-fg-muted">
+                <span className="text-emerald-600 dark:text-emerald-400">{k}=</span>
+                <span className="text-fg-secondary">{String(v)}</span>
               </span>
             ))}
           </div>
         </div>
         <svg
           className={clsx(
-            'h-4 w-4 flex-none text-slate-500 transition-transform',
+            'h-4 w-4 flex-none text-fg-muted transition-transform',
             open && 'rotate-180',
           )}
           fill="none"
@@ -595,12 +613,12 @@ function ResultRow({ result }: { result: HuntResult }) {
         </svg>
       </button>
       {open && (
-        <div className="border-t border-slate-800/40 bg-slate-950/40 px-4 py-3">
+        <div className="border-t border-surface-border bg-surface-muted px-4 py-3">
           <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
             {fieldEntries.map(([k, v]) => (
               <div key={k} className="flex min-w-0 gap-2 text-xs">
-                <span className="flex-none text-emerald-400 font-mono">{k}</span>
-                <span className="truncate font-mono text-slate-300">
+                <span className="flex-none font-mono text-emerald-600 dark:text-emerald-400">{k}</span>
+                <span className="truncate font-mono text-fg-secondary">
                   {typeof v === 'object' ? JSON.stringify(v) : String(v)}
                 </span>
               </div>
@@ -608,10 +626,12 @@ function ResultRow({ result }: { result: HuntResult }) {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
-              onClick={() => copyToClipboard(JSON.stringify(result.fields, null, 2))}
-              className="rounded border border-slate-700/70 bg-slate-800/40 px-2 py-1 text-[11px] text-slate-300 transition-colors hover:border-slate-600 hover:bg-slate-700/40"
+              onClick={() =>
+                copyToClipboard(JSON.stringify(result.fields, null, 2), t('hunt.copied'))
+              }
+              className="rounded border border-surface-border bg-surface-card px-2 py-1 text-[11px] text-fg-secondary transition-colors hover:bg-surface-muted"
             >
-              Copy JSON
+              {t('hunt.copyJson')}
             </button>
             <button
               onClick={() => {
@@ -619,9 +639,9 @@ function ResultRow({ result }: { result: HuntResult }) {
                 const url = host ? `/graph?entity=${encodeURIComponent(String(host))}` : '/graph';
                 window.location.href = url;
               }}
-              className="rounded border border-slate-700/70 bg-slate-800/40 px-2 py-1 text-[11px] text-slate-300 transition-colors hover:border-slate-600 hover:bg-slate-700/40"
+              className="rounded border border-surface-border bg-surface-card px-2 py-1 text-[11px] text-fg-secondary transition-colors hover:bg-surface-muted"
             >
-              Pivot to graph →
+              {t('hunt.pivotGraph')}
             </button>
           </div>
         </div>
@@ -736,9 +756,9 @@ export function HuntView() {
     let translatedEsql = '';
     let explanation = '';
     try {
-      const t = await nlQueryApi.translate({ question: cleaned });
-      translatedEsql = t.esql || '';
-      explanation = t.explanation || '';
+      const translated = await nlQueryApi.translate({ question: cleaned });
+      translatedEsql = translated.esql || '';
+      explanation = translated.explanation || '';
       setLanguage('esql');
       setQuery(translatedEsql || `// Could not translate: ${cleaned}`);
       lastStarter.current = ''; // user-controlled now
@@ -760,14 +780,13 @@ export function HuntView() {
         if (!hunted.checked) {
           // `checked: false` is not "found nothing". Say which it was.
           toast.error(
-            hunted.unavailable_reason ??
-              'The hunt could not run, so this is not a result about your estate.',
+            hunted.unavailable_reason ?? t('hunt.runFailedNotEstate'),
           );
         } else {
           setNlExplanation(
             hunted.matches.length > 0
-              ? `The agent planned and ran this hunt: ${hunted.matches.length} match(es).`
-              : 'The agent ran this hunt and nothing matched. That is a result.',
+              ? t('hunt.agentMatched', { count: hunted.matches.length })
+              : t('hunt.agentNothingMatched'),
           );
           if (hunted.refusals.length > 0) {
             // Shown rather than swallowed: a plan the validator would not
@@ -779,7 +798,7 @@ export function HuntView() {
         }
       } catch (agentErr) {
         console.error('agent hunt failed', agentErr);
-        toast.error('Could not translate the question, and the hunting agent is unavailable.');
+        toast.error(t('hunt.couldNotTranslate'));
       }
     } finally {
       setNlPending(false);
@@ -836,8 +855,7 @@ export function HuntView() {
       const sample = demoFallback(DEMO_RESULTS);
       if (sample) {
         // The hosted demo has no lake to query.
-        const notice =
-          'The hunt backend is unreachable, so these are illustrative sample events rather than results from your telemetry.';
+        const notice = t('hunt.sampleDisclaimer');
         setResults({
           query: q,
           total: sample.length,
@@ -861,7 +879,7 @@ export function HuntView() {
       setResults(null);
       setResultSource('live');
       setSampleNotice(null);
-      toast.error('Hunt failed — no results to show');
+      toast.error(t('hunt.huntFailedNoResults'));
     } finally {
       setRunning(false);
     }
@@ -870,7 +888,7 @@ export function HuntView() {
   const handleRun = () => void runHunt();
 
   const handleSaveSearch = async () => {
-    const name = window.prompt('Name this search:');
+    const name = window.prompt(t('hunt.nameSearchPrompt'));
     if (!name?.trim()) return;
     try {
       const saved = await huntApi.saveSearch({
@@ -878,11 +896,11 @@ export function HuntView() {
         query,
         language,
       });
-      toast.success(`Saved "${saved.name}"`);
+      toast.success(t('hunt.savedNamed', { name: saved.name }));
       void savedState.mutate();
     } catch (err) {
       console.error(err);
-      toast.error('Could not save search');
+      toast.error(t('hunt.couldNotSaveSearch'));
     }
   };
 
@@ -898,7 +916,7 @@ export function HuntView() {
       await handleSaveSearch();
       return;
     }
-    const name = window.prompt('Name this hunt:', nlSubmittedQuery.slice(0, 80));
+    const name = window.prompt(t('hunt.nameHuntPrompt'), nlSubmittedQuery.slice(0, 80));
     if (!name?.trim()) return;
     try {
       const saved = await savedHuntsApi.create({
@@ -906,25 +924,25 @@ export function HuntView() {
         nl_query: nlSubmittedQuery,
         language: 'esql',
       });
-      toast.success(`Saved hunt "${saved.name}"`);
+      toast.success(t('hunt.savedHuntNamed', { name: saved.name }));
       void savedHuntsState.mutate();
       setActiveSavedHuntId(saved.id);
     } catch (err) {
       console.error(err);
-      const msg = err instanceof Error ? err.message : 'Could not save hunt';
+      const msg = err instanceof Error ? err.message : t('hunt.couldNotSaveHunt');
       toast.error(msg);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this saved search?')) return;
+    if (!window.confirm(t('hunt.confirmDeleteSearch'))) return;
     try {
       await huntApi.deleteSaved(id);
       if (activeSavedId === id) setActiveSavedId(null);
-      toast.success('Deleted');
+      toast.success(t('hunt.deleted'));
       void savedState.mutate();
     } catch {
-      toast.error('Could not delete saved search');
+      toast.error(t('hunt.couldNotDeleteSearch'));
     }
   };
 
@@ -969,15 +987,15 @@ export function HuntView() {
   };
 
   const handleDeleteSavedHunt = async (h: SavedHunt) => {
-    if (!window.confirm(`Delete saved hunt "${h.name}"?`)) return;
+    if (!window.confirm(t('hunt.confirmDeleteHunt', { name: h.name }))) return;
     try {
       await savedHuntsApi.remove(h.id);
       if (activeSavedHuntId === h.id) setActiveSavedHuntId(null);
-      toast.success('Deleted');
+      toast.success(t('hunt.deleted'));
       void savedHuntsState.mutate();
     } catch (err) {
       console.error(err);
-      toast.error('Could not delete saved hunt');
+      toast.error(t('hunt.couldNotDeleteHunt'));
     }
   };
 
@@ -996,27 +1014,27 @@ export function HuntView() {
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-white">{t('hunt.title')}</h1>
+            <h1 className="text-xl font-semibold text-fg-primary">{t('hunt.title')}</h1>
             {nlSubmittedQuery ? (
               <p
-                className="mt-1 max-w-3xl truncate text-sm text-slate-400"
+                className="mt-1 max-w-3xl truncate text-sm text-fg-muted"
                 title={nlSubmittedQuery}
               >
-                <span className="text-emerald-400">Asking:</span>{' '}
+                <span className="text-emerald-600 dark:text-emerald-400">{t('hunt.asking')}</span>{' '}
                 {nlSubmittedQuery}
               </p>
             ) : (
-              <p className="mt-1 text-sm text-slate-400">
-                Pivot across logs, alerts, processes, and assets in any language.
+              <p className="mt-1 text-sm text-fg-muted">
+                {t('hunt.pivotSubtitle')}
               </p>
             )}
           </div>
           <div className="flex items-center gap-2 text-xs">
             <button
               onClick={() => setHeroDismissed(false)}
-              className="rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1 text-xs text-slate-200 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
+              className="rounded-md border border-surface-border bg-surface-muted px-2.5 py-1 text-xs text-fg-primary transition-colors hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300"
             >
-              ✦ Ask another question
+              {t('hunt.askAnotherButton')}
             </button>
             <span
               className={clsx(
@@ -1033,10 +1051,10 @@ export function HuntView() {
                 )}
               />
               {resultSource === 'live'
-                ? 'Live backend'
+                ? t('hunt.liveBackend')
                 : resultSource === 'sample'
-                  ? 'Sample data'
-                  : 'No query ran'}
+                  ? t('hunt.sampleData')
+                  : t('hunt.noQueryRan')}
             </span>
             {sampleNotice && (
               <p className="mt-1 text-[11px] leading-snug text-amber-300/80">{sampleNotice}</p>
@@ -1048,17 +1066,17 @@ export function HuntView() {
       <div className="grid grid-cols-12 gap-5">
         {/* Sidebar: saved hunts (NL) + saved searches (raw). */}
         <aside className="col-span-12 space-y-4 lg:col-span-3">
-          <div className="overflow-hidden rounded-xl border border-emerald-500/20 bg-slate-900/40">
-            <div className="flex items-center justify-between border-b border-emerald-500/10 bg-emerald-500/5 px-3 py-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
-                Saved hunts
+          <div className="overflow-hidden rounded-xl border border-emerald-500/25 bg-surface-card">
+            <div className="flex items-center justify-between border-b border-emerald-500/15 bg-emerald-500/5 px-3 py-2.5">
+              <h3 className="text-xs font-semibold tracking-wide text-emerald-700 [[data-theme=dark]_&]:text-emerald-300">
+                {t('hunt.savedHuntsHeading')}
               </h3>
               <button
                 onClick={() => setHeroDismissed(false)}
-                className="text-xs text-emerald-400 hover:text-emerald-300"
-                title="Open the NL hero block to ask a new question"
+                className="text-xs text-emerald-700 hover:text-emerald-800 [[data-theme=dark]_&]:text-emerald-400 [[data-theme=dark]_&]:hover:text-emerald-300"
+                title={t('hunt.askAnotherTitle')}
               >
-                + Ask
+                {t('hunt.askShort')}
               </button>
             </div>
             <SavedHuntsPanel
@@ -1072,10 +1090,10 @@ export function HuntView() {
             />
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40">
-            <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-300">
-                Saved searches
+          <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+            <div className="flex items-center justify-between border-b border-surface-border px-3 py-2.5">
+              <h3 className="text-xs font-semibold tracking-wide text-fg-secondary">
+                {t('hunt.savedSearchesHeading')}
               </h3>
               <button
                 onClick={() => {
@@ -1085,9 +1103,9 @@ export function HuntView() {
                   setQuery(STARTERS[language]);
                   lastStarter.current = STARTERS[language];
                 }}
-                className="text-xs text-slate-400 hover:text-slate-200"
+                className="text-xs text-fg-muted hover:text-fg-primary"
               >
-                + New
+                {t('hunt.newSearch')}
               </button>
             </div>
             <SavedList
@@ -1105,19 +1123,19 @@ export function HuntView() {
         {/* Main: editor + results */}
         <section className="col-span-12 space-y-4 lg:col-span-9">
           {nlExplanation && (
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5 text-xs text-emerald-200">
-              <span className="font-semibold uppercase tracking-wider text-emerald-400">
-                Translator:
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-4 py-2.5 text-xs text-emerald-900 [[data-theme=dark]_&]:text-emerald-200">
+              <span className="font-semibold tracking-wider text-emerald-700 [[data-theme=dark]_&]:text-emerald-400">
+                {t('hunt.translator')}
               </span>{' '}
               {nlExplanation}
             </div>
           )}
 
           {/* Editor */}
-          <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40">
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-800/80 px-3 py-2">
+          <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+            <div className="flex flex-wrap items-center gap-2 border-b border-surface-border px-3 py-2">
               {/* Language tabs */}
-              <div className="flex rounded-lg border border-slate-800/80 bg-slate-950/40 p-0.5">
+              <div className="flex rounded-lg border border-surface-border bg-surface-subtle p-0.5">
                 {LANGS.map((l) => (
                   <button
                     key={l.id}
@@ -1125,8 +1143,8 @@ export function HuntView() {
                     className={clsx(
                       'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                       language === l.id
-                        ? 'bg-slate-800 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200',
+                        ? 'bg-surface-card text-fg-primary shadow-sm ring-1 ring-surface-border'
+                        : 'text-fg-muted hover:text-fg-primary',
                     )}
                   >
                     {l.label}
@@ -1135,35 +1153,37 @@ export function HuntView() {
               </div>
 
               {/* Time range */}
-              <div className="ml-2 flex items-center gap-1.5 text-xs text-slate-400">
+              <div className="ms-2 flex items-center gap-1.5 text-xs text-fg-muted">
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <select
                   value={preset}
                   onChange={(e) => setPreset(e.target.value)}
-                  className="rounded-md border border-slate-700/70 bg-slate-950/40 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500/40 focus:outline-none"
+                  className="rounded-md border border-surface-border bg-surface-base px-2 py-1 text-xs text-fg-primary focus:border-emerald-500/40 focus:outline-none"
                 >
                   {TIME_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.label}
+                      {t(p.labelKey)}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ms-auto flex items-center gap-2">
                 <button
                   onClick={handleSaveNLHunt}
                   className={clsx(
                     'rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
                     nlSubmittedQuery
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:border-emerald-500/70 hover:bg-emerald-500/20'
-                      : 'border-slate-700/70 bg-slate-800/50 text-slate-200 hover:border-slate-600 hover:bg-slate-700/40',
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 hover:border-emerald-500/70 hover:bg-emerald-500/20 [[data-theme=dark]_&]:text-emerald-200'
+                      : 'border-surface-border bg-surface-hover text-fg-primary hover:bg-surface-subtle',
                   )}
-                  title={nlSubmittedQuery ? 'Save this NL hunt' : 'Save this raw query'}
+                  title={
+                    nlSubmittedQuery ? t('hunt.saveHuntTitle') : t('hunt.saveQueryTitle')
+                  }
                 >
-                  {nlSubmittedQuery ? 'Save hunt' : t('common.save')}
+                  {nlSubmittedQuery ? t('hunt.saveHunt') : t('common.save')}
                 </button>
                 <button
                   onClick={handleRun}
@@ -1171,14 +1191,14 @@ export function HuntView() {
                   className={clsx(
                     'flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors',
                     running || !query.trim()
-                      ? 'cursor-not-allowed bg-slate-800 text-slate-500'
+                      ? 'cursor-not-allowed bg-surface-hover text-fg-muted'
                       : 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400',
                   )}
                 >
                   {running ? (
                     <>
                       <span className="h-3 w-3 animate-spin rounded-full border-2 border-emerald-950 border-t-transparent" />
-                      Running…
+                      {t('hunt.running')}
                     </>
                   ) : (
                     <>▶ {t('hunt.run')}</>
@@ -1187,7 +1207,8 @@ export function HuntView() {
               </div>
             </div>
 
-            <div className="bg-[#0d1117]">
+            {/* Keep Monaco on a dark island so light-theme remaps do not wash the editor. */}
+            <div data-theme="dark" className="bg-[#0d1117]">
               <MonacoEditor
                 height="280px"
                 language={LANGS.find((l) => l.id === language)?.monaco ?? 'plaintext'}
@@ -1214,27 +1235,34 @@ export function HuntView() {
           </div>
 
           {/* Results */}
-          <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-2.5">
-              <h3 className="text-sm font-semibold text-slate-200">
-                Hunt results
+          <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border px-4 py-2.5">
+              <h3 className="text-sm font-semibold text-fg-primary">
+                {t('hunt.huntResults')}
                 {results && (
-                  <span className="ml-2 text-xs font-normal text-slate-400">
-                    {results.total.toLocaleString()} hits ·{' '}
+                  <span className="ms-2 text-xs font-normal text-fg-muted">
                     {results.tookMs === null
-                      ? 'latency not measured'
-                      : `${results.tookMs.toLocaleString()}ms`}
+                      ? t('hunt.hitsUnmeasured', {
+                          total: results.total.toLocaleString(),
+                        })
+                      : t('hunt.hitsMeasured', {
+                          total: results.total.toLocaleString(),
+                          ms: results.tookMs.toLocaleString(),
+                        })}
                   </span>
                 )}
               </h3>
               {results && results.hits.length > 0 && (
                 <button
                   onClick={() =>
-                    copyToClipboard(JSON.stringify(results.hits, null, 2))
+                    copyToClipboard(
+                      JSON.stringify(results.hits, null, 2),
+                      t('hunt.copied'),
+                    )
                   }
-                  className="text-xs text-slate-400 transition-colors hover:text-slate-200"
+                  className="text-xs text-fg-muted transition-colors hover:text-fg-primary"
                 >
-                  Copy all as JSON
+                  {t('hunt.copyAllJson')}
                 </button>
               )}
             </div>
@@ -1260,30 +1288,31 @@ export function HuntView() {
               // A hunt that did not run has no result, empty or otherwise.
               // Reporting it as "no matches" would read as a clean estate.
               <ErrorState
-                title="Hunt failed"
-                description="The query was not executed, so nothing here describes your telemetry."
+                title={t('hunt.huntFailed')}
+                description={t('hunt.huntFailedHint')}
                 error={runError}
                 onRetry={handleRun}
                 className="m-4"
               />
             ) : !results ? (
               <EmptyState
-                title="Press Run to begin"
-                description="Tip: ask a question above, pick a saved hunt, or pivot from an alert."
+                title={t('hunt.pressRun')}
+                description={t('hunt.pressRunHint')}
+                className="m-3 border-0 bg-transparent py-8"
               />
             ) : results.hits.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-10">
-                <p className="text-sm font-medium text-emerald-300">
-                  No matches in the selected window
+                <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                  {t('hunt.noMatches')}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-fg-muted">
                   {nlSubmittedQuery
-                    ? 'The translator parsed your question (see editor) but found no events. Try a wider time range.'
-                    : 'Either the data is clean, or the query is too tight.'}
+                    ? t('hunt.nothingMatchedNl')
+                    : t('hunt.nothingMatched')}
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-800/60">
+              <ul className="divide-y divide-surface-border">
                 {results.hits.map((r) => (
                   <ResultRow key={r.id} result={r} />
                 ))}

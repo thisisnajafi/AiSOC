@@ -130,11 +130,13 @@ const CONFIDENCE_ROW_CONFIG: Record<ConfidenceLabel, { label: string; cls: strin
 };
 
 function ConfidencePill({ label }: { label: ConfidenceLabel }) {
+  const { t } = useLocale();
   const cfg = CONFIDENCE_ROW_CONFIG[label];
   return (
     <span
       className={clsx('text-[10px] font-mono font-medium px-1.5 py-0.5 rounded border shrink-0', cfg.cls)}
-      title={`Detection confidence: ${cfg.label}`}
+      title={t('alerts.confidence', { label: cfg.label })}
+      dir="ltr"
     >
       {cfg.label}
     </span>
@@ -187,12 +189,30 @@ function SeverityBadge({ severity }: { severity: string }) {
   );
 }
 
+function statusLabel(status: string, t: (key: string) => string): string {
+  switch (status) {
+    case 'new':
+      return t('status.new');
+    case 'triaged':
+      return t('status.triaged');
+    case 'investigating':
+      return t('status.investigating');
+    case 'resolved':
+      return t('status.resolved');
+    case 'false_positive':
+      return t('status.falsePositive');
+    default:
+      return status.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  }
+}
+
 function StatusBadge({ status }: { status: string }) {
+  const { t } = useLocale();
   const cfg = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG];
   // The operations disposition breakdown includes worker/vendor statuses not
   // represented by the quick-filter buttons. Never label these as "New":
   // the actual server status is what the operator clicked to inspect.
-  const label = cfg?.label ?? status.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const label = cfg ? statusLabel(status, t) : status.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
   return (
     <span className={clsx(
       'text-xs px-2 py-0.5 rounded border',
@@ -216,6 +236,7 @@ function FiltersBar({
   entityFormRevision: number;
   total: number;
 }) {
+  const { t } = useLocale();
   const severities = ['all', 'critical', 'high', 'medium', 'low', 'info'] as const;
   const statuses = ['all', 'new', 'investigating', 'triaged', 'resolved', 'false_positive'] as const;
 
@@ -233,7 +254,7 @@ function FiltersBar({
                 : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800/60'
             )}
           >
-            {s === 'all' ? 'All severities' : SEVERITY_CONFIG[s].label}
+            {s === 'all' ? t('alerts.allSeverities') : (severityLabel(s, t) ?? SEVERITY_CONFIG[s].label)}
           </button>
         ))}
       </div>
@@ -250,41 +271,41 @@ function FiltersBar({
                 : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800/60'
             )}
           >
-            {s === 'all' ? 'All statuses' : STATUS_CONFIG[s].label}
+            {s === 'all' ? t('alerts.allStatuses') : statusLabel(s, t)}
           </button>
         ))}
       </div>
       {filters.unresolvedOnly && (
         <button
           type="button"
-          aria-label="Remove unresolved-only filter"
+          aria-label={t('alerts.unresolvedOnly')}
           onClick={() => onChange({ ...filters, unresolvedOnly: undefined, page: 1 })}
           className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-1 text-xs text-blue-300 hover:bg-blue-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         >
-          Unresolved only ×
+          {t('alerts.unresolvedOnly')}
         </button>
       )}
       {filters.createdWithinHours && (
         <button
           type="button"
-          aria-label="Remove created-within-hours filter"
+          aria-label={t('alerts.createdWithinHours', { hours: filters.createdWithinHours })}
           onClick={() => onChange({ ...filters, createdWithinHours: undefined, page: 1 })}
           className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-1 text-xs text-blue-300 hover:bg-blue-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         >
-          Created in last {filters.createdWithinHours}h ×
+          {t('alerts.createdWithinHours', { hours: filters.createdWithinHours })}
         </button>
       )}
       {filters.status && !statuses.includes(filters.status as typeof statuses[number]) && (
         <button
           type="button"
-          aria-label="Remove status filter"
+          aria-label={t('alerts.statusFilter', { status: filters.status.replace(/_/g, ' ') })}
           onClick={() => onChange({ ...filters, status: undefined, page: 1 })}
           className="rounded border border-gray-600/60 px-2 py-1 text-xs text-gray-300 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         >
-          Status: {filters.status.replace(/_/g, ' ')} ×
+          {t('alerts.statusFilter', { status: filters.status.replace(/_/g, ' ') })}
         </button>
       )}
-      <span className="ml-auto text-xs text-gray-600">{total} total</span>
+      <span className="ms-auto text-xs text-gray-600">{t('alerts.totalCount', { total })}</span>
       <EntityAlertFilter
         key={JSON.stringify([filters.entityType, filters.entityValue, entityFormRevision])}
         filters={filters}
@@ -328,10 +349,10 @@ function AlertRow({
       }}
       aria-current={selected ? 'true' : undefined}
       className={clsx(
-        'flex items-center gap-4 px-4 py-3 transition-colors border-b border-gray-800/40 last:border-0 border-l-2',
+        'flex items-center gap-4 px-4 py-3 transition-colors border-b border-gray-800/40 last:border-0 border-s-2',
         selected
-          ? 'border-l-blue-500 bg-blue-500/5 hover:bg-blue-500/10'
-          : 'border-l-transparent hover:bg-gray-800/20',
+          ? 'border-s-blue-500 bg-blue-500/5 hover:bg-blue-500/10'
+          : 'border-s-transparent hover:bg-gray-800/20',
       )}
     >
       {/*
@@ -382,7 +403,7 @@ function AlertRow({
         {alert.confidenceLabel && <ConfidencePill label={alert.confidenceLabel} />}
         <SeverityBadge severity={alert.severity} />
         <StatusBadge status={alert.status} />
-        <span className="text-xs text-gray-600 w-24 text-right" suppressHydrationWarning>
+        <span className="w-24 text-end text-xs text-gray-600" suppressHydrationWarning>
           {formatDistanceToNow(new Date(alert.createdAt), { addSuffix: true })}
         </span>
       </div>
@@ -503,15 +524,13 @@ export function AlertsView({
         <div>
           <h1 className="text-xl font-semibold text-gray-100">{t('alerts.title')}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            {viewMode === 'entities'
-              ? 'Risk-Based Alerting · entity-centric triage queue'
-              : 'Real-time security event monitoring and triage'}
+            {viewMode === 'entities' ? t('alerts.subtitleRba') : t('alerts.subtitleLive')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <div
             role="tablist"
-            aria-label="View mode"
+            aria-label={t('alerts.viewMode')}
             className="inline-flex items-center bg-gray-900/60 border border-gray-800/60 rounded-lg p-0.5"
           >
             <button
@@ -526,7 +545,7 @@ export function AlertsView({
                   : 'text-gray-400 hover:text-gray-200',
               )}
             >
-              Entities
+              {t('alerts.tabEntities')}
             </button>
             <button
               type="button"
@@ -540,19 +559,19 @@ export function AlertsView({
                   : 'text-gray-400 hover:text-gray-200',
               )}
             >
-              Alerts
+              {t('alerts.tabAlerts')}
             </button>
           </div>
           <div className="flex items-center gap-2">
             <button
               disabled
-              title="Manual alert creation is planned for v1.1"
+              title={t('alerts.createAlertPlanned')}
               className="bg-gray-700 text-gray-400 text-sm px-4 py-2 rounded-lg cursor-not-allowed select-none"
             >
-              + Create Alert
+              {t('alerts.createAlert')}
             </button>
             <span className="text-xs font-medium rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5">
-              Planned for v1.1
+              {t('alerts.plannedV11')}
             </span>
           </div>
         </div>
@@ -621,6 +640,7 @@ function AlertsTable({
   const [entityDraftEdited, setEntityDraftEdited] = useState(false);
   const [entityFormRevision, setEntityFormRevision] = useState(0);
   const { mutate } = useSWRConfig();
+  const { t } = useLocale();
 
   const toggleChecked = useCallback((id: string) => {
     setChecked((previous) => {
@@ -634,20 +654,20 @@ function AlertsTable({
   return (
     <div className="space-y-4">
       {/* Stats strip (full width) */}
-      <div className="grid grid-cols-4 gap-3" role="group" aria-label="Alert counts">
+      <div className="grid grid-cols-4 gap-3" role="group" aria-label={t('alerts.alertCounts')}>
         {[
-          { label: 'Total', value: total, color: 'text-gray-200' },
+          { label: t('alerts.statTotal'), value: total, color: 'text-gray-200' },
           // A key the server omitted from the map means it counted and found
           // none, so `?? 0` is a real zero. No facets at all means nobody
           // counted, and the em-dash says so rather than publishing the
           // page-derived figure that was the original defect.
-          { label: 'Critical', value: facets ? (facets.bySeverity.critical ?? 0) : '—', color: 'text-red-400' },
-          { label: 'High', value: facets ? (facets.bySeverity.high ?? 0) : '—', color: 'text-orange-400' },
-          { label: 'Unresolved', value: facets ? facets.unresolved : '—', color: 'text-purple-400' },
+          { label: t('alerts.statCritical'), value: facets ? (facets.bySeverity.critical ?? 0) : '—', color: 'text-red-400' },
+          { label: t('alerts.statHigh'), value: facets ? (facets.bySeverity.high ?? 0) : '—', color: 'text-orange-400' },
+          { label: t('alerts.statUnresolved'), value: facets ? facets.unresolved : '—', color: 'text-purple-400' },
         ].map((stat) => (
           <div key={stat.label} className="bg-gray-900/60 border border-gray-800/60 rounded-xl px-4 py-3">
             <p className="text-xs text-gray-500">{stat.label}</p>
-            <p className={clsx('text-2xl font-bold mt-1', stat.color)}>{stat.value}</p>
+            <p className={clsx('text-2xl font-bold mt-1', stat.color)} dir="ltr">{stat.value}</p>
           </div>
         ))}
       </div>
@@ -784,14 +804,14 @@ function AlertsTableGrid({
           }}
           className="accent-blue-500"
         />
-        <span className="text-xs text-gray-500 flex-1">ALERT</span>
+        <span className="text-xs uppercase text-gray-500 flex-1">{t('alerts.colAlert')}</span>
         {/* `uppercase` keeps the column heading looking like a column
             heading now that the text comes from the catalogue in sentence
             case — and it is what makes the Arabic render correctly too,
             since a hardcoded ALL-CAPS English string could not. */}
         <span className="text-xs uppercase text-gray-500 w-20">{t('alerts.severity')}</span>
         <span className="text-xs uppercase text-gray-500 w-24">{t('alerts.status')}</span>
-        <span className="text-xs text-gray-500 w-24 text-end">TIME</span>
+        <span className="text-xs uppercase text-gray-500 w-24 text-end">{t('alerts.colTime')}</span>
       </div>
 
       {isLoading ? (
@@ -824,16 +844,18 @@ function AlertsTableGrid({
           {filters.severity || filters.status || filters.unresolvedOnly || filters.createdWithinHours || filters.entityValue ? (
             <EmptyState
               icon={EmptyStateIcons.search}
-              title="No alerts match these filters"
-              description={filters.entityValue
-                ? 'Try another entity value or clear the filters to widen the search.'
-                : 'Try clearing the severity, status, unresolved-only, or creation-time filters to widen the search.'}
+              title={t('alerts.noMatchFilters')}
+              description={
+                filters.entityValue
+                  ? t('alerts.noMatchEntityHint')
+                  : t('alerts.noMatchFiltersHint')
+              }
               action={
                 <button
                   onClick={() => onFilterChange({ page: 1, pageSize: filters.pageSize ?? 25, sort: filters.sort })}
                   className="text-xs px-3 py-1.5 rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 transition-colors"
                 >
-                  Clear filters
+                  {t('alerts.clearFilters')}
                 </button>
               }
             />
@@ -883,16 +905,16 @@ function AlertsPagination({
   const count = total === 1 ? t('alerts.countOne') : t('alerts.count', { count: total });
   return (
     <div className="flex items-center justify-between text-xs text-gray-500">
-      <span>Showing {alerts.length} of {count}</span>
+      <span>{t('alerts.showingOf', { shown: alerts.length, total: count })}</span>
       <div className="flex items-center gap-1">
         <select
-          aria-label="Page size"
+          aria-label={t('alerts.pageSizeAria')}
           value={filters.pageSize || 25}
           onChange={(e) => onFilterChange({ ...filters, pageSize: Number(e.target.value), page: 1 })}
           className="bg-gray-800 text-gray-200 rounded px-1.5 py-1 border border-gray-700"
         >
           {[25, 50, 100, 200].map((n) => (
-            <option key={n} value={n}>{n}/page</option>
+            <option key={n} value={n}>{t('alerts.perPage', { n })}</option>
           ))}
         </select>
         <button
@@ -900,15 +922,15 @@ function AlertsPagination({
           disabled={(filters.page || 1) <= 1}
           className="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Prev
+          {t('alerts.prev')}
         </button>
-        <span className="px-2">Page {filters.page || 1}</span>
+        <span className="px-2">{t('alerts.pageNumber', { page: filters.page || 1 })}</span>
         <button
           onClick={() => onFilterChange({ ...filters, page: (filters.page || 1) + 1 })}
           disabled={alerts.length < (filters.pageSize || 25)}
           className="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next
+          {t('alerts.next')}
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import clsx from 'clsx';
 import { canUseDemoData } from '@/lib/demoFallback';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ function StarRating({ rating, count }: { rating: number; count: number }) {
 }
 
 function DetectionCard({ rule }: { rule: DetectionRule }) {
+  const { t } = useLocale();
   const [installing, setInstalling] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
@@ -115,9 +117,9 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
       const res = await apiFetch(`/api/v1/community/detections/${rule.id}`);
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       const data = await res.json();
-      setDetail(data.sigma_yaml ?? 'No content available');
+      setDetail(data.sigma_yaml ?? t('detectionCatalog.noContent'));
     } catch {
-      setDetail('Failed to load rule content.');
+      setDetail(t('detectionCatalog.loadDetailFailed'));
     } finally {
       setLoadingDetail(false);
     }
@@ -138,7 +140,7 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
 
       {/* Description */}
       <p className="text-xs text-zinc-400 leading-relaxed line-clamp-3">
-        {rule.description || 'No description provided.'}
+        {rule.description || t('detectionCatalog.noDescription')}
       </p>
 
       {/* Metadata */}
@@ -160,9 +162,11 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
         {rule.rating > 0 ? (
           <StarRating rating={rule.rating} count={rule.rating_count} />
         ) : (
-          <span className="text-xs text-zinc-600">No ratings</span>
+          <span className="text-xs text-zinc-600">{t('detectionCatalog.noRatings')}</span>
         )}
-        <span className="text-xs text-zinc-500">{rule.install_count.toLocaleString()} installs</span>
+        <span className="text-xs text-zinc-500">
+          {t('detectionCatalog.installs', { n: rule.install_count.toLocaleString() })}
+        </span>
       </div>
 
       {/* Tags */}
@@ -181,7 +185,9 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
 
       {/* Install button */}
       <div className="flex items-center justify-between pt-2 border-t border-zinc-700/40">
-        <span className="text-xs text-zinc-600">by {rule.author}</span>
+        <span className="text-xs text-zinc-600">
+          {t('detectionCatalog.byAuthor', { author: rule.author })}
+        </span>
         <button
           onClick={handleInstall}
           disabled={installing || installed}
@@ -192,7 +198,11 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
               : 'bg-zinc-700 text-zinc-200 hover:bg-zinc-600'
           )}
         >
-          {installed ? '✓ Installed' : installing ? '…' : 'Install Rule'}
+          {installed
+            ? t('detectionCatalog.installed')
+            : installing
+              ? '…'
+              : t('detectionCatalog.installRule')}
         </button>
       </div>
 
@@ -202,7 +212,7 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
           className="mt-1 rounded-lg bg-zinc-900 p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-64 whitespace-pre"
           onClick={(e) => e.stopPropagation()}
         >
-          {loadingDetail ? 'Loading…' : detail}
+          {loadingDetail ? t('detectionCatalog.loadingDetail') : detail}
         </div>
       )}
     </div>
@@ -212,6 +222,7 @@ function DetectionCard({ rule }: { rule: DetectionRule }) {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export function DetectionCatalog() {
+  const { t } = useLocale();
   const [search, setSearch] = useState('');
   const [productFilter, setProductFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
@@ -258,7 +269,7 @@ export function DetectionCatalog() {
       } else {
         setRules([]);
         setTotal(0);
-        setError(err instanceof Error ? err.message : 'Could not load the detection catalog.');
+        setError(err instanceof Error ? err.message : t('detectionCatalog.loadFailed'));
       }
       setFetched(true);
     } finally {
@@ -289,17 +300,17 @@ export function DetectionCatalog() {
   const PRODUCTS = ['windows', 'linux', 'macos', 'aws', 'azure', 'gcp', 'okta', 'office365'];
 
   return (
-    <div className="flex h-full flex-col gap-6 p-6">
+    <div className="flex h-full flex-col gap-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Detection Catalog</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Browse and install community Sigma detection rules for your SOC.
-          </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-zinc-100">{t('detectionCatalog.title')}</h1>
+          <p className="mt-1 text-sm text-zinc-400">{t('detectionCatalog.subtitle')}</p>
         </div>
-        <div className="text-sm text-zinc-500">
-          {total > 0 && <span>{total.toLocaleString()} rules</span>}
+        <div className="shrink-0 text-sm text-zinc-500 tabular-nums ltr-isolate" dir="ltr">
+          {total > 0 && (
+            <span>{t('detectionCatalog.rulesCount', { n: total.toLocaleString() })}</span>
+          )}
         </div>
       </div>
 
@@ -311,14 +322,14 @@ export function DetectionCatalog() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            placeholder="Search rules…"
+            placeholder={t('detectionCatalog.searchPlaceholder')}
             className="flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 focus:outline-none"
           />
           <button
             onClick={handleSearch}
             className="rounded-lg bg-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-600 transition-colors"
           >
-            Search
+            {t('detectionCatalog.search')}
           </button>
         </div>
 
@@ -327,7 +338,7 @@ export function DetectionCatalog() {
           onChange={(e) => handleFilterChange(e.target.value, levelFilter, sortBy)}
           className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 focus:border-zinc-500 focus:outline-none"
         >
-          <option value="all">All Products</option>
+          <option value="all">{t('detectionCatalog.allProducts')}</option>
           {PRODUCTS.map((p) => (
             <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
           ))}
@@ -338,7 +349,7 @@ export function DetectionCatalog() {
           onChange={(e) => handleFilterChange(productFilter, e.target.value, sortBy)}
           className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 focus:border-zinc-500 focus:outline-none"
         >
-          <option value="all">All Levels</option>
+          <option value="all">{t('detectionCatalog.allLevels')}</option>
           <option value="critical">Critical</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>
@@ -356,7 +367,11 @@ export function DetectionCatalog() {
                 sortBy === s ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
               )}
             >
-              {s === 'install_count' ? 'Popular' : s === 'rating' ? 'Top Rated' : 'Name'}
+              {s === 'install_count'
+                ? t('detectionCatalog.sortPopular')
+                : s === 'rating'
+                  ? t('detectionCatalog.sortTopRated')
+                  : t('detectionCatalog.sortName')}
             </button>
           ))}
         </div>
@@ -365,7 +380,7 @@ export function DetectionCatalog() {
       {/* Content */}
       {loading && (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          Loading detection catalog…
+          {t('detectionCatalog.loading')}
         </div>
       )}
 
@@ -374,20 +389,27 @@ export function DetectionCatalog() {
           <span>{error}</span>
           <button
             onClick={() => loadRules(search, productFilter, levelFilter, sortBy, page)}
-            className="ml-4 rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-200 hover:bg-zinc-600 transition-colors"
+            className="ms-4 rounded bg-zinc-700 px-3 py-1 text-xs text-zinc-200 hover:bg-zinc-600 transition-colors"
           >
-            Retry
+            {t('detectionCatalog.retry')}
           </button>
         </div>
       )}
 
       {!loading && !error && fetched && rules.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-zinc-500">
-          <p className="text-sm">No detection rules found.</p>
-          <p className="text-xs mt-1">
-            Publish rules with{' '}
-            <code className="text-zinc-400">aisoc detection validate &amp;&amp; aisoc detection publish</code>
+        <div className="flex flex-col items-center justify-center py-20 text-zinc-500 text-center">
+          <p className="text-sm" dir="auto">
+            {t('detectionCatalog.empty')}
           </p>
+          <p className="text-xs mt-1" dir="auto">
+            {t('detectionCatalog.emptyHint')}
+          </p>
+          <code
+            dir="ltr"
+            className="mt-2 rounded bg-surface-hover px-2 py-1 font-mono text-[11px] text-fg-secondary ltr-isolate"
+          >
+            {t('detectionCatalog.emptyHintCmd')}
+          </code>
         </div>
       )}
 
@@ -411,10 +433,10 @@ export function DetectionCatalog() {
                 disabled={page <= 1}
                 className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
               >
-                ← Prev
+                {t('detectionCatalog.prev')}
               </button>
               <span className="text-sm text-zinc-500">
-                Page {page} of {totalPages}
+                {t('detectionCatalog.pageOf', { page, total: totalPages })}
               </span>
               <button
                 onClick={() => {
@@ -425,7 +447,7 @@ export function DetectionCatalog() {
                 disabled={page >= totalPages}
                 className="rounded px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-200 disabled:opacity-30"
               >
-                Next →
+                {t('detectionCatalog.next')}
               </button>
             </div>
           )}

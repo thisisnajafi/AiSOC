@@ -69,7 +69,7 @@ export function FinalCta() {
             <GithubMark className="h-4 w-4" />
             Open the repository
             <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+              className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 rtl-flip"
               aria-hidden="true"
             />
           </a>

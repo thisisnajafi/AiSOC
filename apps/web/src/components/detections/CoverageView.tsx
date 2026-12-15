@@ -11,6 +11,7 @@ import {
   type Tactic,
   tacticsFor,
 } from '@/lib/mitreTactics';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,10 +38,10 @@ interface MarketplaceIndex {
 
 type TierFilter = 'all' | 'stable' | 'imported' | 'community';
 
-const TIER_LABEL: Record<Exclude<TierFilter, 'all'>, string> = {
-  stable: 'Native',
-  imported: 'Imported',
-  community: 'Community',
+const TIER_LABEL_KEY: Record<Exclude<TierFilter, 'all'>, string> = {
+  stable: 'mitreCoverage.tierNativeShort',
+  imported: 'mitreCoverage.tierImportedShort',
+  community: 'mitreCoverage.tierCommunityShort',
 };
 
 const TIER_COLOR: Record<Exclude<TierFilter, 'all'>, string> = {
@@ -60,6 +61,7 @@ const fetcher = (url: string) =>
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function CoverageView() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR<MarketplaceIndex>(
     '/marketplace/index.json',
     fetcher,
@@ -75,21 +77,15 @@ export function CoverageView() {
 
   if (isLoading) {
     return (
-      <div className="p-8 text-sm text-gray-400">Loading coverage…</div>
+      <div className="p-8 text-sm text-gray-400">{t('mitreCoverage.loading')}</div>
     );
   }
 
   if (error || !data?.mitre_coverage || !matrix) {
     return (
       <div className="p-8">
-        <h1 className="text-2xl font-bold text-white">MITRE ATT&CK coverage</h1>
-        <p className="mt-3 text-sm text-rose-300">
-          Could not load <code>marketplace/index.json</code>. Run{' '}
-          <code className="rounded bg-black/40 px-1.5 py-0.5">
-            python3 scripts/build_marketplace.py
-          </code>{' '}
-          to generate it.
-        </p>
+        <h1 className="text-2xl font-bold text-white">{t('mitreCoverage.title')}</h1>
+        <p className="mt-3 text-sm text-rose-300">{t('mitreCoverage.loadFailed')}</p>
       </div>
     );
   }
@@ -97,14 +93,10 @@ export function CoverageView() {
   const { stats } = data;
 
   return (
-    <div className="p-6 lg:p-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold text-white">MITRE ATT&CK coverage</h1>
-        <p className="mt-2 max-w-3xl text-sm text-gray-400">
-          Live coverage matrix derived from <code>marketplace/index.json</code>.
-          Counts reflect detection rules and playbooks with at least one
-          mapped MITRE technique. Sub-techniques inherit their parent tactic.
-        </p>
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold text-white">{t('mitreCoverage.title')}</h1>
+        <p className="mt-2 max-w-3xl text-sm text-gray-400">{t('mitreCoverage.subtitle')}</p>
       </header>
 
       <Summary
@@ -136,6 +128,7 @@ function Summary({
   matrix: BuiltMatrix;
   tierFilter: TierFilter;
 }) {
+  const { t } = useLocale();
   const detTotal = stats?.detections ?? 0;
   const detByTier = stats?.detections_by_tier ?? {};
   const quarantined = stats?.quarantined ?? 0;
@@ -152,26 +145,29 @@ function Summary({
           catch an attacker using it. The generator counted every rule on
           disk until 2026-10-01, including reference-only ones, which read
           as 493 techniques covered when the executable figure was 391. */}
-      <Card label="Techniques tagged" value={coverage.unique_techniques}>
+      <Card label={t('mitreCoverage.techniquesTagged')} value={coverage.unique_techniques}>
         {tierFilter === 'all'
-          ? 'on executable rules, across all tiers'
-          : `on executable rules in ${TIER_LABEL[tierFilter]} tier (${techShown} shown)`}
+          ? t('mitreCoverage.techniquesAllTiers')
+          : t('mitreCoverage.techniquesTier', {
+              tier: t(TIER_LABEL_KEY[tierFilter]),
+              shown: techShown,
+            })}
       </Card>
 
       {/* The executable figure leads, because this page is called Coverage
           and a library figure standing on its own reads as coverage. A rule
           only counts here after it was replayed through its real connector
           and the real engine and watched to fire. */}
-      <Card label="Executable rules" value={EXECUTABLE_DETECTION_COUNT}>
-        loaded by the engine, of {detTotal} on disk
+      <Card label={t('mitreCoverage.executableRules')} value={EXECUTABLE_DETECTION_COUNT}>
+        {t('mitreCoverage.executableOf', { total: detTotal })}
       </Card>
 
-      <Card label="Rules with MITRE" value={coverage.total_with_mitre}>
-        across the whole library, not only what runs
+      <Card label={t('mitreCoverage.rulesWithMitre')} value={coverage.total_with_mitre}>
+        {t('mitreCoverage.rulesWithMitreHint')}
       </Card>
 
       <Card
-        label="Detection rules on disk"
+        label={t('mitreCoverage.rulesOnDisk')}
         value={detTotal}
         breakdown={
           <div className="mt-2 space-y-0.5 text-[11px] text-gray-400">
@@ -191,9 +187,8 @@ function Summary({
         }
       />
 
-      <Card label="Not loaded" value={quarantined}>
-        on disk for provenance and coverage mapping; no evaluator here, so they
-        never fire
+      <Card label={t('mitreCoverage.notLoaded')} value={quarantined}>
+        {t('mitreCoverage.notLoadedHint')}
       </Card>
     </div>
   );
@@ -233,11 +228,12 @@ function TierFilterBar({
   value: TierFilter;
   onChange: (next: TierFilter) => void;
 }) {
+  const { t } = useLocale();
   const opts: { id: TierFilter; label: string }[] = [
-    { id: 'all', label: 'All tiers' },
-    { id: 'stable', label: 'Native (stable)' },
-    { id: 'imported', label: 'Imported' },
-    { id: 'community', label: 'Community' },
+    { id: 'all', label: t('mitreCoverage.allTiers') },
+    { id: 'stable', label: t('mitreCoverage.tierNative') },
+    { id: 'imported', label: t('mitreCoverage.tierImported') },
+    { id: 'community', label: t('mitreCoverage.tierCommunity') },
   ];
   return (
     <div className="mb-4 flex flex-wrap gap-2">

@@ -677,7 +677,12 @@ async def run_auto_triage(state: InvestigationState) -> InvestigationState:
         # constructing outside would have failed the whole graph run over a
         # configuration problem the deterministic path handles fine.
         llm = make_chat_model("triage", temperature=0.0, max_tokens=2048, json_output=True)
-        system_prompt = prompt_text("triage.system") + "\n\n" + system_rule(nonce)
+        from app.llm.output_language import apply_output_language
+
+        # Verdict enums / JSON keys stay English; analyst prose can be Persian.
+        system_prompt = apply_output_language(
+            prompt_text("triage.system") + "\n\n" + system_rule(nonce)
+        )
         response = await safe_ainvoke(
             llm,
             [

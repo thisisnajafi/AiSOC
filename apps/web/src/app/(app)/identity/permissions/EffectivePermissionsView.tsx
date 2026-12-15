@@ -41,6 +41,7 @@ import { clsx } from 'clsx';
 import { authedFetcher } from '@/lib/api';
 import { demoFallback } from '@/lib/demoFallback';
 import { describeApiFailure } from '@/lib/failure';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 if (typeof window !== 'undefined') {
   try {
@@ -330,6 +331,7 @@ function syncUrl(provider: SupportedProvider, principalId: string, denyOnly: boo
 // ---------------------------------------------------------------------------
 
 export function EffectivePermissionsView() {
+  const { t } = useLocale();
   const searchParams = useSearchParams();
   const initialProvider = useMemo<SupportedProvider>(() => {
     const p = searchParams?.get('provider') ?? null;
@@ -492,10 +494,10 @@ export function EffectivePermissionsView() {
   return (
     <div className="flex h-screen flex-col bg-gray-950 text-gray-200">
       <header className="flex flex-wrap items-center gap-4 border-b border-gray-800 px-6 py-3">
-        <h1 className="text-lg font-semibold">Effective Permissions</h1>
+        <h1 className="text-lg font-semibold">{t('identityPerms.title')}</h1>
         <div className="flex items-center gap-2">
           <label htmlFor="provider" className="text-sm text-gray-400">
-            Provider
+            {t('identityPerms.provider')}
           </label>
           <select
             id="provider"
@@ -513,7 +515,7 @@ export function EffectivePermissionsView() {
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="principal" className="text-sm text-gray-400">
-            Principal
+            {t('identityPerms.principal')}
           </label>
           <input
             id="principal"
@@ -523,13 +525,13 @@ export function EffectivePermissionsView() {
             placeholder="arn:aws:iam::…"
           />
         </div>
-        <label className="ml-auto flex items-center gap-2 text-sm text-gray-400">
+        <label className="ms-auto flex items-center gap-2 text-sm text-gray-400">
           <input
             type="checkbox"
             checked={denyOnly}
             onChange={(e) => setDenyOnly(e.target.checked)}
           />
-          Show only deny paths
+          {t('identityPerms.denyOnly')}
         </label>
       </header>
 
@@ -539,15 +541,16 @@ export function EffectivePermissionsView() {
           role="alert"
           className="border-b border-red-800 bg-red-950/60 px-6 py-2 text-sm text-red-200"
         >
-          <span className="font-semibold">{denyCount}</span> action
-          {denyCount === 1 ? ' is' : 's are'} explicitly denied for this principal.
+          {denyCount === 1
+            ? t('identityPerms.denyBannerOne', { n: String(denyCount) })
+            : t('identityPerms.denyBannerMany', { n: String(denyCount) })}
           {!denyOnly && (
             <button
               type="button"
               onClick={() => setDenyOnly(true)}
-              className="ml-3 underline underline-offset-2 hover:text-red-100"
+              className="ms-3 underline underline-offset-2 hover:text-red-100"
             >
-              Show only deny paths
+              {t('identityPerms.denyOnly')}
             </button>
           )}
         </div>
@@ -572,7 +575,7 @@ export function EffectivePermissionsView() {
           ) : resolveFailed ? (
             <div className="flex h-full flex-col items-center justify-center px-8 text-center text-gray-400">
               <p className="text-base font-semibold text-gray-200">
-                Effective permissions could not be resolved
+                {t('identityPerms.resolveFailed')}
               </p>
               <p className="mt-2 max-w-md text-sm">
                 {describeApiFailure(error, {
@@ -585,18 +588,20 @@ export function EffectivePermissionsView() {
                 onClick={() => void mutate()}
                 className="mt-4 rounded border border-gray-700 px-3 py-1.5 text-sm text-gray-200 transition-colors hover:bg-gray-800"
               >
-                Retry
+                {t('identityPerms.retry')}
               </button>
             </div>
           ) : showEmptyState ? (
             <div className="flex h-full flex-col items-center justify-center px-8 text-center text-gray-400">
               <p className="text-base font-semibold text-gray-200">
-                No {denyOnly ? 'deny paths' : 'decisions'} for this principal
+                {denyOnly
+                  ? t('identityPerms.emptyDeny')
+                  : t('identityPerms.emptyAll')}
               </p>
               <p className="mt-2 max-w-md text-sm">
                 {denyOnly
-                  ? 'Untick "Show only deny paths" to see every effective permission, or pick a different principal.'
-                  : 'The resolver returned zero decisions. Double-check the principal id and the provider snapshot.'}
+                  ? t('identityPerms.emptyDenyHint')
+                  : t('identityPerms.emptyAllHint')}
               </p>
             </div>
           ) : (
@@ -604,10 +609,10 @@ export function EffectivePermissionsView() {
           )}
         </div>
 
-        <aside className="border-l border-gray-800 bg-gray-900 p-4 text-sm">
-          <h2 className="mb-2 font-semibold">Resolver envelope</h2>
+        <aside className="border-s border-gray-800 bg-gray-900 p-4 text-sm">
+          <h2 className="mb-2 font-semibold">{t('identityPerms.envelope')}</h2>
           {isLoading ? (
-            <p className="text-gray-500">Resolving…</p>
+            <p className="text-gray-500">{t('identityPerms.resolving')}</p>
           ) : isScaffold501(error) ? (
             <p className="text-amber-300">
               {PROVIDER_LABEL[provider]} resolver is scaffolded — no live data yet.

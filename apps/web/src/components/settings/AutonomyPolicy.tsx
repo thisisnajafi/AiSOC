@@ -40,6 +40,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AutonomyScorecard } from '@/components/settings/AutonomyScorecard';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -92,6 +93,7 @@ function validate(
 // ─── Public component ─────────────────────────────────────────────────────────
 
 export function AutonomyPolicyPanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR<AutonomyPolicyResponse>(
     'settings:autonomy-policy',
     () => autonomyPolicyApi.list(),
@@ -123,8 +125,8 @@ export function AutonomyPolicyPanel() {
   return (
     <div>
       <PanelHeader
-        title="Autonomy guardrails"
-        description="Per-action confidence thresholds, and the autonomy tier that decides what actually runs without a human."
+        title={t('settings.panelAutonomyTitle')}
+        description={t('settings.panelAutonomyDesc')}
       />
 
       <div className="space-y-5 px-6 py-5">
@@ -143,7 +145,7 @@ export function AutonomyPolicyPanel() {
 
         {/* Legend */}
         <div className="rounded-lg border border-gray-800 bg-gray-950/40 p-4 text-xs text-gray-400">
-          <p className="font-medium text-gray-300">How tiers map</p>
+          <p className="font-medium text-gray-300">{t('settings.howTiersMap')}</p>
           <ul className="mt-2 space-y-1">
             <li>
               <Pill tone="emerald">≥ auto</Pill> agent executes the action
@@ -193,14 +195,14 @@ export function AutonomyPolicyPanel() {
           </div>
         ) : error ? (
           <ErrorState
-            title="Could not load autonomy policy"
+            title={t('settings.autonomyLoadFailed')}
             error={error}
             onRetry={() => mutate()}
           />
         ) : actions.length === 0 ? (
           <EmptyState
-            title="No actions registered"
-            description="No agent actions are registered for this tenant yet. Once the agent runs, this view will show every action it has attempted."
+            title={t('settings.autonomyEmptyTitle')}
+            description={t('settings.autonomyEmptyHint')}
           />
         ) : (
           <ul className="space-y-3">

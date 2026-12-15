@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BASE_LOCALE,
+  DEFAULT_LOCALE,
   LOCALES,
   direction,
   formatDate,
@@ -101,11 +102,10 @@ describe('locales', () => {
     expect(negotiateLocale(['en-GB'])).toBe('en');
   });
 
-  it('falls back to the base locale, not to an arbitrary supported one', () => {
-    // "We do not have your language" should render the language the product
-    // was written in.
-    expect(negotiateLocale(['fr', 'de'])).toBe(BASE_LOCALE);
-    expect(negotiateLocale([])).toBe(BASE_LOCALE);
+  it('falls back to the product default, not to an arbitrary supported one', () => {
+    // "We do not have your language" lands on the product first-paint locale.
+    expect(negotiateLocale(['fr', 'de'])).toBe(DEFAULT_LOCALE);
+    expect(negotiateLocale([])).toBe(DEFAULT_LOCALE);
   });
 
   it('rejects an unknown locale code', () => {

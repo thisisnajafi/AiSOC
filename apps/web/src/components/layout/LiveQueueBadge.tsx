@@ -2,6 +2,7 @@
 
 import useSWR from 'swr';
 import { queueApi, type QueueResponse } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -16,6 +17,7 @@ const POLL_INTERVAL_MS = 30_000;
  * @author Beenu Arora <beenu@cyble.com>
  */
 export function LiveQueueBadge() {
+  const { t } = useLocale();
   const { data, error } = useSWR<QueueResponse>(
     ['sidebar:queue:mine'],
     () => queueApi.list({ owner: 'me', period: 'all', page: 1, page_size: 1 }),
@@ -39,10 +41,10 @@ export function LiveQueueBadge() {
     if (!error) return null;
     return (
       <span
-        className="ml-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold tabular-nums bg-gray-700 text-gray-300"
+        className="ms-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold tabular-nums bg-gray-700 text-gray-300"
         role="status"
-        aria-label="Queue size unknown — the queue service did not answer"
-        title="Queue size unknown — the queue service did not answer"
+        aria-label={t('queue.badgeUnknown')}
+        title={t('queue.badgeUnknown')}
         data-testid="sidebar-queue-badge-unknown"
       >
         —
@@ -55,11 +57,14 @@ export function LiveQueueBadge() {
   }
 
   const display = count > 99 ? '99+' : String(count);
-  const label = `${count} item${count === 1 ? '' : 's'} in your queue`;
+  const label =
+    count === 1
+      ? t('queue.badgeItemOne')
+      : t('queue.badgeItems', { count });
 
   return (
     <span
-      className="ml-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold text-white tabular-nums bg-brand-600"
+      className="ms-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold text-white tabular-nums bg-brand-600"
       aria-label={label}
       title={label}
       data-testid="sidebar-queue-badge"

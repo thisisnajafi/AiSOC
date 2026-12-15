@@ -67,6 +67,7 @@ from app.connectors.huntress import HuntressConnector
 from app.connectors.imperva import ImpervaConnector
 from app.connectors.jira_connector import JiraConnector
 from app.connectors.jumpcloud import JumpCloudConnector
+from app.connectors.kaspersky import KasperskyConnector
 from app.connectors.kubernetes_audit import KubernetesAuditConnector
 from app.connectors.lacework import LaceworkConnector
 from app.connectors.llm_usage import LlmUsageConnector
@@ -174,6 +175,7 @@ _CONNECTOR_CLASSES: tuple[type[BaseConnector], ...] = (
     ImpervaConnector,
     JiraConnector,
     JumpCloudConnector,
+    KasperskyConnector,
     KubernetesAuditConnector,
     LaceworkConnector,
     AIGatewayConnector,

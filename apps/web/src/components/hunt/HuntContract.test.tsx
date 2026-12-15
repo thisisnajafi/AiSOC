@@ -48,6 +48,22 @@ vi.mock('next/dynamic', () => ({
   },
 }));
 
+// Contract assertions match English chrome ("Run hunt", "Press Run…").
+vi.mock('@/components/i18n/LocaleProvider', async () => {
+  const { translate, BASE_LOCALE, direction } = await import('@/lib/i18n');
+  return {
+    useLocale: () => ({
+      locale: BASE_LOCALE,
+      t: (key: string, values?: Record<string, string | number>) =>
+        translate(BASE_LOCALE, key, values),
+      dir: direction(BASE_LOCALE),
+      setLocale: () => {},
+      persianDigits: false,
+      setPersianDigits: () => {},
+    }),
+  };
+});
+
 import { HuntView } from './HuntView';
 
 /** What `hunt_search.hunt_search()` serialises, field for field. */

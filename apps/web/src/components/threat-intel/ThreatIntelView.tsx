@@ -13,6 +13,7 @@ import { clsx } from 'clsx';
 import { format } from 'date-fns';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { demoFallback } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 // Static timestamps avoid SSR/client hydration mismatches (React error #418)
@@ -136,6 +137,7 @@ const SEVERITY_CONFIG: Record<AlertSeverity, string> = {
 // ─── Lookup Form ──────────────────────────────────────────────────────────────
 
 function LookupForm() {
+  const { t } = useLocale();
   const [query, setQuery] = useState('');
   // One outcome rather than a `result` plus a `notFound` flag. The two-flag
   // shape is what allowed a failed lookup to render as a clean one: the
@@ -161,14 +163,14 @@ function LookupForm() {
 
   return (
     <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-5">
-      <h3 className="text-sm font-medium text-gray-300 mb-3">IOC Lookup</h3>
+      <h3 className="text-sm font-medium text-gray-300 mb-3">{t('threatIntel.lookupTitle')}</h3>
       <div className="flex gap-2">
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleLookup()}
-          placeholder="Enter IP, domain, hash, or URL…"
+          placeholder={t('threatIntel.lookupPlaceholder')}
           className="flex-1 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 placeholder-gray-600 px-3 py-2 focus:outline-none focus:border-blue-500/50"
         />
         <button
@@ -176,45 +178,59 @@ function LookupForm() {
           disabled={isLooking || !query.trim()}
           className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition-colors"
         >
-          {isLooking ? 'Looking up…' : 'Lookup'}
+          {isLooking ? t('threatIntel.lookingUp') : t('threatIntel.lookup')}
         </button>
       </div>
 
       {outcome?.status === 'failed' && (
         <div className="mt-3 flex items-start gap-2 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider pt-0.5 shrink-0">
-            not checked
+            {t('threatIntel.notChecked')}
           </span>
           <span>
-            Lookup failed — {outcome.reason}. This says nothing about{' '}
-            <span className="font-mono">{query.trim()}</span>; it was never checked.
+            {t('threatIntel.lookupFailed', {
+              reason: outcome.reason,
+              query: query.trim(),
+            })}
           </span>
         </div>
       )}
 
       {outcome?.status === 'clean' && (
         <div className="mt-3 flex items-center gap-2 text-sm text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider">clean</span>
-          <span>No threat indicators found for this IOC</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider">
+            {t('threatIntel.clean')}
+          </span>
+          <span>{t('threatIntel.cleanHint')}</span>
         </div>
       )}
 
       {outcome?.status === 'match' && (
         <div className="mt-3 bg-red-500/5 border border-red-500/20 rounded-lg p-3 space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-red-400 font-medium text-sm">Malicious indicator</span>
-            <span className="text-xs text-gray-500">Confidence: {outcome.indicator.confidence}%</span>
+            <span className="text-red-400 font-medium text-sm">
+              {t('threatIntel.maliciousIndicator')}
+            </span>
+            <span className="text-xs text-gray-500">
+              {t('threatIntel.confidence', {
+                n: String(outcome.indicator.confidence),
+              })}
+            </span>
           </div>
           {outcome.indicator.description ? (
             <p className="text-xs text-gray-400">{outcome.indicator.description}</p>
           ) : null}
           <div className="flex flex-wrap gap-1">
-            {(outcome.indicator.tags ?? []).map((t) => (
-              <span key={t} className="text-xs bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded">{t}</span>
+            {(outcome.indicator.tags ?? []).map((tag) => (
+              <span key={tag} className="text-xs bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded">
+                {tag}
+              </span>
             ))}
           </div>
           <div className="text-xs text-gray-500">
-            Sources: {(outcome.indicator.sources ?? []).join(', ')}
+            {t('threatIntel.sources', {
+              list: (outcome.indicator.sources ?? []).join(', '),
+            })}
           </div>
         </div>
       )}
@@ -225,6 +241,7 @@ function LookupForm() {
 // ─── IOC Row ──────────────────────────────────────────────────────────────────
 
 function IOCRow({ ioc }: { ioc: ThreatIndicator }) {
+  const { t } = useLocale();
   const typeCfg = badgeFor(ioc.type);
 
   return (
@@ -244,7 +261,7 @@ function IOCRow({ ioc }: { ioc: ThreatIndicator }) {
 
       <div className="text-right shrink-0">
         <div className="flex items-center gap-1 justify-end">
-          <span className="text-xs text-gray-500">Confidence:</span>
+          <span className="text-xs text-gray-500">{t('threatIntel.rowConfidence')}</span>
           <span className={clsx(
             'text-xs font-medium',
             ioc.confidence >= 80 ? 'text-red-400' : ioc.confidence >= 60 ? 'text-yellow-400' : 'text-gray-400'
@@ -273,6 +290,7 @@ function IOCRow({ ioc }: { ioc: ThreatIndicator }) {
 // ─── Main View ────────────────────────────────────────────────────────────────
 
 export function ThreatIntelView() {
+  const { t } = useLocale();
   const [typeFilter, setTypeFilter] = useState<ThreatIndicator['type'] | 'all'>('all');
   const [search, setSearch] = useState('');
 
@@ -356,14 +374,39 @@ export function ThreatIntelView() {
   // nothing gets real zeros, because that is a measurement.
   const chipTypes: string[] = presentTypes.length > 0 ? presentTypes : [...KNOWN_TYPE_ORDER];
 
+  const stats = [
+    {
+      key: 'collected',
+      label: t('threatIntel.indicatorsCollected'),
+      value: totalCollected,
+      color: 'text-blue-400',
+    },
+    {
+      key: 'shown',
+      label: t('threatIntel.shownBelow'),
+      value: allIndicators.length,
+      color: 'text-gray-200',
+    },
+    {
+      key: 'malicious',
+      label: t('threatIntel.maliciousOfShown'),
+      value: allIndicators.filter((i) => i.malicious).length,
+      color: 'text-red-400',
+    },
+    {
+      key: 'highConf',
+      label: t('threatIntel.highConfidenceOfShown'),
+      value: allIndicators.filter((i) => i.confidence >= 80).length,
+      color: 'text-orange-400',
+    },
+  ];
+
   return (
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold text-gray-100">Threat Intelligence</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Indicators of compromise aggregated from multiple intel feeds
-        </p>
+        <h1 className="text-xl font-semibold text-gray-100">{t('threatIntel.title')}</h1>
+        <p className="text-sm text-gray-500 mt-0.5">{t('threatIntel.subtitle')}</p>
       </div>
 
       {/* Stats
@@ -377,17 +420,14 @@ export function ThreatIntelView() {
        * list for exactly that reason; the counter the same paragraph names
        * survived it. */}
       <div className="grid grid-cols-4 gap-3">
-        {[
-          { label: 'Indicators collected', value: totalCollected, color: 'text-blue-400' },
-          { label: 'Shown below', value: allIndicators.length, color: 'text-gray-200' },
-          { label: 'Malicious (of shown)', value: allIndicators.filter(i => i.malicious).length, color: 'text-red-400' },
-          { label: 'High confidence (of shown)', value: allIndicators.filter(i => i.confidence >= 80).length, color: 'text-orange-400' },
-        ].map((stat) => (
-          <div key={stat.label} className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
+        {stats.map((stat) => (
+          <div key={stat.key} className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
             <p className={clsx('text-2xl font-bold mb-1', storeUnknown ? 'text-gray-600' : stat.color)}>
               {storeUnknown ? '—' : stat.value}
             </p>
-            <p className="text-xs text-gray-500">{storeUnknown ? 'not measured' : stat.label}</p>
+            <p className="text-xs text-gray-500">
+              {storeUnknown ? t('threatIntel.notMeasured') : stat.label}
+            </p>
           </div>
         ))}
       </div>
@@ -398,34 +438,39 @@ export function ThreatIntelView() {
       {/* Filters */}
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search indicators…"
-            className="w-full pl-9 pr-4 py-2 bg-gray-900/60 border border-gray-800 rounded-lg text-sm text-gray-300 placeholder-gray-600 focus:outline-none focus:border-blue-500/50"
+            placeholder={t('threatIntel.searchPlaceholder')}
+            className="w-full ps-9 pe-4 py-2 bg-gray-900/60 border border-gray-800 rounded-lg text-sm text-gray-300 placeholder-gray-600 focus:outline-none focus:border-blue-500/50"
           />
         </div>
 
         <div className="flex gap-1">
-          {['all', ...chipTypes].map((t) => (
+          {['all', ...chipTypes].map((chip) => (
             <button
-              key={t}
-              onClick={() => setTypeFilter(t)}
+              key={chip}
+              onClick={() => setTypeFilter(chip as ThreatIndicator['type'] | 'all')}
               className={clsx(
                 'text-xs px-3 py-1.5 rounded-lg transition-colors',
-                typeFilter === t
+                typeFilter === chip
                   ? 'bg-blue-600 text-white'
                   : 'text-gray-400 bg-gray-800/60 hover:bg-gray-800'
               )}
             >
               {/* A chip reading `(0)` is a measured claim about a store the
                   page could not reach; an em-dash says it was not measured. */}
-              {t === 'all' ? 'All' : chipLabelFor(t).toUpperCase()} (
-              {storeUnknown ? '—' : t === 'all' ? allIndicators.length : (typeCounts.get(t) ?? 0)})
+              {chip === 'all' ? t('threatIntel.all') : chipLabelFor(chip).toUpperCase()} (
+              {storeUnknown
+                ? '—'
+                : chip === 'all'
+                  ? allIndicators.length
+                  : (typeCounts.get(chip) ?? 0)}
+              )
             </button>
           ))}
         </div>
@@ -434,7 +479,7 @@ export function ThreatIntelView() {
       {/* IOC List */}
       <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-medium text-gray-300">Indicators of Compromise</h3>
+          <h3 className="text-sm font-medium text-gray-300">{t('threatIntel.iocHeading')}</h3>
           {/* `storeUnknown` is the same signal the empty state below uses to
               say "this is not a report that no indicators exist". This
               counter said `0 indicators` directly above that sentence. */}
@@ -443,10 +488,15 @@ export function ThreatIntelView() {
             title={storeUnknown ? 'The threat-intel service has not answered, so there is no count to show.' : undefined}
           >
             {storeUnknown
-              ? '— indicators'
+              ? t('threatIntel.indicatorsDash')
               : totalCollected > indicators.length
-                ? `${indicators.length.toLocaleString()} of ${totalCollected.toLocaleString()} indicators`
-                : `${indicators.length.toLocaleString()} indicators`}
+                ? t('threatIntel.indicatorsOf', {
+                    shown: indicators.length.toLocaleString(),
+                    total: totalCollected.toLocaleString(),
+                  })
+                : t('threatIntel.indicatorsCount', {
+                    n: indicators.length.toLocaleString(),
+                  })}
           </span>
         </div>
         {indicators.length === 0 ? (
@@ -457,8 +507,8 @@ export function ThreatIntelView() {
           typeFilter !== 'all' || search ? (
             <EmptyState
               icon={EmptyStateIcons.search}
-              title="No indicators match these filters"
-              description="Try a different IOC type or clear the search to see the full feed."
+              title={t('threatIntel.noMatchTitle')}
+              description={t('threatIntel.noMatchHint')}
               action={
                 <button
                   onClick={() => {
@@ -467,7 +517,7 @@ export function ThreatIntelView() {
                   }}
                   className="text-xs px-3 py-1.5 rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 transition-colors"
                 >
-                  Clear filters
+                  {t('threatIntel.clearFilters')}
                 </button>
               }
               className="bg-transparent py-8"
@@ -475,23 +525,31 @@ export function ThreatIntelView() {
           ) : (
             <EmptyState
               icon={EmptyStateIcons.shield}
-              title={storeUnknown ? (isLoading ? 'Loading threat intel…' : 'Threat intel store unreachable') : 'No threat intel ingested yet'}
+              title={
+                storeUnknown
+                  ? isLoading
+                    ? t('threatIntel.loading')
+                    : t('threatIntel.storeUnreachable')
+                  : t('threatIntel.noneYet')
+              }
               description={
                 storeUnknown
                   ? isLoading
-                    ? 'Reading indicators from the threat-intel service.'
-                  : // The route's own `reason` when it sent one, because
-                    // "did not answer (ConnectError)" tells an operator
-                    // where to look and a generic sentence does not.
-                    `${notMeasuredReason}. This is not a report that no indicators exist.`
-                  : 'Connect a TI feed (MISP, OTX, AbuseIPDB, GreyNoise, internal STIX/TAXII) from Settings → Connectors to start enriching alerts with reputation context.'
+                    ? t('threatIntel.loadingHint')
+                    : // The route's own `reason` when it sent one, because
+                      // "did not answer (ConnectError)" tells an operator
+                      // where to look and a generic sentence does not.
+                      t('threatIntel.unreachableHint', { reason: notMeasuredReason })
+                  : t('threatIntel.noneYetHint')
               }
               className="bg-transparent py-8"
             />
           )
         ) : (
           <div>
-            {indicators.map((ioc) => <IOCRow key={ioc.id} ioc={ioc} />)}
+            {indicators.map((ioc) => (
+              <IOCRow key={ioc.id} ioc={ioc} />
+            ))}
           </div>
         )}
       </div>
