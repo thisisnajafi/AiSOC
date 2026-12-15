@@ -24,11 +24,22 @@
  * These are wording assertions, which is what the defect is. Populating
  * tactics from techniques is a data change and is deliberately not attempted
  * here — see the pull request.
+ *
+ * The copy itself has since moved into the i18n catalogue
+ * (`src/lib/i18n/messages/en.ts`, Persian in `fa.ts`): `DashboardView.tsx`
+ * and `EfficiencyReport.tsx` no longer carry the sentences as JSX literals,
+ * they wire a translation key. So each test below checks two things rather
+ * than one string search: that the component still wires the key this
+ * defect is about (a rename or a revert to a hardcoded string would fail
+ * this half), and that the English catalogue entry behind that key still
+ * says what the defect was filed about (a bad retranslation would fail this
+ * half without touching the JSX at all).
  */
 
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { en } from '@/lib/i18n/messages/en';
 
 const dashboard = readFileSync(
   join(__dirname, 'DashboardView.tsx'),
@@ -36,31 +47,44 @@ const dashboard = readFileSync(
 );
 const efficiency = readFileSync(join(__dirname, 'EfficiencyReport.tsx'), 'utf8');
 
-/** The empty state of the tactics panel, as written in the source. */
-function tacticsPanelEmptyState(): string {
-  const anchor = dashboard.indexOf('Top MITRE ATT&CK Tactics');
-  expect(anchor, 'the tactics panel has been renamed').toBeGreaterThan(-1);
-  // The panel's own JSX block, up to the next sibling panel.
-  const end = dashboard.indexOf('Connected Sources', anchor);
-  return dashboard.slice(anchor, end > anchor ? end : anchor + 1200);
-}
-
 describe('the tactics panel describes tactics', () => {
+  it('wires its empty state to the tactic-coverage catalogue keys', () => {
+    // The panel's own section, anchored on the heading key, so a rename of
+    // either the panel or the keys it wires shows up here rather than
+    // silently validating the wrong panel's copy.
+    const anchor = dashboard.indexOf("t('dashboard.topMitre')");
+    expect(anchor, 'the tactics panel has been renamed').toBeGreaterThan(-1);
+    const end = dashboard.indexOf('dashboard.connectedSources', anchor);
+    const panel = dashboard.slice(anchor, end > anchor ? end : anchor + 1200);
+
+    expect(panel).toContain("emptyTitle={t('dashboard.noTacticTitle')}");
+    expect(panel).toContain("emptyDescription={t('dashboard.noTacticHint')}");
+  });
+
   it('does not call its own empty state "technique coverage"', () => {
-    expect(tacticsPanelEmptyState()).not.toMatch(/technique coverage/i);
+    expect(en.dashboard.noTacticTitle).not.toMatch(/technique coverage/i);
   });
 
   it('names tactics in its empty title', () => {
-    expect(tacticsPanelEmptyState()).toMatch(/emptyTitle="[^"]*tactic/i);
+    expect(en.dashboard.noTacticTitle).toMatch(/tactic/i);
   });
 
   it('does not promise tactics appear once detections fire', () => {
     // They do not: the detection engine populates `mitre_techniques` only.
-    expect(tacticsPanelEmptyState()).not.toMatch(/once detections start firing/i);
+    expect(en.dashboard.noTacticHint).not.toMatch(/once detections start firing/i);
   });
 });
 
 describe('the coverage row describes techniques', () => {
+  // The `<BarRow>`, not the `<LoadingBar>` placeholder above it — only the
+  // former carries a description.
+  const ROW_LABEL = "label={t('dashboard.attackTechniques')}";
+
+  it('wires the row to the ATT&CK-techniques catalogue key', () => {
+    expect(efficiency, 'the coverage row has been renamed').toContain(ROW_LABEL);
+    expect(efficiency).toContain("description={t('dashboard.attackTechniquesHint')}");
+  });
+
   /**
    * The row used to be labelled "MITRE coverage", which is the name five
    * different figures carried on one deployment at one moment — 392/392 on
@@ -69,17 +93,9 @@ describe('the coverage row describes techniques', () => {
    * states the denominator, so the two that remain on the console cannot be
    * read as the same measurement.
    */
-  const ROW_LABEL = 'label="ATT&CK techniques in scope"';
-
   it('does not claim to count tactics', () => {
-    // The `<BarRow>`, not the `<LoadingBar>` placeholder above it — only the
-    // former carries a description.
-    const start = efficiency.indexOf(`${ROW_LABEL}\n`);
-    expect(start, 'the coverage row has been renamed').toBeGreaterThan(-1);
-    const row = efficiency.slice(start, start + 800);
-
-    expect(row).not.toMatch(/Tactic \+ technique/i);
-    expect(row).toMatch(/technique/i);
+    expect(en.dashboard.attackTechniques).not.toMatch(/Tactic \+ technique/i);
+    expect(en.dashboard.attackTechniques).toMatch(/technique/i);
   });
 
   it('is not labelled with a name another surface uses for a different figure', () => {
@@ -87,13 +103,11 @@ describe('the coverage row describes techniques', () => {
     // an enabled rule" over the tenant's own corpus are both legitimate and
     // are not the same number. Sharing a name is what made any two of them
     // contradict each other.
+    expect(en.dashboard.attackTechniques).not.toBe('MITRE coverage');
     expect(efficiency).not.toMatch(/label="MITRE coverage"/);
   });
 
   it('names the denominator it divides by', () => {
-    const start = efficiency.indexOf(`${ROW_LABEL}\n`);
-    const row = efficiency.slice(start, start + 800);
-
-    expect(row).toMatch(/ATT&CK Enterprise total/i);
+    expect(en.dashboard.attackTechniquesHint).toMatch(/ATT&CK Enterprise total/i);
   });
 });

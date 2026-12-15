@@ -91,7 +91,26 @@ async def test_a_duplicate_is_acknowledged_without_a_verdict_or_an_investigation
     assert FusedAlertTriageWorker.get_metrics()["fusion_duplicates_skipped"] >= 1
 
 
-async def test_the_original_alert_is_still_triaged_and_escalated(calls: dict[str, int]) -> None:
+async def test_the_original_alert_is_still_triaged_and_escalated(
+    calls: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Escalation only runs past a saved AI Estate tenant LLM credential (see
+    # _resolve_tenant_llm / _maybe_escalate). Deterministic triage (forced
+    # here, no network) plus that credential is what test_fused_alert_worker's
+    # test_non_auto_closed_alert_escalates_to_full_graph uses for the same gate.
+    monkeypatch.setenv("AISOC_DETERMINISTIC", "1")
+
+    class _SavedTenantCredential:
+        allowed = True
+        api_key = "sk-test"
+        base_url = None
+        model = "gpt-4o-mini"
+
+    async def _saved_credential(*args, **kwargs):  # noqa: ANN002, ANN003
+        return _SavedTenantCredential()
+
+    monkeypatch.setattr(worker_mod, "resolve_llm_config", _saved_credential)
+
     worker = FusedAlertTriageWorker(bootstrap_servers="unused")
 
     result = await worker.triage(_fused("new_incident"))
