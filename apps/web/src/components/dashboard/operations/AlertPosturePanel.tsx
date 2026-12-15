@@ -21,6 +21,7 @@ import { clsx } from 'clsx';
 import { operationsApi } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
@@ -65,6 +66,7 @@ function humanise(key: string): string {
 }
 
 export function AlertPosturePanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR(
     'ops-alert-stats',
     () => operationsApi.alertStats(),
@@ -79,23 +81,20 @@ export function AlertPosturePanel() {
   return (
     <section
       aria-labelledby="ops-posture-heading"
-      className="rounded-xl border border-gray-800/60 bg-gray-900/40"
+      className="rounded-xl border border-surface-border bg-surface-card"
     >
       <div className="px-4 py-3">
-        <h2 id="ops-posture-heading" className="text-sm font-medium text-gray-300">
-          Alert posture
+        <h2 id="ops-posture-heading" className="text-sm font-medium text-fg-secondary">
+          {t('operations.postureTitle')}
         </h2>
-        <p className="mt-0.5 text-[11px] text-gray-500">
-          Current distribution. A snapshot, not a trend — no endpoint buckets
-          disposition over time.
-        </p>
+        <p className="mt-0.5 text-[11px] text-fg-muted">{t('operations.postureHint')}</p>
       </div>
 
       {isLoading && !data ? (
         <div className="m-4 h-28 animate-pulse rounded bg-gray-800/40" />
       ) : error ? (
         <ErrorState
-          title="Alert statistics unavailable"
+          title={t('operations.postureUnavailable')}
           error={error}
           onRetry={() => {
             void mutate();
@@ -104,8 +103,8 @@ export function AlertPosturePanel() {
         />
       ) : !data || data.total === 0 ? (
         <EmptyState
-          title="No alerts recorded"
-          description="Severity and disposition counts populate once the pipeline promotes its first alert."
+          title={t('operations.postureEmpty')}
+          description={t('operations.postureEmptyHint')}
           className="m-4"
         />
       ) : (
@@ -113,34 +112,44 @@ export function AlertPosturePanel() {
           <div className="grid grid-cols-3 gap-3">
             <Link
               href="/alerts?view=alerts"
-              aria-label={`View all ${data.total.toLocaleString()} alerts`}
+              aria-label={t('operations.viewAllAlerts', { n: data.total.toLocaleString() })}
               className="group -m-1 rounded-md p-1 transition-colors hover:bg-gray-800/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
             >
-              <span className="block text-[11px] uppercase tracking-wider text-gray-500">Total</span>
-              <span className="block text-2xl font-semibold text-gray-100 group-hover:underline">
+              <span className="block text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.total')}
+              </span>
+              <span className="block text-2xl font-semibold text-fg-primary group-hover:underline">
                 {data.total.toLocaleString()}
               </span>
             </Link>
             <Link
               href="/alerts?view=alerts&created_within_hours=24"
-              aria-label={`View ${data.new_last_24h.toLocaleString()} alerts created in the last 24 hours`}
+              aria-label={t('operations.viewNewAlerts', {
+                n: data.new_last_24h.toLocaleString(),
+              })}
               className="group -m-1 rounded-md p-1 transition-colors hover:bg-gray-800/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
             >
-              <span className="block text-[11px] uppercase tracking-wider text-gray-500">New (24h)</span>
+              <span className="block text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.new24h')}
+              </span>
               <span className="block text-2xl font-semibold text-blue-300 group-hover:underline">
                 {data.new_last_24h.toLocaleString()}
               </span>
             </Link>
             <Link
               href="/alerts?view=alerts&severity=critical&unresolved_only=true"
-              aria-label={`View ${data.critical_open.toLocaleString()} critical open alerts`}
+              aria-label={t('operations.viewCriticalOpen', {
+                n: data.critical_open.toLocaleString(),
+              })}
               className="group -m-1 rounded-md p-1 transition-colors hover:bg-gray-800/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
             >
-              <span className="block text-[11px] uppercase tracking-wider text-gray-500">Critical open</span>
+              <span className="block text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.criticalOpen')}
+              </span>
               <span
                 className={clsx(
                   'block text-2xl font-semibold group-hover:underline',
-                  data.critical_open > 0 ? 'text-red-300' : 'text-gray-100',
+                  data.critical_open > 0 ? 'text-red-300' : 'text-fg-primary',
                 )}
               >
                 {data.critical_open.toLocaleString()}
@@ -149,14 +158,14 @@ export function AlertPosturePanel() {
           </div>
 
           <StackedBar
-            label="By severity"
+            label={t('operations.bySeverity')}
             filter="severity"
             entries={severities}
             total={severityTotal}
             colorFor={(k) => SEVERITY_COLOR[k] ?? 'bg-slate-600'}
           />
           <StackedBar
-            label="By disposition"
+            label={t('operations.byDisposition')}
             filter="status"
             entries={statuses}
             total={statusTotal}
@@ -181,24 +190,28 @@ function StackedBar({
   total: number;
   colorFor: (key: string) => string;
 }) {
+  const { t } = useLocale();
   if (entries.length === 0 || total === 0) {
     return (
       <div>
-        <p className="mb-1.5 text-[11px] uppercase tracking-wider text-gray-500">{label}</p>
-        <p className="text-xs text-gray-600">No breakdown reported.</p>
+        <p className="mb-1.5 text-[11px] uppercase tracking-wider text-fg-muted">{label}</p>
+        <p className="text-xs text-gray-600">{t('operations.noBreakdown')}</p>
       </div>
     );
   }
 
   return (
     <div>
-      <p className="mb-1.5 text-[11px] uppercase tracking-wider text-gray-500">{label}</p>
+      <p className="mb-1.5 text-[11px] uppercase tracking-wider text-fg-muted">{label}</p>
       <div className="flex h-2 rounded-full bg-gray-800">
         {entries.map(([key, n]) => (
           <Link
             key={key}
             href={breakdownHref(filter, key)}
-            aria-label={`View ${n.toLocaleString()} ${humanise(key)} alerts`}
+            aria-label={t('operations.viewFilteredAlerts', {
+              n: n.toLocaleString(),
+              label: humanise(key),
+            })}
             className={clsx(colorFor(key), 'block first:rounded-l-full last:rounded-r-full transition-[filter] hover:brightness-125 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400')}
             style={{ width: `${(n / total) * 100}%` }}
             title={`${humanise(key)}: ${n}`}
@@ -212,12 +225,15 @@ function StackedBar({
           <li key={key} className="text-[11px]">
             <Link
               href={breakdownHref(filter, key)}
-              aria-label={`View ${n.toLocaleString()} ${humanise(key)} alerts`}
+              aria-label={t('operations.viewFilteredAlerts', {
+                n: n.toLocaleString(),
+                label: humanise(key),
+              })}
               className="group flex items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
             >
               <span className={clsx('h-1.5 w-1.5 rounded-full', colorFor(key))} aria-hidden="true" />
-              <span className="text-gray-400 group-hover:text-white group-hover:underline">{humanise(key)}</span>
-              <span className="text-gray-300 group-hover:text-white group-hover:underline">{n.toLocaleString()}</span>
+              <span className="text-fg-muted group-hover:text-white group-hover:underline">{humanise(key)}</span>
+              <span className="text-fg-secondary group-hover:text-white group-hover:underline">{n.toLocaleString()}</span>
             </Link>
           </li>
         ))}

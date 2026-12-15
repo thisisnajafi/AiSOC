@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { demoFallback } from '@/lib/demoFallback';
 import { useTenantId } from '@/components/layout/TenantProvider';
 import { apiFetch, apiHeaders } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // Same-origin by default — Next.js rewrites proxy `/api/v1/purple-team/*` to
 // the purple-team service. Override with `NEXT_PUBLIC_PURPLE_TEAM_API` for
@@ -883,10 +884,15 @@ function ReportDetectionModal({
 // --------------------------------------------------------------------------
 // Page
 // --------------------------------------------------------------------------
-const TABS = ['Coverage', 'Executions', 'Tabletop'] as const
-type Tab = typeof TABS[number]
+const TAB_KEYS = [
+  { id: 'Coverage' as const, labelKey: 'purpleTeam.tabCoverage' },
+  { id: 'Executions' as const, labelKey: 'purpleTeam.tabExecutions' },
+  { id: 'Tabletop' as const, labelKey: 'purpleTeam.tabTabletop' },
+]
+type Tab = (typeof TAB_KEYS)[number]['id']
 
 export default function PurpleTeamPage() {
+  const { t } = useLocale()
   const tenantId = useTenantId()
   const [tab, setTab] = useState<Tab>('Coverage')
   const [reportTarget, setReportTarget] = useState<Execution | null>(null)
@@ -903,27 +909,25 @@ export default function PurpleTeamPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-100">Purple Team</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Atomic Red Team execution, Caldera integration, ATT&amp;CK coverage heatmap, and tabletop simulator
-          </p>
+          <h1 className="text-2xl font-bold text-gray-100">{t('purpleTeam.title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('purpleTeam.subtitle')}</p>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="border-b border-gray-700">
         <nav className="-mb-px flex gap-6">
-          {TABS.map((t) => (
+          {TAB_KEYS.map((tabOpt) => (
             <button
-              key={t}
-              onClick={() => setTab(t)}
+              key={tabOpt.id}
+              onClick={() => setTab(tabOpt.id)}
               className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-                tab === t
+                tab === tabOpt.id
                   ? 'border-indigo-500 text-indigo-400'
                   : 'border-transparent text-gray-500 hover:text-gray-300 hover:border-gray-600'
               }`}
             >
-              {t}
+              {t(tabOpt.labelKey)}
             </button>
           ))}
         </nav>

@@ -19,6 +19,7 @@ import useSWR from 'swr';
 import { costsApi } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const WINDOW_DAYS = 7;
 
@@ -35,6 +36,7 @@ function formatCompact(value: number): string {
 }
 
 export function AgentThroughputPanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR(
     `ops-agent-cost:${WINDOW_DAYS}`,
     () => costsApi.dashboard({ window_days: WINDOW_DAYS }),
@@ -61,14 +63,14 @@ export function AgentThroughputPanel() {
   return (
     <section
       aria-labelledby="ops-agent-heading"
-      className="rounded-xl border border-gray-800/60 bg-gray-900/40"
+      className="rounded-xl border border-surface-border bg-surface-card"
     >
       <div className="px-4 py-3">
-        <h2 id="ops-agent-heading" className="text-sm font-medium text-gray-300">
-          Agent throughput and spend
+        <h2 id="ops-agent-heading" className="text-sm font-medium text-fg-secondary">
+          {t('operations.agentTitle')}
         </h2>
-        <p className="mt-0.5 text-[11px] text-gray-500">
-          Recorded token usage from the last {WINDOW_DAYS} days of investigation runs.
+        <p className="mt-0.5 text-[11px] text-fg-muted">
+          {t('operations.agentHint', { days: WINDOW_DAYS })}
         </p>
       </div>
 
@@ -76,7 +78,7 @@ export function AgentThroughputPanel() {
         <div className="m-4 h-28 animate-pulse rounded bg-gray-800/40" />
       ) : error ? (
         <ErrorState
-          title="Agent telemetry unavailable"
+          title={t('operations.agentUnavailable')}
           error={error}
           onRetry={() => {
             void mutate();
@@ -85,18 +87,18 @@ export function AgentThroughputPanel() {
         />
       ) : !headline || headline.total_runs === 0 ? (
         <EmptyState
-          title="No agent runs in this window"
-          description={`Nothing has been investigated in the last ${WINDOW_DAYS} days, so there is no token usage to report.`}
+          title={t('operations.agentEmpty')}
+          description={t('operations.agentEmptyHint', { days: WINDOW_DAYS })}
           className="m-4"
         />
       ) : (
         <div className="space-y-4 px-4 pb-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Runs" value={headline.total_runs.toLocaleString()} />
-            <Stat label="LLM calls" value={formatCompact(headline.total_calls)} />
-            <Stat label="Tokens" value={formatCompact(headline.total_tokens)} />
+            <Stat label={t('operations.runs')} value={headline.total_runs.toLocaleString()} />
+            <Stat label={t('operations.llmCalls')} value={formatCompact(headline.total_calls)} />
+            <Stat label={t('operations.tokens')} value={formatCompact(headline.total_tokens)} />
             <Stat
-              label="Measured spend"
+              label={t('operations.measuredSpend')}
               value={anyMeasured ? formatUsd(headline.total_cost_usd) : '—'}
             />
           </div>
@@ -105,51 +107,58 @@ export function AgentThroughputPanel() {
               it is null the server had no basis for it, and dividing here
               would invent one. */}
           {anyMeasured && headline.avg_cost_per_run_usd != null ? (
-            <p className="text-[11px] text-gray-500">
-              {`${formatUsd(headline.avg_cost_per_run_usd)} per run on average, measured over ${measuredCalls.toLocaleString()} calls.`}
+            <p className="text-[11px] text-fg-muted">
+              {t('operations.avgPerRunMeasured', {
+                usd: formatUsd(headline.avg_cost_per_run_usd),
+                calls: measuredCalls.toLocaleString(),
+              })}
             </p>
           ) : (
-            <p className="text-[11px] text-gray-500">
+            <p className="text-[11px] text-fg-muted">
               {estimatedCalls > 0
-                ? `Spend not measured — the gateway reported no cost. List price for the models involved is ~${formatUsd(headline.estimated_cost_usd)}.`
-                : 'Spend not measured: no call in this window reported a cost.'}
+                ? t('operations.spendNotMeasuredEst', {
+                    usd: formatUsd(headline.estimated_cost_usd),
+                  })
+                : t('operations.spendNotMeasured')}
             </p>
           )}
 
           {byModel.length > 0 && (
             <div>
-              <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-500">
-                By model
+              <p className="mb-2 text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.byModel')}
               </p>
               <ul className="space-y-2">
-                {byModel.map((m) => (
-                  <li key={m.model}>
-                    <div className="mb-1 flex items-baseline justify-between gap-3">
-                      <span className="truncate font-mono text-[11px] text-gray-300">
-                        {m.model}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-gray-500">
-                        {`${m.runs} runs · ${
-                          (m.measured_call_count ?? 0) > 0
-                            ? formatUsd(m.total_cost_usd)
-                            : (m.estimated_call_count ?? 0) > 0
-                              ? `~${formatUsd(m.estimated_cost_usd)} est.`
-                              : 'cost not measured'
-                        }`}
-                      </span>
-                    </div>
-                    {anyMeasured && (
-                      <div className="h-1 rounded-full bg-gray-800">
-                        <div
-                          className="h-1 rounded-full bg-indigo-500/60"
-                          style={{
-                            width: `${Math.round((m.total_cost_usd / maxModelCost) * 100)}%`,
-                          }}
-                        />
+                {byModel.map((m) => {
+                  const costLabel =
+                    (m.measured_call_count ?? 0) > 0
+                      ? formatUsd(m.total_cost_usd)
+                      : (m.estimated_call_count ?? 0) > 0
+                        ? t('operations.costEst', { usd: formatUsd(m.estimated_cost_usd) })
+                        : t('operations.costNotMeasured');
+                  return (
+                    <li key={m.model}>
+                      <div className="mb-1 flex items-baseline justify-between gap-3">
+                        <span className="truncate font-mono text-[11px] text-fg-secondary">
+                          {m.model}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-fg-muted">
+                          {t('operations.runsAndCost', { runs: m.runs, cost: costLabel })}
+                        </span>
                       </div>
-                    )}
-                  </li>
-                ))}
+                      {anyMeasured && (
+                        <div className="h-1 rounded-full bg-gray-800">
+                          <div
+                            className="h-1 rounded-full bg-indigo-500/60"
+                            style={{
+                              width: `${Math.round((m.total_cost_usd / maxModelCost) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -162,8 +171,8 @@ export function AgentThroughputPanel() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wider text-gray-500">{label}</p>
-      <p className="text-xl font-semibold text-gray-100">{value}</p>
+      <p className="text-[11px] uppercase tracking-wider text-fg-muted">{label}</p>
+      <p className="text-xl font-semibold text-fg-primary">{value}</p>
     </div>
   );
 }

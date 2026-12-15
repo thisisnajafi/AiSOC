@@ -37,19 +37,24 @@ import { displayTactic } from '@/lib/mitreTactics';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type CoverageStatus = 'covered' | 'unenforced';
 type StatusFilter = CoverageStatus | 'all';
 
-const STATUS_STYLES: Record<CoverageStatus, { bg: string; text: string; label: string }> = {
-  covered: { bg: 'bg-green-500/20', text: 'text-green-400', label: 'Covered' },
-  unenforced: { bg: 'bg-amber-500/20', text: 'text-amber-400', label: 'Unenforced' },
+const STATUS_STYLES: Record<CoverageStatus, { bg: string; text: string; labelKey: string }> = {
+  covered: { bg: 'bg-green-500/20', text: 'text-green-400', labelKey: 'coverageAdvisor.statusCovered' },
+  unenforced: {
+    bg: 'bg-amber-500/20',
+    text: 'text-amber-400',
+    labelKey: 'coverageAdvisor.statusUnenforced',
+  },
 };
 
-const FILTERS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'unenforced', label: 'Unenforced' },
-  { id: 'covered', label: 'Covered' },
+const FILTERS: ReadonlyArray<{ id: StatusFilter; labelKey: string }> = [
+  { id: 'all', labelKey: 'coverageAdvisor.filterAll' },
+  { id: 'unenforced', labelKey: 'coverageAdvisor.filterUnenforced' },
+  { id: 'covered', labelKey: 'coverageAdvisor.filterCovered' },
 ];
 
 function statusOf(cell: DetectionCoverageCell): CoverageStatus {
@@ -67,6 +72,7 @@ function ranked(cells: DetectionCoverageCell[]): DetectionCoverageCell[] {
 }
 
 export default function CoverageAdvisorView() {
+  const { t } = useLocale();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   const { data, error, isLoading, mutate } = useSWR<DetectionCoverage>(
@@ -86,11 +92,8 @@ export default function CoverageAdvisorView() {
   return (
     <div className="space-y-8 p-6 max-w-7xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-white">Coverage Gap Advisor</h1>
-        <p className="text-gray-400 mt-1">
-          MITRE ATT&amp;CK techniques your detection rules reference, ranked by how much enabled
-          coverage each one has.
-        </p>
+        <h1 className="text-2xl font-bold text-white">{t('coverageAdvisor.title')}</h1>
+        <p className="text-gray-400 mt-1">{t('coverageAdvisor.subtitle')}</p>
       </div>
 
       {isLoading && !data ? (
@@ -105,8 +108,8 @@ export default function CoverageAdvisorView() {
         // these branches stand in for the gap-analysis table.
         <GapAnalysisSection>
           <ErrorState
-            title="Coverage unavailable"
-            description="The detection service did not answer, so there is nothing to report about your rules."
+            title={t('coverageAdvisor.unavailableTitle')}
+            description={t('coverageAdvisor.unavailableDesc')}
             error={error}
             onRetry={() => {
               void mutate();
@@ -117,14 +120,14 @@ export default function CoverageAdvisorView() {
         <GapAnalysisSection>
           <EmptyState
             icon={EmptyStateIcons.shield}
-            title="No detection rules reference a technique yet"
-            description="Coverage is computed from the rules this tenant has loaded. Add or import rules and their ATT&CK mappings appear here."
+            title={t('coverageAdvisor.emptyTitle')}
+            description={t('coverageAdvisor.emptyHint')}
             action={
               <Link
                 href="/detection"
                 className="rounded-lg bg-gray-800 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
               >
-                Browse detection rules
+                {t('coverageAdvisor.browseRules')}
               </Link>
             }
           />
@@ -133,32 +136,38 @@ export default function CoverageAdvisorView() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <SummaryCard
-              label="Techniques with an enabled rule"
+              label={t('coverageAdvisor.techniquesEnabled')}
               value={`${summary.coveredTechniques} / ${summary.techniques}`}
             />
             <SummaryCard
-              label="Unenforced techniques"
+              label={t('coverageAdvisor.unenforcedTechniques')}
               value={`${summary.techniques - summary.coveredTechniques}`}
-              hint="every rule for these is switched off"
+              hint={t('coverageAdvisor.unenforcedHint')}
             />
-            <SummaryCard label="Enabled rules" value={summary.activeRules.toLocaleString()} />
             <SummaryCard
-              label="Disabled rules"
+              label={t('coverageAdvisor.enabledRules')}
+              value={summary.activeRules.toLocaleString()}
+            />
+            <SummaryCard
+              label={t('coverageAdvisor.disabledRules')}
               value={summary.inactiveRules.toLocaleString()}
-              hint={summary.inactiveRules > 0 ? 'detecting nothing while off' : undefined}
+              hint={
+                summary.inactiveRules > 0 ? t('coverageAdvisor.disabledHint') : undefined
+              }
             />
           </div>
 
           <p className="text-xs text-gray-500">
-            Scope: this endpoint reports one row per technique at least one of your rules
-            references. Techniques with no rule at all do not appear, so the fraction above is
-            coverage of your own corpus and not of ATT&amp;CK. Generated{' '}
-            {data?.generatedAt ?? 'unknown'}.
+            {t('coverageAdvisor.scopeNote', {
+              when: data?.generatedAt ?? 'unknown',
+            })}
           </p>
 
           <div className="rounded-xl border border-gray-800/60 bg-gray-900/40 overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-800/60 flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold text-white flex-1 min-w-0">Gap analysis</h2>
+              <h2 className="text-lg font-semibold text-white flex-1 min-w-0">
+                {t('coverageAdvisor.gapAnalysis')}
+              </h2>
               <div className="flex gap-2">
                 {FILTERS.map((f) => (
                   <button
@@ -172,7 +181,7 @@ export default function CoverageAdvisorView() {
                     )}
                     aria-pressed={statusFilter === f.id}
                   >
-                    {f.label}
+                    {t(f.labelKey)}
                   </button>
                 ))}
               </div>
@@ -181,13 +190,19 @@ export default function CoverageAdvisorView() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-800/60 text-left text-gray-400">
-                    <th className="px-5 py-3 font-medium">Technique</th>
-                    <th className="px-5 py-3 font-medium">Tactic</th>
-                    <th className="px-5 py-3 font-medium text-center">Enabled rules</th>
-                    <th className="px-5 py-3 font-medium text-center">Disabled rules</th>
-                    <th className="px-5 py-3 font-medium text-center">Status</th>
-                    <th className="px-5 py-3 font-medium">Next step</th>
+                  <tr className="border-b border-gray-800/60 text-start text-gray-400">
+                    <th className="px-5 py-3 font-medium">{t('coverageAdvisor.colTechnique')}</th>
+                    <th className="px-5 py-3 font-medium">{t('coverageAdvisor.colTactic')}</th>
+                    <th className="px-5 py-3 font-medium text-center">
+                      {t('coverageAdvisor.colEnabled')}
+                    </th>
+                    <th className="px-5 py-3 font-medium text-center">
+                      {t('coverageAdvisor.colDisabled')}
+                    </th>
+                    <th className="px-5 py-3 font-medium text-center">
+                      {t('coverageAdvisor.colStatus')}
+                    </th>
+                    <th className="px-5 py-3 font-medium">{t('coverageAdvisor.colNext')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -196,15 +211,15 @@ export default function CoverageAdvisorView() {
                       <td colSpan={6} className="py-0">
                         <EmptyState
                           icon={EmptyStateIcons.shield}
-                          title="No techniques match this filter"
-                          description="Try a different coverage status or view all techniques."
+                          title={t('coverageAdvisor.noMatchTitle')}
+                          description={t('coverageAdvisor.noMatchHint')}
                           action={
                             <button
                               type="button"
                               onClick={() => setStatusFilter('all')}
                               className="rounded-lg bg-gray-800 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
                             >
-                              Show all techniques
+                              {t('coverageAdvisor.showAll')}
                             </button>
                           }
                         />
@@ -224,10 +239,11 @@ export default function CoverageAdvisorView() {
 }
 
 function GapAnalysisSection({ children }: { children: React.ReactNode }) {
+  const { t } = useLocale();
   return (
     <section aria-labelledby="coverage-gap-analysis">
       <h2 id="coverage-gap-analysis" className="sr-only">
-        Gap analysis
+        {t('coverageAdvisor.gapAnalysis')}
       </h2>
       {children}
     </section>
@@ -245,6 +261,7 @@ function SummaryCard({ label, value, hint }: { label: string; value: string; hin
 }
 
 function CoverageRow({ cell }: { cell: DetectionCoverageCell }) {
+  const { t } = useLocale();
   const status = statusOf(cell);
   const style = STATUS_STYLES[status];
 
@@ -259,7 +276,7 @@ function CoverageRow({ cell }: { cell: DetectionCoverageCell }) {
         >
           {cell.techniqueId}
         </a>
-        {cell.techniqueName && <span className="ml-2 text-gray-300">{cell.techniqueName}</span>}
+        {cell.techniqueName && <span className="ms-2 text-gray-300">{cell.techniqueName}</span>}
       </td>
       <td className="px-5 py-3 text-gray-300">
         {displayTactic(cell.tactic, cell.techniqueId) ?? 'unmapped'}
@@ -274,7 +291,7 @@ function CoverageRow({ cell }: { cell: DetectionCoverageCell }) {
             style.text,
           )}
         >
-          {style.label}
+          {t(style.labelKey)}
         </span>
       </td>
       <td className="px-5 py-3 text-gray-400">
@@ -286,10 +303,12 @@ function CoverageRow({ cell }: { cell: DetectionCoverageCell }) {
             href={`/detection?technique=${encodeURIComponent(cell.techniqueId)}`}
             className="text-xs text-blue-400 hover:text-blue-300 underline underline-offset-2"
           >
-            {`Enable one of ${cell.inactiveRules} rule${cell.inactiveRules === 1 ? '' : 's'} disabled`}
+            {cell.inactiveRules === 1
+              ? t('coverageAdvisor.enableRulesOne', { n: String(cell.inactiveRules) })
+              : t('coverageAdvisor.enableRulesMany', { n: String(cell.inactiveRules) })}
           </Link>
         ) : (
-          <span className="text-xs text-gray-500">Nothing to do</span>
+          <span className="text-xs text-gray-500">{t('coverageAdvisor.nothingToDo')}</span>
         )}
       </td>
     </tr>

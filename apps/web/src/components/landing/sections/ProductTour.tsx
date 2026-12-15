@@ -133,7 +133,7 @@ export function ProductTour() {
             className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-velvet-sapphire-soft underline decoration-velvet-sapphire/40 underline-offset-4 transition-colors duration-200 hover:text-velvet-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-sapphire-soft focus-visible:ring-offset-2 focus-visible:ring-offset-velvet-surface-base"
           >
             What is real in each shot, file by file
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowUpRight className="h-3.5 w-3.5 rtl-flip" aria-hidden="true" />
           </Link>
         </div>
 

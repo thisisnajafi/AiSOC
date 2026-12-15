@@ -7,6 +7,7 @@ import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { formatTagLabel } from './tagLabel';
 import { apiFetch, AUTH_TOKEN_KEY } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -632,6 +633,7 @@ async function fetchInstalled(url: string): Promise<InstalledResponse | null> {
 }
 
 export function MarketplaceView() {
+  const { t } = useLocale();
   const { data, error, isLoading } = useSWR<MarketplaceIndex>(
     '/marketplace/index.json',
     fetcher,
@@ -989,27 +991,19 @@ export function MarketplaceView() {
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-[280px] flex-1">
-          <h1 className="text-2xl font-bold text-zinc-100">Marketplace</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Browse and install detection rules, response playbooks, and plugins shipped with AiSOC. Every entry is generated directly from the
-            repo&rsquo;s <code className="text-zinc-300">detections/</code>,{' '}
-            <code className="text-zinc-300">playbooks/</code> and{' '}
-            <code className="text-zinc-300">plugins/</code> trees, so what you see here is what your AiSOC instance has on disk.
-          </p>
+          <h1 className="text-2xl font-bold text-zinc-100">{t('marketplace.title')}</h1>
+          <p className="mt-1 text-sm text-zinc-400">{t('marketplace.subtitle')}</p>
           <p className="mt-2 text-sm text-zinc-400">
-            <span className="font-medium text-amber-300">On disk is not the same as running.</span>{' '}
-            Much of this catalogue is imported upstream content the detection engine does not load —
-            kept for provenance and for porting, marked{' '}
-            <span className="font-semibold uppercase tracking-wide text-amber-300">reference only</span>, and
-            not installable. The counts below say how many of each.
+            <span className="font-medium text-amber-300">{t('marketplace.diskNoteLead')}</span>{' '}
+            {t('marketplace.diskNoteBody')}
           </p>
         </div>
         {installedSet.size > 0 && (
           <span
             className="self-start rounded-full bg-emerald-900/40 px-3 py-1 text-xs font-medium text-emerald-300"
-            title="Items enabled for the current tenant"
+            title={t('marketplace.installedTitle')}
           >
-            {installedSet.size} installed
+            {t('marketplace.installedCount', { n: String(installedSet.size) })}
           </span>
         )}
       </div>
@@ -1062,15 +1056,50 @@ export function MarketplaceView() {
       {stats && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
           {[
-            { label: 'Installable',    value: installableCount,   color: 'text-emerald-400', title: 'Detection rules the engine loads, plus every playbook and plugin — everything here can be installed — these can fire.' },
-            { label: 'Reference only', value: referenceOnlyCount, color: 'text-amber-400',   title: 'Present on disk and not loaded by the engine. They cannot fire; they are here for provenance and for porting.' },
-            { label: 'Total',          value: stats.total,        color: 'text-zinc-100',    title: 'Every entry in the catalogue, executable or not.' },
-            { label: 'Playbooks',      value: stats.playbooks,    color: 'text-purple-300' },
-            { label: 'Detections',     value: stats.detections,   color: 'text-cyan-300' },
-            { label: 'Plugins',        value: stats.plugins,      color: 'text-emerald-300' },
-          ].map(({ label, value, color, title }) => (
+            {
+              key: 'installable',
+              label: t('marketplace.installable'),
+              value: installableCount,
+              color: 'text-emerald-400',
+              title:
+                'Detection rules the engine loads, plus every playbook and plugin — everything here can be installed — these can fire.',
+            },
+            {
+              key: 'reference',
+              label: t('marketplace.referenceOnly'),
+              value: referenceOnlyCount,
+              color: 'text-amber-400',
+              title:
+                'Present on disk and not loaded by the engine. They cannot fire; they are here for provenance and for porting.',
+            },
+            {
+              key: 'total',
+              label: t('marketplace.total'),
+              value: stats.total,
+              color: 'text-zinc-100',
+              title: 'Every entry in the catalogue, executable or not.',
+            },
+            {
+              key: 'playbooks',
+              label: t('marketplace.playbooks'),
+              value: stats.playbooks,
+              color: 'text-purple-300',
+            },
+            {
+              key: 'detections',
+              label: t('marketplace.detections'),
+              value: stats.detections,
+              color: 'text-cyan-300',
+            },
+            {
+              key: 'plugins',
+              label: t('marketplace.plugins'),
+              value: stats.plugins,
+              color: 'text-emerald-300',
+            },
+          ].map(({ key, label, value, color, title }) => (
             <div
-              key={label}
+              key={key}
               title={title}
               className="rounded-xl border border-zinc-700/60 bg-zinc-800/60 p-4 text-center"
             >
@@ -1087,22 +1116,24 @@ export function MarketplaceView() {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, description, tag, MITRE ID, or item ID…"
+          placeholder={t('marketplace.searchPlaceholder')}
           className="flex-1 min-w-[240px] rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 focus:outline-none"
         />
 
         {/* Type filter */}
         <div className="flex gap-1 rounded-lg border border-zinc-700 bg-zinc-800 p-1">
-          {(['all', 'playbook', 'detection', 'plugin'] as const).map((t) => (
+          {(['all', 'playbook', 'detection', 'plugin'] as const).map((typeOpt) => (
             <button
-              key={t}
-              onClick={() => setTypeFilter(t)}
+              key={typeOpt}
+              onClick={() => setTypeFilter(typeOpt)}
               className={clsx(
                 'rounded px-2.5 py-1.5 text-xs font-medium transition-colors capitalize',
-                typeFilter === t ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+                typeFilter === typeOpt ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
               )}
             >
-              {t === 'all' ? 'All' : `${t.charAt(0).toUpperCase() + t.slice(1)}s`}
+              {typeOpt === 'all'
+                ? t('marketplace.filterAll')
+                : `${typeOpt.charAt(0).toUpperCase() + typeOpt.slice(1)}s`}
             </button>
           ))}
         </div>
@@ -1118,7 +1149,7 @@ export function MarketplaceView() {
                 sourceFilter === s ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
               )}
             >
-              {s === 'all' ? 'All sources' : s}
+              {s === 'all' ? t('marketplace.allSources') : s}
             </button>
           ))}
         </div>
@@ -1130,11 +1161,13 @@ export function MarketplaceView() {
           className="flex gap-1 rounded-lg border border-zinc-700 bg-zinc-800 p-1"
           title="Installable = every entry you can install: the detection rules the engine loads, plus the playbooks and plugins, which are not rules. Reference only = present on disk and not loaded by the engine, so it cannot fire."
         >
-          {([
-            ['all', 'All', undefined],
-            ['executable', 'Installable', installableCount],
-            ['reference', 'Reference only', referenceOnlyCount],
-          ] as const).map(([value, label, count]) => (
+          {(
+            [
+              ['all', t('marketplace.filterAll'), undefined],
+              ['executable', t('marketplace.installable'), installableCount],
+              ['reference', t('marketplace.referenceOnly'), referenceOnlyCount],
+            ] as const
+          ).map(([value, label, count]) => (
             <button
               key={value}
               onClick={() => setRunsFilter(value)}
@@ -1144,7 +1177,7 @@ export function MarketplaceView() {
               )}
             >
               {label}
-              {count !== undefined && <span className="ml-1 text-zinc-500">({count})</span>}
+              {count !== undefined && <span className="ms-1 text-zinc-500">({count})</span>}
             </button>
           ))}
         </div>
@@ -1156,20 +1189,23 @@ export function MarketplaceView() {
           className="flex gap-1 rounded-lg border border-zinc-700 bg-zinc-800 p-1"
           title="Stable = native AiSOC content. Imported = upstream rules (SigmaHQ, Splunk, Chronicle, CAR), parseable but not fixture-tested. Beta = working but partial. Community = third-party."
         >
-          {(['all', 'stable', 'beta', 'imported', 'community'] as const).map((t) => {
-            const count = tierCounts[t];
-            const label = t === 'all' ? 'All tiers' : t.charAt(0).toUpperCase() + t.slice(1);
+          {(['all', 'stable', 'beta', 'imported', 'community'] as const).map((tierOpt) => {
+            const count = tierCounts[tierOpt];
+            const label =
+              tierOpt === 'all'
+                ? t('marketplace.allTiers')
+                : tierOpt.charAt(0).toUpperCase() + tierOpt.slice(1);
             return (
               <button
-                key={t}
-                onClick={() => setTierFilter(t)}
+                key={tierOpt}
+                onClick={() => setTierFilter(tierOpt)}
                 className={clsx(
                   'rounded px-2.5 py-1.5 text-xs font-medium transition-colors',
-                  tierFilter === t ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+                  tierFilter === tierOpt ? 'bg-zinc-600 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
                 )}
               >
                 {label}
-                {count > 0 && <span className="ml-1 text-zinc-500">({count})</span>}
+                {count > 0 && <span className="ms-1 text-zinc-500">({count})</span>}
               </button>
             );
           })}
@@ -1183,7 +1219,7 @@ export function MarketplaceView() {
           onChange={(e) => setSeverityFilter(e.target.value)}
           className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 focus:border-zinc-500 focus:outline-none"
         >
-          <option value="all">All severities</option>
+          <option value="all">{t('marketplace.allSeverities')}</option>
           <option value="critical">Critical</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>
@@ -1196,7 +1232,7 @@ export function MarketplaceView() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 focus:border-zinc-500 focus:outline-none"
           >
-            <option value="all">All categories</option>
+            <option value="all">{t('marketplace.allCategories')}</option>
             {categoryOptions.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
@@ -1212,7 +1248,7 @@ export function MarketplaceView() {
             title="Filter by MITRE ATT&CK technique"
           >
             <option value="all">
-              MITRE ATT&amp;CK ({mitreOptions.length} techniques)
+              {t('marketplace.mitreOption', { n: String(mitreOptions.length) })}
             </option>
             {mitreOptions.map((m) => (
               <option key={m.id} value={m.id}>
@@ -1229,7 +1265,7 @@ export function MarketplaceView() {
           className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 focus:border-zinc-500 focus:outline-none"
           title="Filter plugins by SDK availability"
         >
-          <option value="all">Any SDK</option>
+          <option value="all">{t('marketplace.anySdk')}</option>
           <option value="both">Plugins: Python + Go</option>
           <option value="python">Plugins: Python only</option>
           <option value="go">Plugins: Go only</option>
@@ -1239,15 +1275,15 @@ export function MarketplaceView() {
           href="https://github.com/beenuar/AiSOC/blob/main/CONTRIBUTING.md#community-marketplace"
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-auto rounded-lg border border-blue-700/60 bg-blue-900/20 px-3 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-900/40"
+          className="ms-auto rounded-lg border border-blue-700/60 bg-blue-900/20 px-3 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-900/40"
         >
-          + Contribute to the marketplace
+          {t('marketplace.contribute')}
         </a>
       </div>
 
       {/* Sort bar */}
       <div className="flex items-center gap-2 -mt-3">
-        <span className="text-xs text-zinc-500">Sort by:</span>
+        <span className="text-xs text-zinc-500">{t('marketplace.sortBy')}</span>
         {(['name', 'install_count', 'rating'] as SortOption[]).map((field) => (
           <button
             key={field}
@@ -1257,26 +1293,33 @@ export function MarketplaceView() {
               sortBy === field ? 'text-zinc-100 bg-zinc-700' : 'text-zinc-400 hover:text-zinc-200'
             )}
           >
-            {field === 'install_count' ? 'Installs' : field === 'rating' ? 'Rating' : 'Name'}
+            {field === 'install_count'
+              ? t('marketplace.sortInstalls')
+              : field === 'rating'
+                ? t('marketplace.sortRating')
+                : t('marketplace.sortName')}
             {sortBy === field && (sortOrder === 'desc' ? ' ↓' : ' ↑')}
           </button>
         ))}
-        <span className="ml-auto text-xs text-zinc-500">
-          Showing {items.length} of {catalogue.length}
+        <span className="ms-auto text-xs text-zinc-500">
+          {t('marketplace.showing', {
+            shown: String(items.length),
+            total: String(catalogue.length),
+          })}
         </span>
       </div>
 
       {/* Grid */}
       {isLoading && (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          Loading marketplace…
+          {t('marketplace.loading')}
         </div>
       )}
 
       {error && (
         <ErrorState
-          title="Couldn't load marketplace"
-          description="Make sure /marketplace/index.json is served as a static file. Run `pnpm marketplace:build` to regenerate it."
+          title={t('marketplace.loadFailed')}
+          description={t('marketplace.loadFailedHint')}
           error={error}
         />
       )}
@@ -1286,14 +1329,14 @@ export function MarketplaceView() {
         // the only realistic empty state here is a filter-miss.
         <EmptyState
           icon={EmptyStateIcons.search}
-          title="No marketplace items match your filters"
-          description="Try a different category or clear your filters to see all 50+ playbooks, detections, and plugins."
+          title={t('marketplace.noMatchTitle')}
+          description={t('marketplace.noMatchHint')}
           action={
             <button
               onClick={clearFilters}
               className="text-xs px-3 py-1.5 rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 transition-colors"
             >
-              Clear filters
+              {t('marketplace.clearFilters')}
             </button>
           }
           className="bg-transparent py-12"

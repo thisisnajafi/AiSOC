@@ -38,6 +38,7 @@ import type {
   RecommendedAction,
   RelatedEntity,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Kill-chain ordering ─────────────────────────────────────────────────────
 
@@ -143,7 +144,9 @@ export function buildEvidenceSources(
   };
 
   add(alert.source);
-  for (const event of timeline) add(event.source === 'audit_log' ? 'Audit log' : 'Case timeline');
+  for (const event of timeline) {
+    add(event.source === 'audit_log' ? 'audit_log' : 'case_timeline');
+  }
   for (const entity of entities) add(titleCase(entity.type));
 
   return [...counts.entries()]
@@ -172,6 +175,7 @@ export function AttackStory({
   onStageActions,
   showHeader = true,
 }: AttackStoryProps) {
+  const { t } = useLocale();
   const [staged, setStaged] = useState<Set<string>>(new Set());
 
   const stages = useMemo(() => buildStages(alert.mitreAttack ?? []), [alert.mitreAttack]);
@@ -180,6 +184,14 @@ export function AttackStory({
     [alert],
   );
   const actions = alert.recommendedActions ?? [];
+
+  const labelSource = (source: string) => {
+    if (source === 'audit_log') return t('attackStory.sourceAudit');
+    if (source === 'case_timeline') return t('attackStory.sourceCase');
+    if (source === 'Audit log') return t('attackStory.sourceAudit');
+    if (source === 'Case timeline') return t('attackStory.sourceCase');
+    return source;
+  };
 
   const toggle = (action: RecommendedAction) => {
     const next = new Set(staged);
@@ -192,7 +204,7 @@ export function AttackStory({
   return (
     <section
       className="space-y-6 rounded-lg border border-gray-800 bg-gray-950/60 p-5"
-      aria-label="Attack story"
+      aria-label={t('attackStory.ariaLabel')}
     >
       {showHeader && (
         <header className="space-y-1">
@@ -203,18 +215,13 @@ export function AttackStory({
         </header>
       )}
 
-      {/* ── Progression ───────────────────────────────────────────────── */}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Progression
+          {t('attackStory.progression')}
         </h3>
 
         {stages.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No ATT&amp;CK tactic is mapped to this alert, so there is no
-            progression to show. That is a gap in the detection&rsquo;s
-            metadata rather than a statement about the activity.
-          </p>
+          <p className="text-sm text-gray-500">{t('attackStory.noProgression')}</p>
         ) : (
           <>
             <ol className="space-y-0">
@@ -254,71 +261,55 @@ export function AttackStory({
             </ol>
 
             {stages.length === 1 && (
-              <p className="text-xs text-gray-500">
-                One stage observed. This is a single-stage detection, not a
-                chain &mdash; nothing has been inferred about what came before
-                or after.
-              </p>
+              <p className="text-xs text-gray-500">{t('attackStory.singleStage')}</p>
             )}
           </>
         )}
       </div>
 
-      {/* ── Evidence ──────────────────────────────────────────────────── */}
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Evidence
+          {t('attackStory.evidence')}
         </h3>
         {sources.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No evidence source is attributable to this alert yet.
-          </p>
+          <p className="text-sm text-gray-500">{t('attackStory.noEvidence')}</p>
         ) : (
           <ul className="space-y-1">
             {sources.map(({ source, count }) => (
               <li key={source} className="flex items-center justify-between text-sm">
-                <span className="text-gray-300">{source}</span>
+                <span className="text-gray-300">{labelSource(source)}</span>
                 <span className="font-mono text-xs text-gray-500">{count}</span>
               </li>
             ))}
           </ul>
         )}
         {sources.length === 1 && (
-          <p className="mt-2 text-xs text-gray-500">
-            A single source. Corroboration across sources is what raises
-            confidence in a verdict, and there is none here.
-          </p>
+          <p className="mt-2 text-xs text-gray-500">{t('attackStory.singleSource')}</p>
         )}
       </div>
 
-      {/* ── Confidence ────────────────────────────────────────────────── */}
       {typeof alert.confidenceScore === 'number' && (
         <div>
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Confidence
+            {t('attackStory.confidence')}
           </h3>
           <p className="text-sm text-gray-200">
             {alert.confidenceScore}
             <span className="text-gray-500">/100</span>
             {alert.confidenceLabel && (
-              <span className="ml-2 text-xs text-gray-400">({alert.confidenceLabel})</span>
+              <span className="ms-2 text-xs text-gray-400">({alert.confidenceLabel})</span>
             )}
           </p>
-          <p className="mt-1 text-xs text-gray-500">
-            Scored by fusion from corroboration and source reliability.
-            Independent of severity, and not a probability that the verdict is
-            correct.
-          </p>
+          <p className="mt-1 text-xs text-gray-500">{t('attackStory.confidenceHint')}</p>
         </div>
       )}
 
-      {/* ── Response ──────────────────────────────────────────────────── */}
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Response
+          {t('attackStory.response')}
         </h3>
         {actions.length === 0 ? (
-          <p className="text-sm text-gray-500">No actions have been recommended for this alert.</p>
+          <p className="text-sm text-gray-500">{t('attackStory.noActions')}</p>
         ) : (
           <>
             <ul className="space-y-2">
@@ -338,7 +329,7 @@ export function AttackStory({
                       )}
                       {action.risk && (
                         <span className="block text-xs text-amber-500/80">
-                          Risk: {action.risk}
+                          {t('attackStory.actionRisk', { risk: action.risk })}
                         </span>
                       )}
                     </span>
@@ -354,8 +345,10 @@ export function AttackStory({
               )}
             >
               {staged.size > 0
-                ? `${staged.size} action${staged.size === 1 ? '' : 's'} staged. Submitting sends them for approval under the tenant's autonomy policy — nothing executes from this panel.`
-                : 'Selecting an action stages it for approval. Nothing executes from this panel.'}
+                ? staged.size === 1
+                  ? t('attackStory.stagedOne')
+                  : t('attackStory.stagedMany', { count: staged.size })
+                : t('attackStory.stageHint')}
             </p>
           </>
         )}

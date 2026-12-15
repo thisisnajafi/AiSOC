@@ -26,6 +26,7 @@ import Link from 'next/link';
 import { ApiError, msspApi, type Portfolio, type PortfolioAlert, type PortfolioTenant } from '@/lib/api';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type TenantFilter = 'all' | 'critical' | 'sla' | 'no-connectors';
 
@@ -162,6 +163,7 @@ function summaryCards(portfolio: Portfolio): { label: string; value: string; hin
 }
 
 export default function MSSPDashboardView() {
+  const { t } = useLocale();
   const [filter, setFilter] = useState<TenantFilter>('all');
 
   // No `fallbackData`: supplying it disables SWR revalidation, so a placeholder
@@ -184,16 +186,11 @@ export default function MSSPDashboardView() {
 
   const header = (
     <div>
-      <h1 className="text-2xl font-bold text-white">Managed portfolio</h1>
+      <h1 className="text-2xl font-bold text-white">{t('mssp.title')}</h1>
       <p className="text-gray-400 mt-1">
-        {portfolio?.org_name ? (
-          <>
-            Tenants managed by{' '}
-            <span className="text-gray-200">{portfolio.org_name}</span>
-          </>
-        ) : (
-          'Security posture across the tenants you manage'
-        )}
+        {portfolio?.org_name
+          ? t('mssp.subtitleOrg', { name: portfolio.org_name })
+          : t('mssp.subtitleDefault')}
       </p>
     </div>
   );
@@ -204,8 +201,8 @@ export default function MSSPDashboardView() {
         {header}
         <EmptyState
           icon={EmptyStateIcons.shield}
-          title="You do not manage any tenants"
-          description="This view is for operators who manage tenants on behalf of others. Your account belongs to no operator organisation, so there is no portfolio to show. An organisation owner can add you from their settings."
+          title={t('mssp.noTenantsTitle')}
+          description={t('mssp.noTenantsHint')}
         />
       </div>
     );
@@ -216,8 +213,8 @@ export default function MSSPDashboardView() {
       <div className="space-y-8 p-6 max-w-7xl mx-auto">
         {header}
         <ErrorState
-          title="Could not load the portfolio"
-          description="The portfolio API did not answer. Nothing below is being substituted for it."
+          title={t('mssp.loadFailed')}
+          description={t('mssp.loadFailedHint')}
           error={portfolioError}
           onRetry={() => void mutate()}
         />
@@ -261,7 +258,7 @@ export default function MSSPDashboardView() {
 
       <section className="rounded-xl border border-gray-800/60 bg-gray-900/40 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800/60 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-white">Tenants</h2>
+          <h2 className="text-lg font-semibold text-white">{t('mssp.tenantsHeading')}</h2>
           <div className="flex items-center gap-3">
             {FILTERS.map((f) => (
               <button
@@ -306,7 +303,7 @@ export default function MSSPDashboardView() {
         ) : visible.length === 0 ? (
           <EmptyState
             icon={EmptyStateIcons.shield}
-            title="No tenants match this filter"
+            title={t('mssp.noMatchTitle')}
             description="Every tenant in the portfolio is outside the selected filter."
             action={
               <button
@@ -370,11 +367,11 @@ export default function MSSPDashboardView() {
 
       <section className="rounded-xl border border-gray-800/60 bg-gray-900/40 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800/60">
-          <h2 className="text-lg font-semibold text-white">Open alerts across the portfolio</h2>
+          <h2 className="text-lg font-semibold text-white">{t('mssp.alertsHeading')}</h2>
         </div>
         {alertsError ? (
           <ErrorState
-            title="Could not load portfolio alerts"
+            title={t('mssp.alertsLoadFailed')}
             description="The alert feed did not answer. No placeholder is being shown in its place."
             error={alertsError}
             className="m-5"
@@ -386,7 +383,7 @@ export default function MSSPDashboardView() {
         ) : alerts.length === 0 ? (
           <EmptyState
             icon={EmptyStateIcons.alert}
-            title="No open alerts"
+            title={t('mssp.noAlertsTitle')}
             description="No tenant in this portfolio has an open alert right now."
           />
         ) : (

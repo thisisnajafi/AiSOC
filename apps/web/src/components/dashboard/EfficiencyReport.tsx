@@ -20,6 +20,7 @@
 import useSWR from 'swr';
 import { clsx } from 'clsx';
 import { metricsApi, type FunnelMetrics } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Period = '1h' | '24h' | '7d' | '30d';
 
@@ -73,21 +74,22 @@ function BarRow({
   if (goodHigh) {
     if (v < 0.2) barColor = 'bg-red-500/70';
     else if (v < 0.5) barColor = 'bg-amber-500/70';
-    else barColor = 'bg-green-500/70';
+    else barColor = 'bg-emerald-500/70';
   }
 
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-200 truncate">{label}</p>
-          <p className="text-[11px] text-gray-500 truncate">{description}</p>
+          <p className="text-sm font-medium text-fg-primary truncate">{label}</p>
+          <p className="text-[11px] text-fg-muted truncate">{description}</p>
         </div>
-        <p className="text-sm font-semibold text-gray-100 tabular-nums shrink-0">
+        <p className="text-sm font-semibold text-fg-primary tabular-nums shrink-0">
           {display}
         </p>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-gray-800/80 overflow-hidden">
+      {/* flex + justify-start so the fill grows from the inline-start edge in RTL. */}
+      <div className="flex h-1.5 w-full justify-start overflow-hidden rounded-full bg-surface-hover">
         <div
           className={clsx('h-full rounded-full transition-[width]', barColor)}
           style={{ width: `${(v * 100).toFixed(1)}%` }}
@@ -101,10 +103,10 @@ function LoadingBar({ label }: { label: string }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1">
-        <p className="text-sm font-medium text-gray-200 truncate">{label}</p>
-        <div className="h-4 w-12 rounded bg-gray-800/60 animate-pulse" />
+        <p className="text-sm font-medium text-fg-primary truncate">{label}</p>
+        <div className="h-4 w-12 rounded bg-surface-hover animate-pulse" />
       </div>
-      <div className="h-1.5 w-full rounded-full bg-gray-800/40 animate-pulse" />
+      <div className="h-1.5 w-full rounded-full bg-surface-hover animate-pulse" />
     </div>
   );
 }
@@ -113,6 +115,7 @@ export function EfficiencyReport({
   period = '24h',
   cacheKey,
 }: EfficiencyReportProps = {}) {
+  const { t } = useLocale();
   const key = cacheKey ?? `funnel-metrics:${period}`;
   const { data, error, isLoading } = useSWR<FunnelMetrics>(
     key,
@@ -125,38 +128,40 @@ export function EfficiencyReport({
   );
 
   return (
-    <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-base font-semibold text-gray-100">
-            Efficiency Report
+    <div className="bg-surface-card border border-surface-border rounded-xl p-5 shadow-sm">
+      <div className="flex items-center justify-between mb-4 gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-fg-primary">
+            {t('dashboard.efficiencyTitle')}
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            How well raw signal converts to actionable alerts
+          <p className="text-xs text-fg-muted mt-0.5">
+            {t('dashboard.efficiencyHint')}
           </p>
         </div>
-        <span className="text-xs text-gray-500">Last {period}</span>
+        <span className="text-xs text-fg-subtle shrink-0">
+          {t('dashboard.lastPeriod', { period })}
+        </span>
       </div>
 
       {error ? (
-        <p className="text-sm text-gray-400">Efficiency metrics unavailable.</p>
+        <p className="text-sm text-fg-muted">{t('dashboard.efficiencyUnavailable')}</p>
       ) : isLoading || !data ? (
         <div className="space-y-4">
-          <LoadingBar label="Correlation efficiency" />
-          <LoadingBar label="Alert yield" />
-          <LoadingBar label="ATT&CK techniques in scope" />
+          <LoadingBar label={t('dashboard.correlationEfficiency')} />
+          <LoadingBar label={t('dashboard.alertYield')} />
+          <LoadingBar label={t('dashboard.attackTechniques')} />
         </div>
       ) : (
         <div className="space-y-4">
           <BarRow
-            label="Correlation efficiency"
-            description="Alerts produced per correlation instance"
+            label={t('dashboard.correlationEfficiency')}
+            description={t('dashboard.correlationEfficiencyHint')}
             value={data.correlation_efficiency}
             display={fmtPct(data.correlation_efficiency)}
           />
           <BarRow
-            label="Alert yield"
-            description="Alerts produced per event of interest"
+            label={t('dashboard.alertYield')}
+            description={t('dashboard.alertYieldHint')}
             value={data.alert_yield}
             display={fmtPct(data.alert_yield)}
           />
@@ -169,13 +174,13 @@ export function EfficiencyReport({
             // technique count**, and the Coverage Advisor's 392/392 is a
             // fraction of the tenant's own corpus; the names now differ
             // because the measurements do.
-            label="ATT&CK techniques in scope"
+            label={t('dashboard.attackTechniques')}
             // `_mitre_covered` counts distinct *techniques*, and unions the
             // tenant's alerts with every enabled detection rule. The old
             // text named tactics as well and credited alerts alone, so this
             // figure looked like it should agree with the tactics panel on
             // the overview — a different unit over a different population.
-            description="Distinct technique IDs on your alerts or stored rules, over the ATT&CK Enterprise total"
+            description={t('dashboard.attackTechniquesHint')}
             value={
               data.mitre_coverage.total > 0
                 ? data.mitre_coverage.covered / data.mitre_coverage.total

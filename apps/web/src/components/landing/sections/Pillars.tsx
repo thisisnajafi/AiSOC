@@ -144,7 +144,7 @@ function PillarCard({
           >
             {pillar.linkLabel}
             <ArrowRight
-              className="h-3 w-3 transition-transform duration-200 group-hover/link:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
+              className="h-3 w-3 transition-transform duration-200 group-hover/link:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0 rtl-flip"
               aria-hidden="true"
             />
           </Link>

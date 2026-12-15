@@ -22,6 +22,7 @@ import { detectionApi, type DetectionCoverage } from '@/lib/api';
 import { displayTactic } from '@/lib/mitreTactics';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /** Tactics ranked by how little active coverage they have. */
 export function thinnestTactics(
@@ -55,6 +56,7 @@ export function thinnestTactics(
 }
 
 export function DetectionCoveragePanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR(
     'ops-detection-coverage',
     () => detectionApi.coverage(),
@@ -68,22 +70,20 @@ export function DetectionCoveragePanel() {
   return (
     <section
       aria-labelledby="ops-coverage-heading"
-      className="rounded-xl border border-gray-800/60 bg-gray-900/40"
+      className="rounded-xl border border-surface-border bg-surface-card"
     >
       <div className="px-4 py-3">
-        <h2 id="ops-coverage-heading" className="text-sm font-medium text-gray-300">
-          Detection coverage
+        <h2 id="ops-coverage-heading" className="text-sm font-medium text-fg-secondary">
+          {t('operations.coverageTitle')}
         </h2>
-        <p className="mt-0.5 text-[11px] text-gray-500">
-          Techniques with at least one enabled rule. A disabled rule covers nothing.
-        </p>
+        <p className="mt-0.5 text-[11px] text-fg-muted">{t('operations.coverageHint')}</p>
       </div>
 
       {isLoading && !data ? (
         <div className="m-4 h-24 animate-pulse rounded bg-gray-800/40" />
       ) : error ? (
         <ErrorState
-          title="Coverage unavailable"
+          title={t('operations.coverageUnavailable')}
           error={error}
           onRetry={() => {
             void mutate();
@@ -92,14 +92,14 @@ export function DetectionCoveragePanel() {
         />
       ) : !summary || summary.techniques === 0 ? (
         <EmptyState
-          title="No detection rules loaded"
-          description="Coverage is computed from the rules this tenant has enabled."
+          title={t('operations.coverageEmpty')}
+          description={t('operations.coverageEmptyHint')}
           action={
             <Link
               href="/detection"
               className="text-sm text-blue-400 underline underline-offset-2 hover:text-blue-300"
             >
-              Browse detection rules
+              {t('operations.browseRules')}
             </Link>
           }
           className="m-4"
@@ -108,21 +108,25 @@ export function DetectionCoveragePanel() {
         <div className="space-y-4 px-4 pb-4">
           <div className="flex items-end gap-6">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-gray-500">
-                Techniques covered
+              <p className="text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.techniquesCovered')}
               </p>
-              <p className="text-2xl font-semibold text-gray-100">
+              <p className="text-2xl font-semibold text-fg-primary">
                 {`${summary.coveredTechniques} / ${summary.techniques}`}
               </p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-gray-500">Active rules</p>
-              <p className="text-2xl font-semibold text-gray-100">
+              <p className="text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.activeRules')}
+              </p>
+              <p className="text-2xl font-semibold text-fg-primary">
                 {summary.activeRules.toLocaleString()}
               </p>
               {summary.inactiveRules > 0 && (
                 <p className="text-[11px] text-amber-300/80">
-                  {`${summary.inactiveRules.toLocaleString()} disabled`}
+                  {t('operations.disabledRules', {
+                    n: summary.inactiveRules.toLocaleString(),
+                  })}
                 </p>
               )}
             </div>
@@ -139,23 +143,29 @@ export function DetectionCoveragePanel() {
                   style={{ width: `${Math.round(ratio * 100)}%` }}
                 />
               </div>
-              <p className="mt-1 text-[11px] text-gray-500">
-                {`${Math.round(ratio * 100)}% of the ${summary.techniques} techniques your rules reference have an enabled rule — coverage of your own corpus, not of ATT&CK.`}
+              <p className="mt-1 text-[11px] text-fg-muted">
+                {t('operations.coverageRatioHint', {
+                  pct: Math.round(ratio * 100),
+                  total: summary.techniques,
+                })}
               </p>
             </div>
           )}
 
           {data && (
             <div>
-              <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-500">
-                Thinnest tactics
+              <p className="mb-2 text-[11px] uppercase tracking-wider text-fg-muted">
+                {t('operations.thinnestTactics')}
               </p>
               <ul className="space-y-1.5">
-                {thinnestTactics(data).map((t) => (
-                  <li key={t.tactic} className="flex items-baseline justify-between gap-3">
-                    <span className="truncate text-xs text-gray-300">{t.tactic}</span>
-                    <span className="shrink-0 text-[11px] text-gray-500">
-                      {`${t.covered}/${t.total} covered`}
+                {thinnestTactics(data).map((row) => (
+                  <li key={row.tactic} className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-xs text-fg-secondary">{row.tactic}</span>
+                    <span className="shrink-0 text-[11px] text-fg-muted">
+                      {t('operations.tacticCovered', {
+                        covered: row.covered,
+                        total: row.total,
+                      })}
                     </span>
                   </li>
                 ))}

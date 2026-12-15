@@ -7,6 +7,7 @@ import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { ApiError, auditApi, authedFetcher, type AuditExportFilters } from '@/lib/api';
 import { demoFallback } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface AuditEvent {
   id: string;
@@ -63,6 +64,7 @@ function actionBadge(action: string): string {
 }
 
 export function AuditLogView() {
+  const { t } = useLocale();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
@@ -184,15 +186,13 @@ export function AuditLogView() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Audit Log</h1>
-          <p className="text-sm text-gray-400 mt-1">
-            Immutable record of all platform actions
-          </p>
+          <h1 className="text-2xl font-bold">{t('audit.title')}</h1>
+          <p className="text-sm text-gray-400 mt-1">{t('audit.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           {data && (
             <span className="text-sm text-gray-500">
-              {data.total.toLocaleString()} total events
+              {t('audit.totalEvents', { n: data.total.toLocaleString() })}
             </span>
           )}
           {/* WS-H3 — compliance bundle exports. Both buttons honour the
@@ -267,7 +267,7 @@ export function AuditLogView() {
       >
         <input
           type="text"
-          placeholder="Search email or action…"
+          placeholder={t('audit.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 min-w-48 rounded-md border border-gray-600 bg-gray-900 text-gray-200 px-3 py-2 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -313,7 +313,7 @@ export function AuditLogView() {
         {error && !data && (
           <div className="p-4">
             <ErrorState
-              title="Couldn't load audit log"
+              title={t('audit.loadFailed')}
               description="The audit log service didn't respond. Check the API or try again."
               error={error}
             />
@@ -327,7 +327,7 @@ export function AuditLogView() {
             {search || actionFilter || resourceFilter ? (
               <EmptyState
                 icon={EmptyStateIcons.search}
-                title="No audit events match these filters"
+                title={t('audit.noMatchTitle')}
                 description="Try widening the search, clearing the action/resource filter, or jumping to a different time window."
                 action={
                   <button
@@ -347,7 +347,7 @@ export function AuditLogView() {
             ) : (
               <EmptyState
                 icon={EmptyStateIcons.audit}
-                title="No audit events yet"
+                title={t('audit.emptyTitle')}
                 description="Every authenticated action — case updates, rule edits, connector changes, role grants — is logged here. Events will start appearing as analysts use the platform."
                 className="bg-transparent py-8"
               />

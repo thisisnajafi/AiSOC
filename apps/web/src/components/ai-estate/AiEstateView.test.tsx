@@ -22,6 +22,17 @@ const swrState: { data: unknown; error: unknown; isLoading: boolean } = {
 };
 const mutateMock = vi.fn();
 
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return {
+    ...actual,
+    deploymentApi: {
+      ...actual.deploymentApi,
+      getLlmCredential: vi.fn().mockResolvedValue(null),
+    },
+  };
+});
+
 vi.mock('swr', () => ({
   __esModule: true,
   default: () => ({ data: swrState.data, error: swrState.error, isLoading: swrState.isLoading }),

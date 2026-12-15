@@ -34,6 +34,7 @@ import toast from 'react-hot-toast';
 
 import { delegationsApi, msspApi, type ChildTenant, type Delegation } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * Roles a delegation can carry.
@@ -50,6 +51,7 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 export function DelegationsPanel() {
+  const { t } = useLocale();
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [children, setChildren] = useState<ChildTenant[]>([]);
   const [childrenUnavailable, setChildrenUnavailable] = useState(false);
@@ -137,11 +139,10 @@ export function DelegationsPanel() {
   return (
     <div data-testid="delegations-panel">
       <div className="border-b border-gray-800 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-100">Delegations</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Standing grants your organisation holds into the tenants it manages.
-          Each one is authority over somebody else&apos;s data.
-        </p>
+        <h2 className="text-base font-semibold text-gray-100">
+          {t('settings.panelDelegationsTitle')}
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">{t('settings.panelDelegationsDesc')}</p>
       </div>
 
       <div className="space-y-5 px-6 py-5">
@@ -214,13 +215,13 @@ export function DelegationsPanel() {
         ) : null}
 
         {loadError ? (
-          <EmptyState title="Could not load delegations" description={loadError} />
+          <EmptyState title={t('settings.delegationsLoadFailed')} description={loadError} />
         ) : loading ? (
-          <EmptyState title="Loading delegations…" description="" />
+          <EmptyState title={t('settings.delegationsLoading')} description="" />
         ) : delegations.length === 0 ? (
           <EmptyState
-            title="No delegations"
-            description="Nobody in your organisation holds a standing grant into a managed tenant."
+            title={t('settings.delegationsEmptyTitle')}
+            description={t('settings.delegationsEmptyHint')}
           />
         ) : (
           <div className="overflow-hidden rounded-lg border border-gray-800">

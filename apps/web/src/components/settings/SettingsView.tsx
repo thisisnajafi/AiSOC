@@ -422,6 +422,18 @@ const TABS: { id: TabId; label: string; description: string }[] = [
  */
 function tabLabel(id: TabId, t: (key: string) => string, english: string): string {
   switch (id) {
+    case 'profile':
+      return t('settings.tabProfile');
+    case 'workspace':
+      return t('settings.tabWorkspace');
+    case 'integrations':
+      return t('settings.tabIntegrations');
+    case 'autonomy':
+      return t('settings.tabAutonomy');
+    case 'api-keys':
+      return t('settings.tabApiKeys');
+    case 'scim':
+      return t('settings.tabScim');
     case 'branding':
       return t('settings.branding');
     case 'retention':
@@ -430,6 +442,57 @@ function tabLabel(id: TabId, t: (key: string) => string, english: string): strin
       return t('settings.rulePacks');
     case 'delegations':
       return t('settings.delegations');
+    case 'notifications':
+      return t('settings.tabNotifications');
+    case 'appearance':
+      return t('settings.tabAppearance');
+    case 'deployment':
+      return t('settings.tabDeployment');
+    case 'audit':
+      return t('settings.tabAudit');
+    case 'about':
+      return t('settings.tabAbout');
+    default:
+      return english;
+  }
+}
+
+function tabDescription(
+  id: TabId,
+  t: (key: string) => string,
+  english: string,
+): string {
+  switch (id) {
+    case 'profile':
+      return t('settings.tabProfileDesc');
+    case 'workspace':
+      return t('settings.tabWorkspaceDesc');
+    case 'integrations':
+      return t('settings.tabIntegrationsDesc');
+    case 'autonomy':
+      return t('settings.tabAutonomyDesc');
+    case 'api-keys':
+      return t('settings.tabApiKeysDesc');
+    case 'scim':
+      return t('settings.tabScimDesc');
+    case 'branding':
+      return t('settings.tabBrandingDesc');
+    case 'retention':
+      return t('settings.tabRetentionDesc');
+    case 'rule-packs':
+      return t('settings.tabRulePacksDesc');
+    case 'delegations':
+      return t('settings.tabDelegationsDesc');
+    case 'notifications':
+      return t('settings.tabNotificationsDesc');
+    case 'appearance':
+      return t('settings.tabAppearanceDesc');
+    case 'deployment':
+      return t('settings.tabDeploymentDesc');
+    case 'audit':
+      return t('settings.tabAuditDesc');
+    case 'about':
+      return t('settings.tabAboutDesc');
     default:
       return english;
   }
@@ -447,17 +510,13 @@ export function SettingsView() {
     <div className="space-y-5">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold text-gray-100">{t('settings.title')}</h1>
-        <p className="max-w-2xl text-sm text-gray-500">
-          Configure your account, the workspace, and the integrations that feed
-          the SOC. Most preferences sync across devices; appearance and
-          notification preferences live on this device only.
-        </p>
+        <p className="max-w-2xl text-sm text-gray-500">{t('settings.subtitle')}</p>
       </header>
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         {/* ── Sidebar ── */}
         <nav
-          aria-label="Settings sections"
+          aria-label={t('settings.sectionsAria')}
           className="lg:sticky lg:top-4 lg:w-64 lg:shrink-0"
         >
           <ul className="space-y-1 rounded-xl border border-gray-800 bg-gray-900/40 p-2">
@@ -480,7 +539,7 @@ export function SettingsView() {
                   >
                     <span className="font-medium">{tabLabel(entry.id, t, entry.label)}</span>
                     <span className="text-xs text-gray-500">
-                      {entry.description}
+                      {tabDescription(entry.id, t, entry.description)}
                     </span>
                   </button>
                 </li>
@@ -554,6 +613,7 @@ function PanelHeader({
 // ─── Panel: Profile ───────────────────────────────────────────────────────────
 
 function ProfilePanel() {
+  const { t } = useLocale();
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [dirty, setDirty] = useState(false);
 
@@ -582,8 +642,8 @@ function ProfilePanel() {
   return (
     <div>
       <PanelHeader
-        title="Profile"
-        description="Your identity inside this workspace. Used in cases, audit, and assignments."
+        title={t('settings.panelProfileTitle')}
+        description={t('settings.panelProfileDesc')}
         action={
           <button
             type="button"
@@ -596,7 +656,7 @@ function ProfilePanel() {
                 : 'cursor-not-allowed bg-gray-800 text-gray-500',
             )}
           >
-            Save changes
+            {t('settings.saveChanges')}
           </button>
         }
       />
@@ -626,7 +686,7 @@ function ProfilePanel() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Display name">
+          <Field label={t('settings.displayName')}>
             <input
               className={inputClass()}
               value={profile.displayName}
@@ -634,7 +694,7 @@ function ProfilePanel() {
               placeholder="e.g. Avi Sharma"
             />
           </Field>
-          <Field label="Email" hint="Used for notifications and login.">
+          <Field label={t('settings.email')} hint={t('settings.emailHint')}>
             <input
               type="email"
               className={inputClass()}
@@ -643,7 +703,7 @@ function ProfilePanel() {
               placeholder="you@org.com"
             />
           </Field>
-          <Field label="Job title">
+          <Field label={t('settings.jobTitle')}>
             <input
               className={inputClass()}
               value={profile.title}
@@ -651,7 +711,7 @@ function ProfilePanel() {
               placeholder="e.g. SOC Analyst"
             />
           </Field>
-          <Field label="Timezone" hint="Used to localize timestamps.">
+          <Field label={t('settings.timezone')} hint={t('settings.timezoneHint')}>
             <input
               className={inputClass()}
               value={profile.timezone}
@@ -662,8 +722,7 @@ function ProfilePanel() {
         </div>
 
         <div className="rounded-lg border border-gray-800 bg-gray-950/40 p-4 text-xs text-gray-500">
-          Profile preferences are persisted to your user account and sync
-          across devices when you sign in.
+          {t('settings.profileFootnote')}
         </div>
       </div>
     </div>
@@ -673,6 +732,7 @@ function ProfilePanel() {
 // ─── Panel: Workspace ─────────────────────────────────────────────────────────
 
 function WorkspacePanel() {
+  const { t } = useLocale();
   const {
     data: tenant,
     error: tenantError,
@@ -711,8 +771,8 @@ function WorkspacePanel() {
   return (
     <div>
       <PanelHeader
-        title="Workspace"
-        description="Tenant identity and locale settings. Available to workspace administrators."
+        title={t('settings.panelWorkspaceTitle')}
+        description={t('settings.panelWorkspaceDesc')}
       />
       {tenantLoading ? (
         <div className="grid gap-5 px-6 py-5 sm:grid-cols-2">
@@ -723,26 +783,26 @@ function WorkspacePanel() {
       ) : tenantError || !tenant ? (
         <div className="px-6 py-5">
           <ErrorState
-            title="Could not load workspace details"
+            title={t('settings.workspaceLoadFailed')}
             error={tenantError}
             onRetry={() => retryTenant()}
           />
         </div>
       ) : (
         <div className="grid gap-5 px-6 py-5 sm:grid-cols-2">
-          <InfoTile label="Workspace name" value={tenant.name} />
-          <InfoTile label="Tenant ID" value={tenant.id} mono />
-          <InfoTile label="Plan" value={tenant.plan} />
-          <InfoTile label="Slug" value={tenant.slug} mono />
-          <InfoTile label="Created" value={format(new Date(tenant.created_at), 'PPP')} />
+          <InfoTile label={t('settings.workspaceName')} value={tenant.name} />
+          <InfoTile label={t('settings.tenantId')} value={tenant.id} mono />
+          <InfoTile label={t('settings.plan')} value={tenant.plan} />
+          <InfoTile label={t('settings.slug')} value={tenant.slug} mono />
+          <InfoTile label={t('settings.created')} value={format(new Date(tenant.created_at), 'PPP')} />
           <InfoTile
-            label="Default locale"
+            label={t('settings.defaultLocale')}
             value={`${Intl.DateTimeFormat().resolvedOptions().locale} • 24h`}
           />
         </div>
       )}
       <div className="border-t border-gray-800 px-6 py-5">
-        <h3 className="text-sm font-semibold text-gray-200">Members</h3>
+        <h3 className="text-sm font-semibold text-gray-200">{t('settings.members')}</h3>
         {usersLoading ? null : usersError || !users ? null : (
           <p className="mt-1 text-xs text-gray-500">
             {activeCount} active operator{activeCount === 1 ? '' : 's'} in this workspace
@@ -843,6 +903,7 @@ function InfoTile({ label, value, mono }: { label: string; value: string; mono?:
 // ─── Panel: Integrations ──────────────────────────────────────────────────────
 
 function IntegrationsPanel() {
+  const { t } = useLocale();
   const { data, error, isLoading, mutate } = useSWR(
     'settings:connectors',
     () => connectorsApi.list(),
@@ -907,24 +968,24 @@ function IntegrationsPanel() {
   return (
     <div>
       <PanelHeader
-        title="Integrations"
-        description="Manage the connectors that stream telemetry into AiSOC."
+        title={t('settings.panelIntegrationsTitle')}
+        description={t('settings.panelIntegrationsDesc')}
         action={
           <Link
             href="/connectors"
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
           >
-            + Add connector
+            {t('settings.addConnector')}
           </Link>
         }
       />
       <div className="px-6 py-5 space-y-5">
         {/* Stat row */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile label="Active" value={counts.active} tone="emerald" />
-          <StatTile label="Errors" value={counts.error} tone="red" />
-          <StatTile label="Configuring" value={counts.configuring} tone="amber" />
-          <StatTile label="Disabled" value={counts.inactive} tone="gray" />
+          <StatTile label={t('settings.statActive')} value={counts.active} tone="emerald" />
+          <StatTile label={t('settings.statErrors')} value={counts.error} tone="red" />
+          <StatTile label={t('settings.statConfiguring')} value={counts.configuring} tone="amber" />
+          <StatTile label={t('settings.statDisabled')} value={counts.inactive} tone="gray" />
         </div>
 
         {/* List */}
@@ -1081,6 +1142,7 @@ function ApiKeysPanel() {
   // pipeline or a log forwarder and get silent 401s while believing they held a
   // working credential. The real CRUD backend at /api/v1/api-keys has existed
   // all along and simply had no client binding.
+  const { t } = useLocale();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [draftName, setDraftName] = useState('');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
@@ -1168,13 +1230,13 @@ function ApiKeysPanel() {
   return (
     <div>
       <PanelHeader
-        title="API keys"
-        description="Long-lived tokens used by pipelines, forwarders, and webhooks."
+        title={t('settings.panelApiKeysTitle')}
+        description={t('settings.panelApiKeysDesc')}
       />
       <div className="space-y-5 px-6 py-5">
         {/* Create */}
         <div className="flex flex-col gap-3 rounded-lg border border-gray-800 bg-gray-950/40 p-4 sm:flex-row sm:items-end">
-          <Field label="Name">
+          <Field label={t('settings.apiKeyName')}>
             <input
               className={inputClass()}
               value={draftName}
@@ -1188,7 +1250,7 @@ function ApiKeysPanel() {
             disabled={creating}
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            {creating ? 'Generating…' : 'Generate key'}
+            {creating ? t('settings.generatingKey') : t('settings.generateKey')}
           </button>
         </div>
 
@@ -1305,6 +1367,7 @@ function ApiKeysPanel() {
 // ─── Panel: Notifications ─────────────────────────────────────────────────────
 
 function NotificationsPanel() {
+  const { t } = useLocale();
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
 
   useEffect(() => {
@@ -1369,20 +1432,20 @@ function NotificationsPanel() {
   return (
     <div>
       <PanelHeader
-        title="Notifications"
-        description="Configure which new security alerts are pushed to this device."
+        title={t('settings.panelNotificationsTitle')}
+        description={t('settings.panelNotificationsDesc')}
       />
       <div className="space-y-3 px-6 py-5">
         <Toggle
-          label="Desktop notifications"
-          description="Enable alert pages for this device. Agent approvals and on-call notices are separate."
+          label={t('settings.desktopNotifications')}
+          description={t('settings.desktopNotificationsHint')}
           checked={prefs.desktopNotifications}
           onChange={(v) => void updateAlertPush({ ...prefs, desktopNotifications: v }, v)}
         />
         <div className="rounded-lg border border-gray-800 bg-gray-950/40 p-4 space-y-3">
           <Field
-            label="Minimum alert risk to notify"
-            hint="Inclusive: High also notifies Critical; Medium adds Medium; Low includes all four levels."
+            label={t('settings.minAlertRisk')}
+            hint={t('settings.minAlertRiskHint')}
           >
             <select
               aria-label="Minimum alert risk to notify"
@@ -1478,6 +1541,7 @@ function NotificationsPanel() {
 // ─── Panel: Appearance ────────────────────────────────────────────────────────
 
 function AppearancePanel() {
+  const { t } = useLocale();
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
   const { preference: themePreference, setPreference: setThemePreference } =
     useTheme();
@@ -1507,41 +1571,40 @@ function AppearancePanel() {
   return (
     <div>
       <PanelHeader
-        title="Appearance"
-        description="Tune how AiSOC looks and animates on this device."
+        title={t('settings.panelAppearanceTitle')}
+        description={t('settings.panelAppearanceDesc')}
       />
       <div className="space-y-5 px-6 py-5">
         {/* Theme */}
         <div>
-          <p className="text-sm font-medium text-gray-300">Theme</p>
-          <p className="mt-1 text-xs text-gray-500">
-            Pick the palette this browser uses. Synced to your user profile.
-          </p>
+          <p className="text-sm font-medium text-gray-300">{t('settings.theme')}</p>
+          <p className="mt-1 text-xs text-gray-500">{t('settings.themeHint')}</p>
           <div className="mt-3 grid grid-cols-3 gap-3">
-            {(['system', 'dark', 'light'] as const satisfies readonly ThemePreference[]).map((t) => {
-              const active = themePreference === t;
+            {(['system', 'dark', 'light'] as const satisfies readonly ThemePreference[]).map(
+              (themeOpt) => {
+              const active = themePreference === themeOpt;
               return (
                 <button
-                  key={t}
+                  key={themeOpt}
                   type="button"
-                  onClick={() => onThemeSelect(t)}
+                  onClick={() => onThemeSelect(themeOpt)}
                   aria-pressed={active}
                   className={clsx(
-                    'rounded-xl border p-3 text-left transition-colors',
+                    'rounded-xl border p-3 text-start transition-colors',
                     active
                       ? 'border-blue-500/60 bg-blue-500/10'
                       : 'border-gray-800 bg-gray-950/40 hover:border-gray-700',
                   )}
                 >
                   <span className="block text-sm font-medium capitalize text-gray-100">
-                    {t}
+                    {themeOpt}
                   </span>
                   <span className="mt-1 block text-xs text-gray-500">
-                    {t === 'system'
-                      ? 'Match OS preference'
-                      : t === 'dark'
-                      ? 'Operations-room dark'
-                      : 'High-contrast light'}
+                    {themeOpt === 'system'
+                      ? t('settings.themeSystem')
+                      : themeOpt === 'dark'
+                      ? t('settings.themeDark')
+                      : t('settings.themeLight')}
                   </span>
                 </button>
               );
@@ -1551,7 +1614,7 @@ function AppearancePanel() {
 
         {/* Density */}
         <div>
-          <p className="text-sm font-medium text-gray-300">Density</p>
+          <p className="text-sm font-medium text-gray-300">{t('settings.density')}</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {(['comfortable', 'compact'] as const).map((d) => {
               const active = prefs.density === d;
@@ -1561,7 +1624,7 @@ function AppearancePanel() {
                   type="button"
                   onClick={() => update('density', d)}
                   className={clsx(
-                    'rounded-xl border p-3 text-left transition-colors',
+                    'rounded-xl border p-3 text-start transition-colors',
                     active
                       ? 'border-blue-500/60 bg-blue-500/10'
                       : 'border-gray-800 bg-gray-950/40 hover:border-gray-700',
@@ -1572,8 +1635,8 @@ function AppearancePanel() {
                   </span>
                   <span className="mt-1 block text-xs text-gray-500">
                     {d === 'comfortable'
-                      ? 'Default — relaxed spacing'
-                      : 'Tighter rows for high-density workloads'}
+                      ? t('settings.densityComfortable')
+                      : t('settings.densityCompact')}
                   </span>
                 </button>
               );
@@ -1583,8 +1646,8 @@ function AppearancePanel() {
 
         {/* Motion */}
         <Toggle
-          label="Reduce motion"
-          description="Disable non-essential animations. Recommended if you have motion sensitivity."
+          label={t('settings.reduceMotion')}
+          description={t('settings.reduceMotionHint')}
           checked={prefs.motion === 'reduced'}
           onChange={(v) => update('motion', v ? 'reduced' : 'full')}
         />
@@ -1633,6 +1696,7 @@ const PROVIDER_LABEL: Record<LlmProvider, string> = {
 };
 
 function DeploymentAIPanel() {
+  const { t } = useLocale();
   const airgap = useSWR(
     'settings:airgap-status',
     () => deploymentApi.getAirgapStatus(),
@@ -1660,8 +1724,8 @@ function DeploymentAIPanel() {
   return (
     <div>
       <PanelHeader
-        title="Deployment & AI"
-        description="Air-gap policy, LLM provider snapshot, and per-tenant BYOK overrides for this AiSOC pod."
+        title={t('settings.panelDeploymentTitle')}
+        description={t('settings.panelDeploymentDesc')}
       />
       <div className="space-y-5 px-6 py-5">
         {isLoading && !airgap.data && !llm.data ? (
@@ -1949,23 +2013,22 @@ function AuditPanel() {
   // rotations and failed syncs. The searchable log at /audit is backed by
   // /api/v1/audit and is the real thing, so outside the hosted demo this
   // points there rather than inventing a summary.
+  const { t } = useLocale();
   const entries = canUseDemoData() ? DEMO_AUDIT : [];
   return (
     <div>
       <PanelHeader
-        title="Audit log"
-        description="Recent administrative events. Full searchable audit history is available via the API."
+        title={t('settings.panelAuditTitle')}
+        description={t('settings.panelAuditDesc')}
       />
       {entries.length === 0 ? (
         <div className="px-6 py-8 text-center">
-          <p className="text-sm text-gray-400">
-            Administrative events are recorded in the searchable audit log.
-          </p>
+          <p className="text-sm text-gray-400">{t('settings.auditEmpty')}</p>
           <Link
             href="/audit"
             className="mt-2 inline-block text-sm text-blue-400 hover:text-blue-300"
           >
-            Open the audit log
+            {t('settings.openAuditLog')}
           </Link>
         </div>
       ) : (
@@ -2007,36 +2070,42 @@ function AboutPanel() {
   // Was `process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0'`, inlined when the
   // image was built. Same runtime source as the sidebar footer now, and an
   // unanswered version says so instead of reading v0.0.0.
+  const { t } = useLocale();
   const { version } = useConsoleVersion();
 
   return (
     <div>
       <PanelHeader
-        title="About AiSOC"
-        description="Open-source SOC platform — community-built, AGPL-3.0 licensed."
+        title={t('settings.panelAboutTitle')}
+        description={t('settings.panelAboutDesc')}
       />
       <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
         <InfoTile
-          label="Version"
-          value={version === null ? 'Loading…' : version === 'unknown' ? 'Unknown' : `v${version}`}
+          label={t('settings.version')}
+          value={
+            version === null
+              ? t('common.loading')
+              : version === 'unknown'
+                ? t('common.unknown')
+                : `v${version}`
+          }
         />
-        <InfoTile label="Build" value="Self-hosted • Docker Compose" />
-        <InfoTile label="License" value="AGPL-3.0" />
-        <InfoTile label="Source" value="github.com/beenuar/AiSOC" mono />
+        <InfoTile label={t('settings.build')} value={t('settings.buildValue')} />
+        <InfoTile label={t('settings.license')} value="AGPL-3.0" />
+        <InfoTile label={t('settings.source')} value="github.com/beenuar/AiSOC" mono />
       </div>
       <div className="border-t border-gray-800 px-6 py-5 text-sm text-gray-400">
         <p>
-          AiSOC is community-driven. Issues, ideas, and PRs welcome on GitHub.
-          See the{' '}
+          {t('settings.aboutBodyLead')}{' '}
           <a
             className="text-blue-400 hover:text-blue-300"
             href="https://github.com/beenuar/AiSOC/blob/main/CONTRIBUTING.md"
             target="_blank"
             rel="noreferrer"
           >
-            contributing guide
+            {t('settings.contributingGuide')}
           </a>{' '}
-          to get started.
+          {t('settings.aboutBodyTail')}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a
@@ -2045,7 +2114,7 @@ function AboutPanel() {
             target="_blank"
             rel="noreferrer"
           >
-            GitHub →
+            {t('settings.github')}
           </a>
           <a
             className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
@@ -2053,7 +2122,7 @@ function AboutPanel() {
             target="_blank"
             rel="noreferrer"
           >
-            Changelog →
+            {t('settings.changelog')}
           </a>
           <a
             className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-gray-200 hover:bg-gray-800"

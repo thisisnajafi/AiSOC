@@ -35,6 +35,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { CapabilityUnavailable, isCapabilityAbsent } from '@/components/ui/CapabilityUnavailable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // Register fcose once on the client.
 if (typeof window !== 'undefined') {
@@ -161,6 +162,7 @@ function TruncationNotice({
   depth,
   onNarrow,
 }: TruncationNoticeProps) {
+  const { t } = useLocale();
   // Which ceiling the returned counts actually reach.
   //
   // Not always answerable, and it would be easy to assume otherwise. The
@@ -182,26 +184,28 @@ function TruncationNotice({
 
   const ceiling =
     reached.length > 0
-      ? `the ${reached.join(' and ')} ceiling`
+      ? t('attackGraph.ceilingReached', { parts: reached.join(' and ') })
       : declared.length > 0
-        ? `this view's ceiling of ${declared.join(' and ')}`
-        : 'a ceiling this response did not report';
+        ? t('attackGraph.ceilingDeclared', { parts: declared.join(' and ') })
+        : t('attackGraph.ceilingUnknown');
 
   return (
     <div
       role="status"
-      aria-label="Truncated graph"
+      aria-label={t('attackGraph.truncatedAria')}
       className="flex flex-col gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-xs leading-relaxed text-amber-200">
-        <span className="font-semibold">This graph is incomplete.</span>{' '}
-        Showing {nodeCount.toLocaleString()} nodes and{' '}
-        {edgeCount.toLocaleString()} edges at depth {depth}, cut at {ceiling}.
-        Paths beyond it were dropped, so an absent connection here is not
-        evidence that none exists.
+        <span className="font-semibold">{t('attackGraph.truncatedLead')}</span>{' '}
+        {t('attackGraph.truncatedBody', {
+          nodes: nodeCount.toLocaleString(),
+          edges: edgeCount.toLocaleString(),
+          depth: String(depth),
+          ceiling,
+        })}
       </p>
       <label className="flex shrink-0 items-center gap-2 text-xs text-amber-200/90">
-        <span>Narrow to depth</span>
+        <span>{t('attackGraph.narrowDepth')}</span>
         <select
           value={depth}
           onChange={(event) => onNarrow(Number(event.target.value))}
@@ -475,6 +479,7 @@ export function findNodeForEntityParam(
 }
 
 export function AttackGraphView() {
+  const { t } = useLocale();
   const searchParams = useSearchParams();
   const entityParam = searchParams?.get('entity') ?? null;
 
@@ -557,15 +562,14 @@ export function AttackGraphView() {
       <header className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold text-white">Attack Graph</h1>
-            <p className="text-sm text-slate-400">
-              Live identity, asset, and ATT&amp;CK relationships across your
-              telemetry.
-            </p>
+            <h1 className="text-2xl font-semibold text-white">{t('attackGraph.title')}</h1>
+            <p className="text-sm text-slate-400">{t('attackGraph.subtitle')}</p>
           </div>
           <div className="text-xs text-slate-500" suppressHydrationWarning>
             {graph
-              ? `Generated ${new Date(graph.generatedAt).toLocaleTimeString()}`
+              ? t('attackGraph.generated', {
+                  time: new Date(graph.generatedAt).toLocaleTimeString(),
+                })
               : ''}
           </div>
         </div>
@@ -612,7 +616,7 @@ export function AttackGraphView() {
             ) : graphState.error ? (
               <div className="p-6">
                 <ErrorState
-                  title="Couldn't load graph"
+                  title={t('attackGraph.loadFailed')}
                   error={graphState.error}
                   onRetry={() => graphState.mutate()}
                 />
@@ -622,8 +626,8 @@ export function AttackGraphView() {
             ) : (
               <div className="p-6">
                 <EmptyState
-                  title="No graph yet"
-                  description="Start ingesting events with `pnpm demo:produce` to populate the attack graph."
+                  title={t('attackGraph.emptyTitle')}
+                  description={t('attackGraph.emptyHint')}
                 />
               </div>
             )}
@@ -655,9 +659,9 @@ export function AttackGraphView() {
           </div>
 
           {/* Side panel */}
-          <aside className="border-l border-white/5 bg-slate-900/80 p-4 text-sm">
+          <aside className="border-s border-white/5 bg-slate-900/80 p-4 text-sm">
             <h2 className="text-xs uppercase tracking-wider text-slate-400 mb-3">
-              {selected ? 'Selected entity' : 'How to read this'}
+              {selected ? t('attackGraph.selectedEntity') : t('attackGraph.howToRead')}
             </h2>
             {selected ? (
               <div className="space-y-3">
@@ -669,13 +673,13 @@ export function AttackGraphView() {
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded bg-slate-800/60 px-2 py-1.5">
-                    <div className="text-slate-500">Risk</div>
+                    <div className="text-slate-500">{t('attackGraph.risk')}</div>
                     <div className="text-white font-medium">
                       {selected.riskScore ?? '—'}
                     </div>
                   </div>
                   <div className="rounded bg-slate-800/60 px-2 py-1.5">
-                    <div className="text-slate-500">Severity</div>
+                    <div className="text-slate-500">{t('attackGraph.severity')}</div>
                     <div className="text-white font-medium">
                       {selected.severity ?? '—'}
                     </div>
@@ -685,32 +689,23 @@ export function AttackGraphView() {
                   className="w-full text-xs px-3 py-2 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 border border-blue-500/30"
                   onClick={() => setSelected(null)}
                 >
-                  Clear selection
+                  {t('attackGraph.clearSelection')}
                 </button>
               </div>
             ) : (
               <ul className="space-y-2 text-xs text-slate-400 leading-relaxed">
                 <li>
-                  <span className="text-white font-medium">Click</span> any node
-                  to inspect its risk score and attributes.
+                  <span className="text-white font-medium">{t('attackGraph.tipClickLead')}</span>
+                  {t('attackGraph.tipClickRest')}
                 </li>
-                <li>
-                  Edges show how identities, assets, processes and ATT&amp;CK
-                  techniques relate.
-                </li>
+                <li>{t('attackGraph.tipEdges')}</li>
                 {/* Only while it can. Promising a 30-second refresh on a
                     deployment with no Neo4j is a promise the page cannot
                     keep, and it sat directly under the failure notice. */}
                 {graphUnavailable ? (
-                  <li>
-                    Live refresh is paused: the graph service is not answering,
-                    so nothing on this panel is being updated.
-                  </li>
+                  <li>{t('attackGraph.tipPaused')}</li>
                 ) : (
-                  <li>
-                    The graph auto-refreshes every 30s as new events arrive
-                    through the ingest service.
-                  </li>
+                  <li>{t('attackGraph.tipRefresh')}</li>
                 )}
               </ul>
             )}
@@ -722,17 +717,14 @@ export function AttackGraphView() {
       <section className="rounded-xl bg-slate-900/60 border border-white/5 p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">
-              MITRE ATT&amp;CK Coverage
-            </h2>
-            <p className="text-xs text-slate-400">
-              Detection density across tactics. Brighter cells mean more
-              detections firing on that technique.
-            </p>
+            <h2 className="text-lg font-semibold text-white">{t('attackGraph.mitreTitle')}</h2>
+            <p className="text-xs text-slate-400">{t('attackGraph.mitreSubtitle')}</p>
           </div>
           <div className="text-xs text-slate-500" suppressHydrationWarning>
             {mitre
-              ? `Updated ${new Date(mitre.generatedAt).toLocaleTimeString()}`
+              ? t('attackGraph.updated', {
+                  time: new Date(mitre.generatedAt).toLocaleTimeString(),
+                })
               : ''}
           </div>
         </div>
@@ -747,7 +739,7 @@ export function AttackGraphView() {
           />
         ) : mitreState.error ? (
           <ErrorState
-            title="Couldn't load MITRE coverage"
+            title={t('attackGraph.mitreLoadFailed')}
             error={mitreState.error}
             onRetry={() => mitreState.mutate()}
           />
@@ -755,8 +747,8 @@ export function AttackGraphView() {
           <MitreHeatmap coverage={mitre} />
         ) : (
           <EmptyState
-            title="No coverage data"
-            description="Once detections start firing, this heatmap lights up by tactic."
+            title={t('attackGraph.mitreEmptyTitle')}
+            description={t('attackGraph.mitreEmptyHint')}
           />
         )}
       </section>

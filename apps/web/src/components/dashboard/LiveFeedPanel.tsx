@@ -26,6 +26,7 @@ import Link from 'next/link';
 import clsx from 'clsx';
 import { useRealtimeChannel, type RealtimeStatus } from '@/lib/realtime';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 
@@ -71,7 +72,7 @@ const SEVERITY_COLORS: Record<Severity, string> = {
   high: 'bg-orange-500/20 text-orange-300 border border-orange-500/30',
   medium: 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30',
   low: 'bg-blue-500/20 text-blue-300 border border-blue-500/30',
-  info: 'bg-gray-500/20 text-gray-300 border border-gray-500/30',
+  info: 'bg-gray-500/20 text-fg-secondary border border-gray-500/30',
 };
 
 // Deterministic base — no Date.now() to avoid SSR hydration mismatches.
@@ -217,6 +218,7 @@ function eventFromMessage(msg: RealtimeAlertMessage, fallbackId: number): LiveEv
 }
 
 export function LiveFeedPanel() {
+  const { t } = useLocale();
   const { last, status } = useRealtimeChannel<RealtimeAlertMessage>('alerts');
 
   const [events, setEvents] = useState<LiveEvent[]>([]);
@@ -260,11 +262,23 @@ export function LiveFeedPanel() {
 
   const showingDemo = !hasReal && visible.length > 0;
   const pill = statusToLabel(status, hasReal, showingDemo);
+  const pillLabel =
+    pill.label === 'Demo'
+      ? t('dashboard.statusDemo')
+      : pill.label === 'Live'
+        ? t('dashboard.statusLive')
+        : pill.label === 'Reconnecting…'
+          ? t('dashboard.statusReconnecting')
+          : pill.label === 'Connected'
+            ? t('dashboard.statusConnected')
+            : pill.label === 'Connecting…'
+              ? t('dashboard.statusConnecting')
+              : t('dashboard.statusOffline');
 
   return (
-    <div className="bg-[#111620] border border-gray-800/60 rounded-lg p-4">
+    <div className="bg-surface-card border border-surface-border rounded-lg p-4">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-gray-200 flex items-center gap-2">
+        <h3 className="text-sm font-medium text-fg-primary flex items-center gap-2">
           <span
             className={clsx(
               'w-2 h-2 rounded-full',
@@ -273,7 +287,7 @@ export function LiveFeedPanel() {
               (pill.tone === 'demo' || pill.tone === 'idle') && 'bg-gray-500',
             )}
           />
-          Live Feed
+          {t('dashboard.liveFeed')}
         </h3>
         <span
           data-testid="live-feed-status"
@@ -282,24 +296,24 @@ export function LiveFeedPanel() {
             pill.tone === 'live' && 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
             pill.tone === 'reconnect' && 'bg-amber-500/10 text-amber-300 border-amber-500/30',
             (pill.tone === 'demo' || pill.tone === 'idle') &&
-              'bg-gray-500/10 text-gray-400 border-gray-700',
+              'bg-gray-500/10 text-fg-muted border-surface-border',
           )}
           title={
             pill.tone === 'demo'
-              ? 'Showing seeded sample events, not tenant data'
+              ? t('dashboard.demoTooltip')
               : `WebSocket: ${status}`
           }
         >
-          {pill.label}
+          {pillLabel}
         </span>
       </div>
 
       <div className="space-y-2.5 overflow-y-auto max-h-52 pr-1">
         {visible.length === 0 && (
-          <p data-testid="live-feed-empty" className="text-xs text-gray-500 leading-relaxed">
+          <p data-testid="live-feed-empty" className="text-xs text-fg-muted leading-relaxed">
             {status === 'open'
-              ? 'No alerts yet. Fused alerts stream in here as your connectors poll and detections fire.'
-              : 'Not receiving events. This panel streams fused alerts from the realtime service; check that it is running and reachable.'}
+              ? t('dashboard.liveFeedEmptyOpen')
+              : t('dashboard.liveFeedEmptyDown')}
           </p>
         )}
         {visible.map((event) => (
@@ -314,17 +328,17 @@ export function LiveFeedPanel() {
             </span>
             <div className="min-w-0 flex-1">
               {event.isDemo ? (
-                <p className="text-xs text-gray-300 leading-tight truncate">{event.text}</p>
+                <p className="text-xs text-fg-secondary leading-tight truncate">{event.text}</p>
               ) : (
                 <Link
                   href={`/alerts/${event.id}`}
-                  className="text-xs text-gray-300 leading-tight truncate hover:text-brand-400 hover:underline block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500/50 rounded"
+                  className="text-xs text-fg-secondary leading-tight truncate hover:text-brand-400 hover:underline block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500/50 rounded"
                   title={`Open alert ${event.id}`}
                 >
                   {event.text}
                 </Link>
               )}
-              <p className="text-[11px] text-gray-600 mt-0.5">
+              <p className="text-[11px] text-fg-subtle mt-0.5">
                 {event.source} · {relativeTime(event.receivedAt, now)}
               </p>
             </div>

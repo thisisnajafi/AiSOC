@@ -26,6 +26,7 @@
  * plausible numbers.
  */
 
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { FunnelKpiBar } from '../FunnelKpiBar';
 import { PipelineHealth } from '../PipelineHealth';
 import { ConnectorFleetPanel } from './ConnectorFleetPanel';
@@ -37,15 +38,12 @@ import { DetectionCoveragePanel } from './DetectionCoveragePanel';
 import { AgreementPanel } from './AgreementPanel';
 
 export function OperationsDashboard() {
+  const { t } = useLocale();
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold text-gray-100">SOC operations</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Whether the detection pipeline is working, independent of whether it is
-          finding anything. Every panel is driven by a live API response; a panel
-          with no data says so rather than showing a placeholder.
-        </p>
+        <h1 className="text-xl font-semibold text-fg-primary">{t('operations.title')}</h1>
+        <p className="mt-1 text-sm text-fg-muted">{t('operations.subtitle')}</p>
       </header>
 
       <FunnelKpiBar period="24h" />

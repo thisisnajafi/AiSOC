@@ -171,7 +171,7 @@ export function TimeWindowSelector({
           tabIndex={-1}
           aria-label="Select time window"
           onKeyDown={onMenuKey}
-          className="absolute right-0 z-30 mt-1.5 min-w-[10rem] overflow-hidden rounded-md border border-surface-border bg-surface-raised shadow-lg ring-1 ring-black/5 focus:outline-none"
+          className="absolute inset-inline-end-0 z-30 mt-1.5 min-w-[10rem] overflow-hidden rounded-md border border-surface-border bg-surface-raised shadow-lg ring-1 ring-black/5 focus:outline-none"
         >
           <ul className="py-1">
             {TIME_WINDOWS.map((w, idx) => {
@@ -186,7 +186,7 @@ export function TimeWindowSelector({
                     onClick={() => handleSelect(w)}
                     onMouseEnter={() => setHighlight(idx)}
                     className={clsx(
-                      'flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-sm transition-colors',
+                      'flex w-full items-center justify-between gap-3 px-3 py-1.5 text-start text-sm transition-colors',
                       isHighlighted
                         ? 'bg-surface-hover text-fg-primary'
                         : 'text-fg-secondary',

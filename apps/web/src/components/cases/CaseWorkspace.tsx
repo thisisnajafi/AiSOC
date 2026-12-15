@@ -23,7 +23,9 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { clsx } from "clsx";
 import { format, formatDistanceToNow } from "date-fns";
+import { faIR } from "date-fns/locale";
 import toast from "react-hot-toast";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import {
   apiFetch,
   type AttackChainTimeline,
@@ -53,6 +55,7 @@ import { RelatedCasesPanel } from "./RelatedCasesPanel";
 import { ContextualActions } from "@/components/copilot/ContextualActions";
 import { canUseDemoData } from "@/lib/demoFallback";
 import { useUrlTab } from "@/hooks/useUrlTab";
+import { translate } from "@/lib/i18n";
 
 type WorkspaceTab =
   | "overview"
@@ -179,14 +182,20 @@ const SEVERITY_BADGE: Record<CaseSeverity, string> = {
 // case spends nearly all of its life. A real case rendered `undefined` as its
 // label and had no dot colour, while `Record<CaseStatus, …>` called the maps
 // exhaustive because the union was wrong in the same direction.
-const STATUS_LABEL: Record<CaseStatus, string> = {
-  new: "New",
-  triaged: "Triaged",
-  investigating: "Investigating",
-  contained: "Contained",
-  resolved: "Resolved",
-  closed: "Closed",
+const STATUS_LABEL_KEY: Record<CaseStatus, string> = {
+  new: "status.new",
+  triaged: "status.triaged",
+  investigating: "status.investigating",
+  contained: "cases.contained",
+  resolved: "status.resolved",
+  closed: "cases.closed",
 };
+
+/** English labels for non-React helpers / toasts that default outside a provider. */
+function statusLabel(status: CaseStatus, t?: (key: string) => string): string {
+  const key = STATUS_LABEL_KEY[status];
+  return t ? t(key) : translate("en", key);
+}
 
 const STATUS_DOT: Record<CaseStatus, string> = {
   new: "bg-slate-400",
@@ -216,10 +225,11 @@ const TIMELINE_ICON: Record<string, string> = {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function StatusPill({ status }: { status: CaseStatus }) {
+  const { t } = useLocale();
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/70 bg-slate-800/40 px-2 py-0.5 text-xs font-medium text-slate-200">
       <span className={clsx("h-1.5 w-1.5 rounded-full", STATUS_DOT[status])} />
-      {STATUS_LABEL[status]}
+      {statusLabel(status, t)}
     </span>
   );
 }
@@ -238,21 +248,36 @@ function MitreChip({ id }: { id: string }) {
 }
 
 function TimelineItem({ event }: { event: CaseTimelineEvent }) {
+  const { t, locale } = useLocale();
   const icon = TIMELINE_ICON[event.type] ?? "·";
+  const relative = formatDistanceToNow(new Date(event.timestamp), {
+    addSuffix: true,
+    locale: locale === "fa" ? faIR : undefined,
+  });
   return (
-    <li className="relative pl-10">
-      <span className="absolute left-0 top-1 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/70 bg-slate-900 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+    <li className="relative ps-10">
+      <span className="absolute start-0 top-1 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/70 bg-slate-900 text-[10px] font-medium uppercase tracking-wide text-slate-400">
         {icon}
       </span>
       <div className="rounded-lg border border-slate-800/60 bg-slate-900/40 p-3">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="text-sm font-medium text-slate-100">{event.title}</p>
-          {event.actor && <span className="text-[11px] text-slate-500">by {event.actor}</span>}
-          <span className="ml-auto text-[11px] text-slate-500" suppressHydrationWarning>
-            {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
+          <p className="text-sm font-medium text-slate-100" dir="auto">
+            {event.title}
+          </p>
+          {event.actor && (
+            <span className="text-[11px] text-slate-500" dir="ltr">
+              {t("caseDetail.byActor", { actor: event.actor })}
+            </span>
+          )}
+          <span className="ms-auto text-[11px] text-slate-500" suppressHydrationWarning>
+            {relative}
           </span>
         </div>
-        {event.description && <p className="mt-1.5 text-xs text-slate-400">{event.description}</p>}
+        {event.description && (
+          <p className="mt-1.5 text-xs text-slate-400" dir="auto">
+            {event.description}
+          </p>
+        )}
       </div>
     </li>
   );
@@ -264,6 +289,7 @@ interface TaskRowProps {
 }
 
 function TaskRow({ task, onChangeStatus }: TaskRowProps) {
+  const { locale } = useLocale();
   const next: CaseTask["status"] =
     task.status === "todo" ? "in_progress" : task.status === "in_progress" ? "done" : "todo";
 
@@ -302,9 +328,14 @@ function TaskRow({ task, onChangeStatus }: TaskRowProps) {
           >
             {task.status.replace("_", " ")}
           </span>
-          {task.assignee && <span>@{task.assignee}</span>}
+          {task.assignee && (
+            <span dir="ltr">@{task.assignee}</span>
+          )}
           <span suppressHydrationWarning>
-            {formatDistanceToNow(new Date(task.createdAt), { addSuffix: true })}
+            {formatDistanceToNow(new Date(task.createdAt), {
+              addSuffix: true,
+              locale: locale === "fa" ? faIR : undefined,
+            })}
           </span>
         </div>
       </div>
@@ -315,6 +346,7 @@ function TaskRow({ task, onChangeStatus }: TaskRowProps) {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export function CaseWorkspace({ caseId }: { caseId: string }) {
+  const { t, locale } = useLocale();
   const [activeTab, setActiveTab] = useUrlTab(VALID_TABS, "overview");
   const { data, error, isLoading, mutate } = useSWR<Case>(
     ["case", caseId],
@@ -525,7 +557,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       const result = await casesApi.investigate(caseId, caseRecord.description ?? caseRecord.title);
       setInvestigationRunId(result.run_id);
       setInvestigationStatus("running");
-      toast.success("Agent investigation started");
+      toast.success(t("caseDetail.agentStarted"));
 
       // Connect via WebSocket for live updates (falls back to polling on error)
       connectWs(result.run_id);
@@ -618,13 +650,13 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
         LADDER.indexOf(previous as (typeof LADDER)[number])
       ) {
         await casesApi.reopen(caseRecord.id, {
-          reason: `Reopened to ${STATUS_LABEL[status]} from analyst console`,
+          reason: `Reopened to ${statusLabel(status)} from analyst console`,
           status: status === "new" || status === "triaged" ? status : "investigating",
         });
-        toast.success(`Case reopened — ${STATUS_LABEL[status]}`);
+        toast.success(t("caseDetail.caseReopened", { status: statusLabel(status, t) }));
       } else {
         await casesApi.update(caseRecord.id, { status });
-        toast.success(`Status set to ${STATUS_LABEL[status]}`);
+        toast.success(t("caseDetail.statusSet", { status: statusLabel(status, t) }));
       }
     } catch (e: unknown) {
       // The optimistic mutation has to come back off. Leaving it applied
@@ -764,7 +796,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
   if (!caseRecord) {
     return (
       <ErrorState
-        title="Couldn't load case"
+        title={t("caseDetail.loadFailed")}
         error={error}
         onRetry={() => void mutate()}
         action={
@@ -772,7 +804,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             href="/cases"
             className="rounded-md border border-slate-700/70 bg-slate-800/50 px-3 py-1.5 text-sm font-medium text-slate-200 hover:border-slate-600"
           >
-            Back to cases
+            {t("caseDetail.backToCases")}
           </Link>
         }
       />
@@ -793,7 +825,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
           <Link href="/cases" className="text-slate-500 hover:text-slate-300">
-            Cases
+            {t("caseDetail.breadcrumbCases")}
           </Link>
           <span className="text-slate-600">/</span>
           <span className="font-mono text-slate-400">{caseRecord.id}</span>
@@ -801,7 +833,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
         {useFallback && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300 ring-1 ring-amber-500/30">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            Demo data — writes disabled
+            {t("caseDetail.demoBanner")}
           </span>
         )}
       </div>
@@ -851,7 +883,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                 writes, so an unlabelled one is a state change somebody
                 cannot see they are making. */}
             <select
-              aria-label="Change case status"
+              aria-label={t("caseDetail.changeStatusAria")}
               value={caseRecord.status}
               onChange={(e) => void updateStatus(e.target.value as CaseStatus)}
               disabled={statusUpdating}
@@ -873,7 +905,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                 ] as CaseStatus[]
               ).map((s) => (
                 <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
+                  {statusLabel(s, t)}
                 </option>
               ))}
             </select>
@@ -890,7 +922,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               {investigating && (
                 <span className="h-3 w-3 animate-spin rounded-full border border-emerald-500/30 border-t-emerald-400" />
               )}
-              {investigating ? "Investigating…" : "Investigate with agent"}
+              {investigating ? t("caseDetail.investigating") : t("caseDetail.investigate")}
             </button>
             {/*
               WS-D2 — deterministic, analyst-ready snapshot of the entire case
@@ -911,35 +943,40 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                   ? "cursor-not-allowed border-slate-700/40 bg-slate-800/40 text-slate-500"
                   : "border-indigo-500/40 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20"
               )}
-              title="Open a print-ready case summary (HTML → Save as PDF)"
+              title={t("caseDetail.summaryTitle")}
             >
               {summaryDownloading && (
                 <span className="h-3 w-3 animate-spin rounded-full border border-indigo-500/30 border-t-indigo-400" />
               )}
-              {summaryDownloading ? "Generating…" : "Summary"}
+              {summaryDownloading ? t("caseDetail.generating") : t("caseDetail.summary")}
             </button>
           </div>
         </div>
 
         {/* Meta row */}
         <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-800/60 pt-4 text-xs text-slate-400 sm:grid-cols-4">
-          <Meta label="Assignee" value={caseRecord.assignee?.split("@")[0] ?? "—"} />
+          <Meta label={t("caseDetail.assignee")} value={caseRecord.assignee?.split("@")[0] ?? "—"} />
           <Meta
-            label="Created"
+            label={t("caseDetail.created")}
             value={format(new Date(caseRecord.createdAt), "MMM d, HH:mm")}
             suppressHydrationWarning
           />
           <Meta
-            label="Updated"
+            label={t("caseDetail.updated")}
             value={formatDistanceToNow(new Date(caseRecord.updatedAt), {
               addSuffix: true,
+              locale: locale === "fa" ? faIR : undefined,
             })}
             suppressHydrationWarning
           />
           <Meta
-            label="SLA"
+            label={t("caseDetail.sla")}
             value={
-              caseRecord.dueAt ? `${formatDistanceToNow(new Date(caseRecord.dueAt))} left` : "—"
+              caseRecord.dueAt
+                ? t("caseDetail.slaLeft", {
+                    when: formatDistanceToNow(new Date(caseRecord.dueAt)),
+                  })
+                : "—"
             }
             suppressHydrationWarning
           />
@@ -959,50 +996,42 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             )}
           >
             {tab === "investigation" && investigating && (
-              <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              <span className="me-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
             )}
             {tab === "ledger" ? (
               <span className="inline-flex items-center gap-1">
-                Ledger
-                <span
-                  className="rounded bg-emerald-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/30"
-                  title="Auditable agent decision log — every prompt, tool call, and decision is durably stored and replayable forever"
-                >
-                  audit
+                {t("caseDetail.tabLedger")}
+                <span className="rounded bg-emerald-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/30">
+                  {t("caseDetail.badgeAudit")}
                 </span>
               </span>
             ) : tab === "attack-path" ? (
               <span className="inline-flex items-center gap-1">
-                Attack path
-                <span
-                  className="rounded bg-orange-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-300 ring-1 ring-orange-500/30"
-                  title="Reconstructed attack graph from the Attack-Path Investigation Agent"
-                >
-                  graph
+                {t("caseDetail.tabAttackPath")}
+                <span className="rounded bg-orange-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-orange-300 ring-1 ring-orange-500/30">
+                  {t("caseDetail.badgeGraph")}
                 </span>
               </span>
             ) : tab === "incident-timeline" ? (
               <span className="inline-flex items-center gap-1">
-                Timeline
-                <span
-                  className="rounded bg-sky-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-sky-300 ring-1 ring-sky-500/30"
-                  title="Every linked alert at its own event time, with the raw events behind it"
-                >
-                  chronology
+                {t("caseDetail.tabTimeline")}
+                <span className="rounded bg-sky-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-sky-300 ring-1 ring-sky-500/30">
+                  {t("caseDetail.badgeChronology")}
                 </span>
               </span>
             ) : tab === "attack-chain" ? (
               <span className="inline-flex items-center gap-1">
-                Attack chain
-                <span
-                  className="rounded bg-rose-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-500/30"
-                  title="Ranked temporal timeline of related alerts that form the attack chain"
-                >
-                  timeline
+                {t("caseDetail.tabAttackChain")}
+                <span className="rounded bg-rose-500/15 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-500/30">
+                  {t("caseDetail.badgeChain")}
                 </span>
               </span>
+            ) : tab === "overview" ? (
+              t("caseDetail.tabOverview")
+            ) : tab === "investigation" ? (
+              t("caseDetail.tabInvestigation")
             ) : (
-              tab
+              t("caseDetail.tabReport")
             )}
             {activeTab === tab && (
               <span className="absolute inset-x-0 bottom-0 h-px bg-emerald-400" />
@@ -1082,7 +1111,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
               updated_at: caseRecord.updatedAt,
               due_at: caseRecord.dueAt,
             }}
-            eyebrow="Ask AiSOC about this case"
+            eyebrow={t("caseDetail.askAbout")}
           />
 
           {/* Depth 9.4 — one action opens a Slack or Teams channel for this case
@@ -1097,12 +1126,12 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             {/* Two <aside> landmarks sit side by side here. Unnamed they
             are indistinguishable in a landmark list, which is the one
             place a screen-reader user navigates this page from. */}
-            <aside aria-label="Linked alerts" className="lg:col-span-3 space-y-4">
-              <Panel title={`Linked alerts (${caseRecord.alertIds?.length ?? 0})`}>
+            <aside aria-label={t("caseDetail.linkedAlerts")} className="lg:col-span-3 space-y-4">
+              <Panel title={`${t("caseDetail.linkedAlerts")} (${caseRecord.alertIds?.length ?? 0})`}>
                 {(caseRecord.alertIds ?? []).length === 0 ? (
                   <EmptyState
-                    title="No alerts linked"
-                    description="Link alerts from the alerts feed."
+                    title={t("caseDetail.noAlertsLinked")}
+                    description={t("caseDetail.noAlertsLinkedHint")}
                   />
                 ) : (
                   <ul className="space-y-1.5">
@@ -1114,7 +1143,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                         >
                           <span className="font-mono">{id}</span>
                           <span className="text-[10px] uppercase tracking-wide text-slate-500">
-                            open
+                            {t("caseDetail.open")}
                           </span>
                         </Link>
                       </li>
@@ -1123,7 +1152,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                 )}
               </Panel>
 
-              <Panel title="Tasks">
+              <Panel title={t("caseDetail.tasks")}>
                 <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-400">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
                     <div
@@ -1136,14 +1165,17 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                   </span>
                 </div>
                 {tasks.length === 0 ? (
-                  <EmptyState title="No tasks yet" description="Add the first one below." />
+                  <EmptyState
+                    title={t("caseDetail.noTasksYet")}
+                    description={t("caseDetail.noTasksHint")}
+                  />
                 ) : (
                   <ul className="space-y-1.5">
-                    {tasks.map((t) => (
+                    {tasks.map((task) => (
                       <TaskRow
-                        key={t.id}
-                        task={t}
-                        onChangeStatus={(s) => void updateTaskStatus(t.id, s)}
+                        key={task.id}
+                        task={task}
+                        onChangeStatus={(s) => void updateTaskStatus(task.id, s)}
                       />
                     ))}
                   </ul>
@@ -1155,7 +1187,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void addTask();
                     }}
-                    placeholder="Add task and press ↵"
+                    placeholder={t("caseDetail.addTaskPlaceholder")}
                     className="flex-1 rounded-md border border-slate-700/70 bg-slate-900/40 px-2 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:border-emerald-500/40 focus:outline-none"
                   />
                   <button
@@ -1163,7 +1195,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                     className="rounded-md bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
                     disabled={!newTask.trim()}
                   >
-                    Add
+                    {t("caseDetail.add")}
                   </button>
                 </div>
               </Panel>
@@ -1172,18 +1204,22 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             {/* Center: Timeline */}
             <section className="lg:col-span-6">
               <Panel
-                title="Timeline"
+                title={t("caseDetail.timeline")}
                 actions={
-                  <span className="text-[11px] text-slate-500">{sortedTimeline.length} events</span>
+                  <span className="text-[11px] text-slate-500">
+                    {t("caseDetail.eventsCount", {
+                      n: String(sortedTimeline.length),
+                    })}
+                  </span>
                 }
               >
                 {sortedTimeline.length === 0 ? (
                   <EmptyState
-                    title="Quiet so far"
-                    description="Activity, comments, and agent runs will appear here."
+                    title={t("caseDetail.timelineQuiet")}
+                    description={t("caseDetail.timelineQuietHint")}
                   />
                 ) : (
-                  <ol className="relative space-y-3 before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-px before:bg-slate-800/80">
+                  <ol className="relative space-y-3 before:absolute before:start-3.5 before:top-2 before:bottom-2 before:w-px before:bg-slate-800/80">
                     {sortedTimeline.map((e) => (
                       <TimelineItem key={e.id} event={e} />
                     ))}
@@ -1193,14 +1229,14 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
             </section>
 
             {/* Right: Notes / activity composer */}
-            <aside aria-label="Notes and comments" className="lg:col-span-3 space-y-4">
-              <Panel title="Notes & comments">
+            <aside aria-label={t("caseDetail.notesComments")} className="lg:col-span-3 space-y-4">
+              <Panel title={t("caseDetail.notesComments")}>
                 <div className="space-y-2">
                   <textarea
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
                     rows={4}
-                    placeholder="Drop your findings, IOCs, or next steps…"
+                    placeholder={t("caseDetail.notesPlaceholder")}
                     className="w-full resize-none rounded-md border border-slate-700/70 bg-slate-900/40 px-2 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:border-emerald-500/40 focus:outline-none"
                   />
                   <div className="flex items-center justify-end gap-2">
@@ -1208,26 +1244,26 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                       onClick={() => setNewComment("")}
                       className="rounded-md border border-slate-700/70 px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600"
                     >
-                      Clear
+                      {t("caseDetail.clear")}
                     </button>
                     <button
                       onClick={() => void addComment()}
                       disabled={!newComment.trim()}
                       className="rounded-md bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
                     >
-                      Post
+                      {t("caseDetail.post")}
                     </button>
                   </div>
                 </div>
               </Panel>
 
-              <Panel title="Resolution">
+              <Panel title={t("caseDetail.resolution")}>
                 <div className="space-y-2">
                   <textarea
                     value={resolutionDraft ?? caseRecord.resolution ?? ""}
                     onChange={(e) => setResolutionDraft(e.target.value)}
                     rows={5}
-                    placeholder="Final summary, root cause, remediation…"
+                    placeholder={t("caseDetail.resolutionPlaceholder")}
                     className="w-full resize-none rounded-md border border-slate-700/70 bg-slate-900/40 px-2 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:border-emerald-500/40 focus:outline-none"
                   />
                   <div className="flex items-center justify-end">
@@ -1236,7 +1272,9 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                       disabled={resolutionDraft === null || resolutionSaving}
                       className="rounded-md bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
                     >
-                      {resolutionSaving ? "Saving…" : "Save resolution"}
+                      {resolutionSaving
+                        ? t("caseDetail.saving")
+                        : t("caseDetail.saveResolution")}
                     </button>
                   </div>
                 </div>
@@ -1471,6 +1509,7 @@ function InvestigationPanel({
  * the agent is wired up but simply has no graph context yet.
  */
 function AttackPathPanel({ caseId }: { caseId: string }) {
+  const { t } = useLocale();
   // Guard: when caseId is falsy (router not yet hydrated, fallback path mid-build,
   // backend response without an id field) we render the empty state instead of
   // firing /api/v1/graph/attack-path/undefined which 500s and pollutes the UI.
@@ -1505,8 +1544,8 @@ function AttackPathPanel({ caseId }: { caseId: string }) {
   if (error) {
     return (
       <ErrorState
-        title="Failed to load attack path"
-        description={error instanceof Error ? error.message : "Unknown error"}
+        title={t("caseDetail.attackPathLoadFailed")}
+        description={error instanceof Error ? error.message : t("common.unknown")}
       />
     );
   }
@@ -1673,6 +1712,7 @@ function isAttackChainWindow(value: string | null | undefined): value is AttackC
 const DEFAULT_CHAIN_WINDOW: AttackChainWindow = "24h";
 
 function AttackChainPanel({ caseId }: { caseId: string }) {
+  const { t } = useLocale();
   // Mirror AttackPathPanel's guard: caseId can be empty during the brief window
   // between route hydration and the case fetch resolving. Calling the API with
   // `undefined` returns a 5xx and confuses analysts during the demo flow.
@@ -1736,8 +1776,8 @@ function AttackChainPanel({ caseId }: { caseId: string }) {
   if (error) {
     return (
       <ErrorState
-        title="Failed to load attack chain"
-        description={error instanceof Error ? error.message : "Unknown error"}
+        title={t("caseDetail.attackChainLoadFailed")}
+        description={error instanceof Error ? error.message : t("common.unknown")}
       />
     );
   }
@@ -2239,7 +2279,7 @@ function Panel({
             panel is its direct child, so `h3` skipped a level -- which is
             what a screen-reader user navigating by heading reads as a
             missing section. The size is a class, not the tag. */}
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-300">{title}</h2>
+        <h2 className="text-xs font-semibold tracking-wide text-slate-300">{title}</h2>
         {actions}
       </div>
       <div className="p-3">{children}</div>
@@ -2257,6 +2297,7 @@ function Panel({
  * time would hide evidence an analyst explicitly attached.
  */
 function IncidentTimelinePanel({ caseId }: { caseId: string }) {
+  const { t } = useLocale();
   const hasCaseId = Boolean(caseId);
   const { data, error, isLoading } = useSWR<IncidentTimeline>(
     hasCaseId ? ["case:incident-timeline", caseId] : null,
@@ -2277,7 +2318,7 @@ function IncidentTimelinePanel({ caseId }: { caseId: string }) {
   if (error) {
     return (
       <ErrorState
-        title="Failed to load the incident timeline"
+        title={t("caseDetail.timelineLoadFailed")}
         error={error}
       />
     );
@@ -2286,8 +2327,8 @@ function IncidentTimelinePanel({ caseId }: { caseId: string }) {
   if (!data) {
     return (
       <EmptyState
-        title="No timeline yet"
-        description="This case has no chronology to show."
+        title={t("caseDetail.timelineEmpty")}
+        description={t("caseDetail.timelineQuietHint")}
       />
     );
   }

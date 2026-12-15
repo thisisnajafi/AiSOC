@@ -12,22 +12,25 @@ import { TopBar } from './TopBar';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { TimeWindowProvider } from './TimeWindowProvider';
 import { TenantProvider } from './TenantProvider';
+import { LocaleProvider } from '@/components/i18n/LocaleProvider';
+import { translate } from '@/lib/i18n';
 
-// TopBar depends on three React contexts:
+// TopBar depends on four React contexts:
 //  - <ThemeProvider/>      for the WS-F1 theme toggle (`useTheme`)
 //  - <TimeWindowProvider/> for the v1.5 W4 global time-window selector
 //  - <TenantProvider/>     for the v1.5 W5 tenant switcher + role badge
-// Wrap all three here so each test reads naturally without re-stating the
-// provider scaffolding.
+//  - <LocaleProvider/>     for route titles (product default is fa)
 function renderTopBar() {
   return render(
-    <ThemeProvider>
-      <TimeWindowProvider>
-        <TenantProvider>
-          <TopBar />
-        </TenantProvider>
-      </TimeWindowProvider>
-    </ThemeProvider>,
+    <LocaleProvider>
+      <ThemeProvider>
+        <TimeWindowProvider>
+          <TenantProvider>
+            <TopBar />
+          </TenantProvider>
+        </TimeWindowProvider>
+      </ThemeProvider>
+    </LocaleProvider>,
   );
 }
 
@@ -36,23 +39,26 @@ describe('TopBar', () => {
     pathnameMock.mockReturnValue('/cases');
     renderTopBar();
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cases');
-    expect(screen.getByText('Incident case management')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      translate('fa', 'routes.casesTitle'),
+    );
+    expect(screen.getByText(translate('fa', 'routes.casesDesc'))).toBeInTheDocument();
   });
 
   it('matches the most specific nested route first', () => {
-    // /detection/catalog must win over /detection.
     pathnameMock.mockReturnValue('/detection/catalog');
     renderTopBar();
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Detection Catalog');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      translate('fa', 'routes.detectionCatalogTitle'),
+    );
   });
 
   it.each([
-    ['/dashboards/soc-insights', 'SOC Insights'],
-    ['/dashboards/operations', 'SOC operations'],
+    ['/dashboards/soc-insights', translate('fa', 'routes.socInsightsTitle')],
+    ['/dashboards/operations', translate('fa', 'routes.socOpsTitle')],
     ['/dashboard-archive', 'Dashboard Archive'],
-    ['/cases/INC-123', 'Cases'],
+    ['/cases/INC-123', translate('fa', 'routes.casesTitle')],
   ])('labels %s at route segment boundaries', (pathname, title) => {
     pathnameMock.mockReturnValue(pathname);
     renderTopBar();
@@ -60,7 +66,6 @@ describe('TopBar', () => {
   });
 
   it('derives a sensible title for unknown routes from the path itself', () => {
-    // Regression: previously fell back to "Alerts" for everything unmapped.
     pathnameMock.mockReturnValue('/some-new-page');
     renderTopBar();
 
@@ -74,7 +79,9 @@ describe('TopBar', () => {
     const listener = vi.fn();
     window.addEventListener('keydown', listener);
 
-    await userEvent.click(screen.getByRole('button', { name: /open command palette/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: translate('fa', 'routes.openPalette') }),
+    );
 
     expect(listener).toHaveBeenCalled();
     const event = listener.mock.calls[0][0] as KeyboardEvent;

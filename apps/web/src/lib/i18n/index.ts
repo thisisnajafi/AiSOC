@@ -1,7 +1,7 @@
 /**
  * Translation lookup, locale-aware formatting, and direction.
  *
- * Wave 2, Phase 9.3.
+ * Wave 2, Phase 9.3 — extended for Persian (fa) as the product default.
  *
  * The decisions worth stating
  * ---------------------------
@@ -26,9 +26,10 @@
 
 import { BASE_LOCALE, LOCALES, type LocaleCode } from './locales';
 import { en } from './messages/en';
+import { fa } from './messages/fa';
 import { ar } from './messages/ar';
 
-const CATALOGUES: Record<LocaleCode, unknown> = { en, ar };
+const CATALOGUES: Record<LocaleCode, unknown> = { en, fa, ar };
 
 /** Walk a dotted path, returning a string only if the leaf is one. */
 function lookup(catalogue: unknown, path: string): string | undefined {
@@ -87,10 +88,45 @@ export function direction(locale: LocaleCode): 'ltr' | 'rtl' {
   return LOCALES[locale].dir;
 }
 
+/**
+ * Flip decorative ←/→ at the edges of a string for RTL UIs.
+ *
+ * Internal arrows in pipelines (`ingest → fuse`) stay put — those read as
+ * LTR technical sequences. Edge arrows are CTA chrome ("← Back", "Open →").
+ */
+export function mirrorEdgeArrows(text: string): string {
+  let out = text;
+  const start = /^(←|→)(\s*)/;
+  const end = /(\s*)(←|→)$/;
+  const sm = out.match(start);
+  if (sm) {
+    out = `${sm[1] === '←' ? '→' : '←'}${sm[2]}${out.slice(sm[0].length)}`;
+  }
+  const em = out.match(end);
+  if (em) {
+    out = `${out.slice(0, out.length - em[0].length)}${em[1]}${em[2] === '←' ? '→' : '←'}`;
+  }
+  return out;
+}
+
+/** BCP 47 tag for `Intl` / `<html lang>` — prefers the meta table. */
+export function bcp47(locale: LocaleCode): string {
+  return LOCALES[locale].bcp47;
+}
+
 // ─── Formatting ───────────────────────────────────────────────────────────
 
-export function formatNumber(locale: LocaleCode, value: number, options?: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(locale, options).format(value);
+export function formatNumber(
+  locale: LocaleCode,
+  value: number,
+  options?: Intl.NumberFormatOptions & { persianDigits?: boolean },
+): string {
+  const { persianDigits, ...intlOptions } = options ?? {};
+  const tag =
+    persianDigits && locale === 'fa'
+      ? 'fa-IR-u-nu-arabext'
+      : LOCALES[locale].bcp47;
+  return new Intl.NumberFormat(tag, intlOptions).format(value);
 }
 
 /**
@@ -102,7 +138,7 @@ export function formatNumber(locale: LocaleCode, value: number, options?: Intl.N
  * tell them apart.
  */
 export function formatPercent(locale: LocaleCode, fraction: number, digits = 0): string {
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(LOCALES[locale].bcp47, {
     style: 'percent',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -115,18 +151,10 @@ export function formatDate(locale: LocaleCode, value: Date | string, options?: I
     // An unparseable timestamp is not rendered as an epoch or as today.
     return translate(locale, 'common.unknown');
   }
-  return new Intl.DateTimeFormat(locale, options ?? { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return new Intl.DateTimeFormat(LOCALES[locale].bcp47, options ?? { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 // ─── Coverage ─────────────────────────────────────────────────────────────
-//
-// The console has far more text than this catalogue has keys, so a language
-// switcher that silently translates a sliver reads as a *more* broken page
-// than a consistently English one. The switcher therefore states its own
-// scope — and states it by **measuring the catalogue**, not by a sentence a
-// maintainer wrote once. A hand-written "Alerts, Cases and Hunt are
-// translated" is a claim that goes stale the first time a surface is added,
-// in the direction nobody checks.
 
 /** Every dotted key under `catalogue`, in no particular order. */
 function flatten(catalogue: unknown, prefix = ''): string[] {
@@ -175,6 +203,6 @@ export function localeCoverage(locale: LocaleCode): Coverage {
   };
 }
 
-export { BASE_LOCALE, LOCALES, isLocaleCode, negotiateLocale } from './locales';
+export { BASE_LOCALE, DEFAULT_LOCALE, LOCALES, isLocaleCode, negotiateLocale } from './locales';
 export type { LocaleCode, LocaleMeta } from './locales';
-export { LOCALE_STORAGE_KEY, localeBootstrapScript } from './localeScript';
+export { LOCALE_STORAGE_KEY, PERSIAN_DIGITS_STORAGE_KEY, localeBootstrapScript } from './localeScript';

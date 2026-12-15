@@ -140,7 +140,7 @@ function TierCard({
       >
         {tier.cta.label}
         <ArrowRight
-          className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+          className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 rtl-flip"
           aria-hidden="true"
         />
       </Link>
@@ -187,7 +187,7 @@ export function PricingTeaser() {
             className="inline-flex items-center gap-1 text-velvet-emerald-mint transition-colors duration-200 hover:text-velvet-emerald-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-velvet-emerald-mint focus-visible:ring-offset-2 focus-visible:ring-offset-velvet-surface-base"
           >
             See full pricing
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowRight className="h-3.5 w-3.5 rtl-flip" aria-hidden="true" />
           </Link>
         </p>
       </div>

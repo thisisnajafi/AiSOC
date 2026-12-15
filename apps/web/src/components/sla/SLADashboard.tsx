@@ -4,6 +4,7 @@ import { useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { demoFallback } from '@/lib/demoFallback';
 import { apiFetch, authedFetcher } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface SeverityMetrics {
   total: number;
@@ -514,6 +515,7 @@ const MOCK_SLA_CONFIGS: SLAConfig[] = [
 ];
 
 export function SLADashboard() {
+  const { t } = useLocale();
   const [days, setDays] = useState(30);
   const [editConfig, setEditConfig] = useState<SLAConfig | null>(null);
   const [editKpiTargets, setEditKpiTargets] = useState<KpiBarTargets | null>(null);
@@ -558,20 +560,18 @@ export function SLADashboard() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">SLA Tracking</h1>
-          <p className="text-gray-400 text-sm mt-1">
-            MTTD / MTTR / MTTC metrics vs configured targets
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t('sla.title')}</h1>
+          <p className="text-gray-400 text-sm mt-1">{t('sla.subtitle')}</p>
         </div>
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
-          aria-label="Reporting period"
+          aria-label={t('sla.periodAria')}
           className="bg-gray-800 border border-gray-600 text-white text-sm rounded px-3 py-1.5"
         >
           {[7, 14, 30, 60, 90].map((d) => (
             <option key={d} value={d}>
-              Last {d} days
+              {t('sla.lastDays', { n: String(d) })}
             </option>
           ))}
         </select>
@@ -583,7 +583,7 @@ export function SLADashboard() {
           className="rounded-md border border-gray-700 bg-gray-900/40 px-4 py-3 text-sm text-gray-300"
         >
           <h2 className="font-medium text-gray-200">
-            {metricsError ? 'SLA metrics unavailable' : 'SLA metrics not measured yet'}
+            {metricsError ? t('sla.unavailable') : t('sla.notMeasured')}
           </h2>
           <p className="mt-1 text-xs text-gray-400">
             {metricsError

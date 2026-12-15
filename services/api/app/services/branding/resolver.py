@@ -72,15 +72,15 @@ class Branding:
 
 
 #: What an unbranded deployment looks like. Referenced by name everywhere
-#: rather than written out, so "the product is called AiSOC" is one fact.
+#: rather than written out, so "the product is called FCA AiSOC" is one fact.
 DEFAULT_BRANDING: Final[Branding] = Branding(
-    product_name="AiSOC",
+    product_name="FCA AiSOC",
     primary_color="#2563EB",
     accent_color="#7C3AED",
     support_email=None,
     support_url=None,
-    sender_name="AiSOC",
-    footer_text="AiSOC — open-source AI Security Operations Center.",
+    sender_name="FCA AiSOC",
+    footer_text="FCA AiSOC — AI Security Operations Center.",
     logo_url=None,
     logo_data_uri=None,
     org_id=None,

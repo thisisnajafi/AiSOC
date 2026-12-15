@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ---------------------------------------------------------------------------
 // Wire types — mirror services/api/app/api/v1/endpoints/waitlist.py
@@ -78,6 +79,7 @@ const STATUS_ORDER: WaitlistStatus[] = ['new', 'contacted', 'onboarded', 'declin
 // ---------------------------------------------------------------------------
 
 export default function AdminWaitlistPage() {
+  const { t } = useLocale();
   const [statusFilter, setStatusFilter] = useState<WaitlistStatus | 'all'>('all');
   const [entries, setEntries] = useState<WaitlistEntry[]>([]);
   const [total, setTotal] = useState<number>(0);
@@ -176,13 +178,9 @@ export default function AdminWaitlistPage() {
     <div className="space-y-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-white">
-          Managed waitlist
+          {t('adminWaitlist.title')}
         </h1>
-        <p className="mt-1 text-sm text-gray-400">
-          Triage incoming requests for managed tenants on this deployment.
-          Promote an entry to mint the tenant, seed the demo dataset, and
-          generate the initial admin invite link.
-        </p>
+        <p className="mt-1 text-sm text-gray-400">{t('adminWaitlist.subtitle')}</p>
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -213,7 +211,7 @@ export default function AdminWaitlistPage() {
                 : 'border-white/10 bg-white/[0.03] text-gray-300 hover:border-white/20 hover:text-white')
             }
           >
-            {opt.label}
+            {opt.value === 'all' ? t('adminWaitlist.filterAll') : opt.label}
           </button>
         ))}
         <button
@@ -256,7 +254,7 @@ export default function AdminWaitlistPage() {
             {loading && entries.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-sm text-gray-400">
-                  Loading…
+                  {t('adminWaitlist.loading')}
                 </td>
               </tr>
             )}
@@ -351,7 +349,7 @@ export default function AdminWaitlistPage() {
                       ? 'Provisioned'
                       : busyRow === entry.id
                         ? 'Promoting…'
-                        : 'Promote to tenant'}
+                        : t('adminWaitlist.promote')}
                   </button>
                 </td>
               </tr>

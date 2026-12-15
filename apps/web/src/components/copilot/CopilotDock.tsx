@@ -3,7 +3,7 @@
 /**
  * Floating AI Copilot dock.
  *
- * A persistent bottom-right launcher that opens a compact chat panel without
+ * A persistent bottom-left launcher that opens a compact chat panel without
  * leaving the current page. Reuses `copilotApi` for real calls and falls back
  * to a deterministic demo reply when the backend is unreachable.
  *
@@ -20,11 +20,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { copilotApi, type CopilotMessage } from '@/lib/api';
 import { presentCopilotResponse } from '@/lib/copilotReply';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { CopilotMarkdown } from '@/components/copilot/CopilotMarkdown';
+import { DirArrow } from '@/components/i18n/DirArrow';
 
-const QUICK_PROMPTS = [
-  'Summarize critical alerts in the last 24h.',
-  'Investigate the host most at risk right now.',
-  'Show high-severity alerts ingested in the last 24 hours.',
+/** Dock chips: the catalogue string is both the label and the sent prompt. */
+const QUICK_PROMPTS: Array<{ labelKey: string }> = [
+  { labelKey: 'copilot.dockSugCritical' },
+  { labelKey: 'copilot.dockSugHostRisk' },
+  { labelKey: 'copilot.dockSugHighSeverity' },
 ];
 
 /** What the dock says when the copilot could not be reached. */
@@ -58,6 +62,7 @@ function demoReply(prompt: string, page: string): CopilotMessage {
 }
 
 export function CopilotDock() {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [input, setInput] = useState('');
@@ -70,11 +75,19 @@ export function CopilotDock() {
    * may render is `canUseDemoData()`, a property of the build.
    */
   const [offline, setOffline] = useState(false);
+  /** Launcher hint: Windows/Linux show Ctrl; macOS shows ⌘. */
+  const [shortcutHint, setShortcutHint] = useState('Ctrl J');
   const pathname = usePathname() ?? '/';
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Hide the dock on the dedicated /copilot page — it would just duplicate UI.
   const onCopilotPage = pathname.startsWith('/copilot');
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    const isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+    setShortcutHint(isMac ? '⌘J' : 'Ctrl J');
+  }, []);
 
   // Keyboard shortcut: ⌘J / Ctrl+J toggles the dock.
   // (⌘K is reserved for the global command palette.)
@@ -145,7 +158,7 @@ export function CopilotDock() {
 
   return (
     <>
-      {/* Launcher (bottom-right) */}
+      {/* Launcher — physical left so it stays clear of the RTL sidebar. */}
       <AnimatePresence>
         {!open && (
           <motion.button
@@ -154,8 +167,9 @@ export function CopilotDock() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 12 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-emerald-950 shadow-lg shadow-emerald-900/30 transition-colors hover:bg-emerald-400"
-            aria-label="Open AI Copilot"
+            className="fixed bottom-5 left-5 right-auto z-40 flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-emerald-950 shadow-lg shadow-emerald-900/30 transition-colors hover:bg-emerald-400"
+            style={{ left: '1.25rem', right: 'auto' }}
+            aria-label={t('copilot.openAria')}
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -165,9 +179,12 @@ export function CopilotDock() {
                 d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"
               />
             </svg>
-            Ask Copilot
-            <kbd className="rounded bg-emerald-900/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-100">
-              ⌘J
+            {t('copilot.askCopilot')}
+            <kbd
+              dir="ltr"
+              className="rounded bg-emerald-900/30 px-1.5 py-0.5 text-[10px] font-mono text-emerald-100 ltr-isolate"
+            >
+              {shortcutHint}
             </kbd>
           </motion.button>
         )}
@@ -182,29 +199,34 @@ export function CopilotDock() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-5 right-5 z-40 flex h-[32rem] w-[24rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/95 shadow-2xl shadow-black/40 backdrop-blur"
+            className="fixed bottom-5 left-5 right-auto z-40 flex h-[32rem] w-[24rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface-raised shadow-2xl backdrop-blur"
+            style={{ left: '1.25rem', right: 'auto' }}
             role="dialog"
-            aria-label="AI Copilot"
+            aria-label={t('copilot.title')}
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2">
+            <div className="flex items-center justify-between border-b border-surface-border px-3 py-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 [[data-theme=dark]_&]:text-emerald-300">
                   ai
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-white">AI Copilot</p>
-                  <p className="text-[11px] text-slate-400">
-                    {offline ? 'Copilot unavailable' : 'Connected'}
+                  <p className="text-sm font-semibold text-fg-primary">
+                    {t('copilot.title')}
+                  </p>
+                  <p className="text-[11px] text-fg-muted">
+                    {offline
+                      ? t('copilot.unavailable')
+                      : t('copilot.connected')}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 <Link
                   href="/copilot"
-                  className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-                  title="Open full page"
-                  aria-label="Open Copilot full page"
+                  className="rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+                  title={t('copilot.openFull')}
+                  aria-label={t('copilot.openFullAria')}
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
@@ -212,8 +234,8 @@ export function CopilotDock() {
                 </Link>
                 <button
                   onClick={() => setOpen(false)}
-                  className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-                  aria-label="Close Copilot"
+                  className="rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+                  aria-label={t('copilot.closeAria')}
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />
@@ -226,18 +248,18 @@ export function CopilotDock() {
             <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto p-3">
               {messages.length === 0 ? (
                 <div className="flex h-full flex-col justify-center">
-                  <p className="px-1 text-xs text-slate-400">
-                    Ask about ingested alerts, cases, and observed entity risk.
-                    Reads use your permissions; unavailable data is reported explicitly.
+                  <p className="px-1 text-xs text-fg-muted">
+                    {t('copilot.dockHint')}
                   </p>
                   <ul className="mt-3 space-y-1">
                     {QUICK_PROMPTS.map((p) => (
-                      <li key={p}>
+                      <li key={p.labelKey}>
                         <button
-                          onClick={() => void send(p)}
-                          className="w-full rounded-md border border-slate-800 bg-slate-900/60 px-3 py-2 text-left text-xs text-slate-200 transition-colors hover:border-emerald-500/40 hover:bg-slate-800/60"
+                          type="button"
+                          onClick={() => void send(t(p.labelKey))}
+                          className="w-full rounded-md border border-surface-border bg-surface-card px-3 py-2 text-start text-xs text-fg-secondary transition-colors hover:border-emerald-500/40 hover:bg-surface-hover"
                         >
-                          {p}
+                          {t(p.labelKey)}
                         </button>
                       </li>
                     ))}
@@ -254,14 +276,32 @@ export function CopilotDock() {
                       )}
                     >
                       <div
+                        dir="auto"
                         className={clsx(
-                          'max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm',
+                          'max-w-[85%] whitespace-pre-wrap rounded-2xl text-sm text-start',
                           m.role === 'user'
-                            ? 'bg-emerald-500/15 text-white ring-1 ring-emerald-500/30'
-                            : 'bg-slate-800/70 text-slate-100 ring-1 ring-slate-700/60',
+                            ? 'bg-emerald-500/15 px-3 py-2 text-fg-primary ring-1 ring-emerald-500/30'
+                            : 'bg-surface-card px-4 py-3.5 text-fg-primary ring-1 ring-surface-border',
                         )}
                       >
-                        {m.content}
+                        {m.notices && m.notices.length > 0 ? (
+                          <ul className="mb-2 space-y-1 border-b border-surface-border pb-2">
+                            {m.notices.map((n) => (
+                              <li
+                                key={n}
+                                dir="ltr"
+                                className="text-[11px] leading-snug text-amber-800 [[data-theme=dark]_&]:text-amber-200 ltr-isolate"
+                              >
+                                {n}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {m.role === 'assistant' ? (
+                          <CopilotMarkdown text={m.content} />
+                        ) : (
+                          m.content
+                        )}
                         {m.suggestions && m.suggestions.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {m.suggestions.map((s, idx) =>
@@ -269,15 +309,15 @@ export function CopilotDock() {
                                 <Link
                                   key={idx}
                                   href="/copilot"
-                                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                                  dir="ltr" className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-800 [[data-theme=dark]_&]:text-emerald-200 transition-colors hover:bg-emerald-500/20 ltr-isolate"
                                 >
-                                  {s} →
+                                  {s} <DirArrow way="forward" />
                                 </Link>
                               ) : (
                                 <button
                                   key={idx}
                                   onClick={() => void send(s)}
-                                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200 transition-colors hover:bg-emerald-500/20"
+                                  dir="ltr" className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-800 [[data-theme=dark]_&]:text-emerald-200 transition-colors hover:bg-emerald-500/20 ltr-isolate"
                                 >
                                   {s}
                                 </button>
@@ -290,12 +330,12 @@ export function CopilotDock() {
                   ))}
                   {sending && (
                     <li className="flex justify-start">
-                      <div className="rounded-2xl bg-slate-800/70 px-3 py-2 ring-1 ring-slate-700/60">
+                      <div className="rounded-2xl bg-surface-card px-3 py-2 ring-1 ring-surface-border">
                         <span className="inline-flex items-center gap-1">
                           {[0, 1, 2].map((i) => (
                             <motion.span
                               key={i}
-                              className="block h-1.5 w-1.5 rounded-full bg-slate-400"
+                              className="block h-1.5 w-1.5 rounded-full bg-fg-subtle"
                               animate={{ opacity: [0.2, 1, 0.2] }}
                               transition={{
                                 duration: 1.1,
@@ -313,8 +353,8 @@ export function CopilotDock() {
             </div>
 
             {/* Composer */}
-            <div className="border-t border-slate-800/80 p-2">
-              <div className="flex items-end gap-2 rounded-xl border border-slate-700/70 bg-slate-950/40 p-1.5 focus-within:border-emerald-500/50">
+            <div className="border-t border-surface-border p-2">
+              <div className="flex items-end gap-2 rounded-xl border border-surface-border bg-surface-subtle p-1.5 focus-within:border-emerald-500/50">
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -325,8 +365,8 @@ export function CopilotDock() {
                     }
                   }}
                   rows={1}
-                  placeholder="Ask Copilot…"
-                  className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-100 placeholder-slate-500 outline-none"
+                  placeholder={t('copilot.placeholderDock')}
+                  className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-fg-primary placeholder:text-fg-subtle outline-none text-start"
                 />
                 <button
                   onClick={() => void send(input)}
@@ -335,7 +375,7 @@ export function CopilotDock() {
                     'flex-none rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors',
                     input.trim() && !sending
                       ? 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400'
-                      : 'bg-slate-800 text-slate-500',
+                      : 'bg-surface-hover text-fg-subtle',
                   )}
                   aria-label="Send"
                 >

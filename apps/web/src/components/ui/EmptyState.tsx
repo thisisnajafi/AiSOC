@@ -42,9 +42,9 @@ const VARIANT_STYLES: Record<EmptyStateVariant, {
 }> = {
   default: {
     container:
-      'border-gray-800 bg-gray-900/30',
+      'border-surface-border bg-surface-card',
     iconWrap:
-      'bg-gray-800/60 text-blue-400',
+      'bg-surface-hover text-brand-600 [[data-theme=dark]_&]:text-blue-400',
     badge: '',
     badgeLabel: '',
   },
@@ -52,9 +52,9 @@ const VARIANT_STYLES: Record<EmptyStateVariant, {
     container:
       'border-amber-500/30 bg-amber-500/[0.04]',
     iconWrap:
-      'bg-amber-500/10 text-amber-300',
+      'bg-amber-500/10 text-amber-700 [[data-theme=dark]_&]:text-amber-300',
     badge:
-      'inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300',
+      'inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 [[data-theme=dark]_&]:text-amber-300',
     badgeLabel: 'Planned for v1.1',
   },
 };
@@ -101,9 +101,9 @@ export function EmptyState({
         </div>
       )}
       {showBadge && <span className={clsx('mb-3', styles.badge)}>{badgeText}</span>}
-      <Heading className="text-base font-semibold text-gray-100">{title}</Heading>
+      <Heading className="text-base font-semibold text-fg-primary">{title}</Heading>
       {description && (
-        <p className="mt-1 max-w-md text-sm text-gray-500">{description}</p>
+        <p className="mt-1 max-w-md text-sm text-fg-muted">{description}</p>
       )}
       {action && variant === 'default' && <div className="mt-5">{action}</div>}
     </div>

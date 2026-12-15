@@ -18,6 +18,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { Command } from 'cmdk';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface PaletteAction {
   id: string;
@@ -63,25 +64,33 @@ function writeRecent(path: string) {
   }
 }
 
-const NAV_ITEMS: { label: string; href: string; keywords: string[] }[] = [
-  { label: 'Dashboard',       href: '/dashboard',    keywords: ['home', 'overview', 'metrics'] },
-  { label: 'Alerts',          href: '/alerts',       keywords: ['notifications', 'incidents'] },
-  { label: 'Cases',           href: '/cases',        keywords: ['investigations', 'tickets'] },
-  { label: 'Hunt',            href: '/hunt',         keywords: ['threat hunting', 'search', 'kql', 'esql'] },
-  { label: 'Explore',         href: '/explore',      keywords: ['data explorer', 'lake', 'sql', 'bi', 'query', 'identity', 'intel'] },
-  { label: 'Detection Rules', href: '/detection',    keywords: ['rules', 'detections', 'sigma'] },
-  { label: 'Threat Intel',    href: '/threat-intel', keywords: ['ioc', 'feeds', 'cti'] },
-  { label: 'Attack Graph',    href: '/graph',        keywords: ['graph', 'paths', 'cytoscape'] },
-  { label: 'AI Copilot',      href: '/copilot',      keywords: ['assistant', 'chat', 'ai'] },
-  { label: 'Connectors',      href: '/connectors',   keywords: ['integrations', 'sources'] },
-  { label: 'Settings',        href: '/settings',     keywords: ['preferences', 'profile', 'tenant'] },
+/** Keywords stay English so typing Latin shortcuts still finds pages. */
+const NAV_ITEMS: { labelKey: string; href: string; keywords: string[] }[] = [
+  { labelKey: 'nav.dashboard', href: '/dashboard', keywords: ['home', 'overview', 'metrics', 'dashboard'] },
+  { labelKey: 'nav.alerts', href: '/alerts', keywords: ['notifications', 'incidents', 'alerts'] },
+  { labelKey: 'nav.cases', href: '/cases', keywords: ['investigations', 'tickets', 'cases'] },
+  { labelKey: 'nav.hunt', href: '/hunt', keywords: ['threat hunting', 'search', 'kql', 'esql', 'hunt'] },
+  { labelKey: 'nav.explore', href: '/explore', keywords: ['data explorer', 'lake', 'sql', 'bi', 'query', 'identity', 'intel', 'explore'] },
+  { labelKey: 'nav.detectionRules', href: '/detection', keywords: ['rules', 'detections', 'sigma', 'detection'] },
+  { labelKey: 'nav.threatIntel', href: '/threat-intel', keywords: ['ioc', 'feeds', 'cti', 'threat'] },
+  { labelKey: 'nav.attackGraph', href: '/graph', keywords: ['graph', 'paths', 'cytoscape'] },
+  { labelKey: 'nav.aiCopilot', href: '/copilot', keywords: ['assistant', 'chat', 'ai', 'copilot'] },
+  { labelKey: 'nav.connectors', href: '/connectors', keywords: ['integrations', 'sources', 'connectors'] },
+  { labelKey: 'nav.settings', href: '/settings', keywords: ['preferences', 'profile', 'tenant', 'settings'] },
 ];
 
 export function CommandPalette() {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [isMac, setIsMac] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    setIsMac(/Mac|iPod|iPhone|iPad/.test(navigator.platform));
+  }, []);
 
   // Hotkey: ⌘K / Ctrl+K toggles. Ignore when the user is typing in Monaco
   // (the inline detection rule editor) so we don't hijack the editor's own
@@ -126,10 +135,10 @@ export function CommandPalette() {
   const groups = useMemo<PaletteGroup[]>(() => {
     const navGroup: PaletteGroup = {
       id: 'navigation',
-      heading: 'Navigation',
+      heading: t('palette.navigation'),
       items: NAV_ITEMS.map((item) => ({
         id: `nav:${item.href}`,
-        label: item.label,
+        label: t(item.labelKey),
         hint: item.href,
         keywords: item.keywords,
         perform: () => navigate(item.href),
@@ -138,13 +147,13 @@ export function CommandPalette() {
 
     const quickGroup: PaletteGroup = {
       id: 'actions',
-      heading: 'Quick actions',
+      heading: t('palette.quickActions'),
       items: [
         {
           id: 'action:copilot',
-          label: 'Ask AiSOC Copilot',
-          hint: 'Open the floating Copilot dock',
-          shortcut: ['⌘', 'J'],
+          label: t('palette.askCopilot'),
+          hint: t('palette.askCopilotHint'),
+          shortcut: isMac ? ['⌘', 'J'] : ['Ctrl', 'J'],
           keywords: ['ai', 'copilot', 'assistant', 'investigate'],
           perform: () => {
             // Tell the floating dock to open. Lives in CopilotDock.tsx.
@@ -154,15 +163,15 @@ export function CommandPalette() {
         },
         {
           id: 'action:full-copilot',
-          label: 'Open AI Copilot page',
-          hint: 'Full conversation view',
+          label: t('palette.openCopilotPage'),
+          hint: t('palette.openCopilotPageHint'),
           keywords: ['copilot', 'ai', 'chat'],
           perform: () => navigate('/copilot'),
         },
         {
           id: 'action:refresh',
-          label: 'Refresh data',
-          hint: 'Reload the current page',
+          label: t('palette.refresh'),
+          hint: t('palette.refreshHint'),
           keywords: ['reload', 'refresh', 'update'],
           perform: () => {
             close();
@@ -171,15 +180,15 @@ export function CommandPalette() {
         },
         {
           id: 'action:copy-url',
-          label: 'Copy current URL',
-          hint: 'Useful for sharing a view',
+          label: t('palette.copyUrl'),
+          hint: t('palette.copyUrlHint'),
           keywords: ['share', 'link', 'url'],
           perform: async () => {
             try {
               await navigator.clipboard.writeText(window.location.href);
-              toast.success('URL copied to clipboard');
+              toast.success(t('palette.urlCopied'));
             } catch {
-              toast.error('Could not copy URL');
+              toast.error(t('palette.urlCopyFailed'));
             }
             close();
           },
@@ -190,14 +199,14 @@ export function CommandPalette() {
     const recentGroup: PaletteGroup | null = recent.length
       ? {
           id: 'recent',
-          heading: 'Recent pages',
+          heading: t('palette.recentPages'),
           items: recent
             .filter((href) => href !== pathname)
             .map((href) => {
               const match = NAV_ITEMS.find((item) => href.startsWith(item.href));
               return {
                 id: `recent:${href}`,
-                label: match ? match.label : href,
+                label: match ? t(match.labelKey) : href,
                 hint: href,
                 perform: () => navigate(href),
               };
@@ -206,7 +215,7 @@ export function CommandPalette() {
       : null;
 
     return recentGroup ? [navGroup, quickGroup, recentGroup] : [navGroup, quickGroup];
-  }, [recent, pathname, navigate, close]);
+  }, [recent, pathname, navigate, close, t, isMac]);
 
   return (
     <AnimatePresence>
@@ -220,12 +229,12 @@ export function CommandPalette() {
           transition={{ duration: 0.12 }}
           aria-modal="true"
           role="dialog"
-          aria-label="Command palette"
+          aria-label={t('palette.aria')}
         >
           {/* Backdrop */}
           <button
             type="button"
-            aria-label="Close command palette"
+            aria-label={t('palette.closeAria')}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={close}
           />
@@ -238,7 +247,7 @@ export function CommandPalette() {
             className="relative w-full max-w-xl rounded-xl border border-gray-700/70 bg-[#0d121b] shadow-2xl shadow-black/50 overflow-hidden"
           >
             <Command
-              label="AiSOC command palette"
+              label={t('palette.aria')}
               loop
               className="flex flex-col"
             >
@@ -258,7 +267,7 @@ export function CommandPalette() {
                 </svg>
                 <Command.Input
                   autoFocus
-                  placeholder="Type a command, search a page, or ask the Copilot…"
+                  placeholder={t('palette.placeholder')}
                   className="flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-500 outline-none"
                 />
                 <kbd className="rounded border border-gray-700 bg-gray-900/70 px-1.5 py-0.5 text-[10px] font-mono text-gray-500">
@@ -268,7 +277,7 @@ export function CommandPalette() {
 
               <Command.List className="max-h-[60vh] overflow-y-auto py-2">
                 <Command.Empty className="px-4 py-6 text-center text-xs text-gray-500">
-                  No matches. Try “alerts”, “hunt”, or “copilot”.
+                  {t('palette.empty')}
                 </Command.Empty>
 
                 {groups.map((group) => (
@@ -315,14 +324,14 @@ export function CommandPalette() {
                   <span className="flex items-center gap-1">
                     <kbd className="rounded border border-gray-700 bg-gray-900/70 px-1 py-0.5 font-mono text-gray-500">↑</kbd>
                     <kbd className="rounded border border-gray-700 bg-gray-900/70 px-1 py-0.5 font-mono text-gray-500">↓</kbd>
-                    navigate
+                    {t('palette.navigateHint')}
                   </span>
                   <span className="flex items-center gap-1">
                     <kbd className="rounded border border-gray-700 bg-gray-900/70 px-1 py-0.5 font-mono text-gray-500">↵</kbd>
-                    select
+                    {t('palette.selectHint')}
                   </span>
                 </div>
-                <span className="hidden sm:inline">AiSOC · ⌘K to toggle</span>
+                <span className="hidden sm:inline">{t('palette.footer')}</span>
               </div>
             </Command>
           </motion.div>

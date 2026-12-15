@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Toaster } from 'react-hot-toast';
 import './globals.css';
 import '@/fonts/fonts.css';
+import '@/fonts/vazirmatn.css';
 import { FontPreloads } from '@/components/fonts/FontPreloads';
 import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
 import { LocaleProvider } from '@/components/i18n/LocaleProvider';
+import { LocaleToaster } from '@/components/i18n/LocaleToaster';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { themeBootstrapScript } from '@/components/theme/themeScript';
 import { localeBootstrapScript } from '@/lib/i18n';
@@ -17,42 +18,43 @@ const siteUrl = getPublicSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: 'AiSOC',
+  applicationName: 'FCA AiSOC',
   title: {
-    default: 'AiSOC — Open-Source AI Security Operations Center',
-    template: '%s | AiSOC',
+    default: 'FCA AiSOC — AI Security Operations Center',
+    template: '%s | FCA AiSOC',
   },
   description:
-    'AiSOC is a free, self-hostable AI-powered Security Operations Center (SOC). Real-time threat detection, alert fusion, purple-team exercises, MITRE ATT&CK-aware autonomous investigation, and detection-as-code — AGPL-3.0-licensed and community-driven.',
+    'FCA AiSOC is a self-hostable AI-powered Security Operations Center (SOC). Real-time threat detection, alert fusion, purple-team exercises, MITRE ATT&CK-aware autonomous investigation, and detection-as-code.',
   keywords: [...DISCOVERY_KEYWORDS],
-  authors: [{ name: 'AiSOC Community', url: 'https://github.com/beenuar/AiSOC' }],
-  creator: 'AiSOC Community',
-  publisher: 'AiSOC',
+  authors: [{ name: 'FCA AiSOC', url: 'https://github.com/beenuar/AiSOC' }],
+  creator: 'FCA AiSOC',
+  publisher: 'FCA AiSOC',
   category: 'cybersecurity',
   classification: 'Security Software',
   openGraph: {
-    title: 'AiSOC — Free, Open-Source AI Security Operations Center',
+    title: 'FCA AiSOC — AI Security Operations Center',
     description:
-      'Self-hostable AI SOC with real-time threat detection, alert fusion, purple-team drills, MITRE ATT&CK investigation, and detection-as-code. AGPL-3.0-licensed.',
+      'Self-hostable AI SOC with real-time threat detection, alert fusion, purple-team drills, MITRE ATT&CK investigation, and detection-as-code.',
     type: 'website',
-    siteName: 'AiSOC',
+    siteName: 'FCA AiSOC',
     url: siteUrl,
-    locale: 'en_US',
+    locale: 'fa_IR',
+    alternateLocale: ['en_US'],
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'AiSOC — open-source AI SOC platform for security operations teams',
+        alt: 'FCA AiSOC — AI SOC platform for security operations teams',
         type: 'image/png',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AiSOC — Free Open-Source AI SOC Platform',
+    title: 'FCA AiSOC — AI SOC Platform',
     description:
-      'AI-powered SOC: threat detection, alert fusion, purple team, MITRE ATT&CK mapping, detection-as-code, and eval harness in CI. Self-host for free.',
+      'AI-powered SOC: threat detection, alert fusion, purple team, MITRE ATT&CK mapping, detection-as-code, and eval harness in CI.',
     site: '@aisoc_dev',
     creator: '@aisoc_dev',
   },
@@ -67,7 +69,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    title: 'AiSOC',
+    title: 'FCA AiSOC',
     statusBarStyle: 'black-translucent',
   },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
@@ -164,13 +166,10 @@ export default function RootLayout({
     // `font-console-vars` declares --font-inter and --font-mono, which the
     // Tailwind `sans` and `mono` stacks read. It replaces the two class names
     // `next/font/google` used to generate for the same two variables.
-    // `lang`/`dir` follow the same contract as `data-theme`: the server
-    // ships the base locale, and the locale bootstrap script below rewrites
-    // both before any pixels are painted. Direction matters more than theme
-    // here — a right-to-left page that paints left-to-right first and then
-    // reflows is the most visible way a console announces it was translated
-    // rather than built.
-    <html lang="en" dir="ltr" data-theme="dark" className="font-console-vars" suppressHydrationWarning>
+    // Product default is Persian RTL. The locale bootstrap script below
+    // rewrites lang/dir from storage before paint; suppressHydrationWarning
+    // covers the gap when a returning operator chose English.
+    <html lang="fa-IR" dir="rtl" data-theme="dark" className="font-console-vars" suppressHydrationWarning>
       <body className="bg-surface-base text-fg-primary antialiased">
         <FontPreloads hrefs={CONSOLE_FONT_PRELOADS} />
         <script
@@ -190,27 +189,7 @@ export default function RootLayout({
         <LocaleProvider>
           <ThemeProvider>
             {children}
-            <Toaster
-              position="bottom-right"
-              toastOptions={{
-                duration: 4000,
-                // Toast styles read CSS variables so the toaster flips with
-                // the rest of the chrome. `iconTheme` only takes hex values,
-                // so we pin the brand semantic colors there.
-                style: {
-                  background: 'var(--surface-raised)',
-                  color: 'var(--fg-primary)',
-                  border: '1px solid var(--surface-border)',
-                  fontSize: '0.875rem',
-                },
-                success: {
-                  iconTheme: { primary: '#22c55e', secondary: '#0a0d14' },
-                },
-                error: {
-                  iconTheme: { primary: '#ef4444', secondary: '#0a0d14' },
-                },
-              }}
-            />
+            <LocaleToaster />
           </ThemeProvider>
         </LocaleProvider>
       </body>

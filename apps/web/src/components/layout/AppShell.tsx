@@ -7,6 +7,7 @@ import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
 import { TimeWindowProvider } from './TimeWindowProvider';
 import { TenantProvider } from './TenantProvider';
+import { SidebarChromeProvider, useSidebarChrome } from './SidebarChrome';
 import { CopilotDock } from '@/components/copilot/CopilotDock';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { DemoAutoLogin } from '@/components/demo/DemoAutoLogin';
@@ -58,46 +59,67 @@ export function AppShell({ children, demoMode }: AppShellProps) {
       */}
       <TimeWindowProvider>
         <TenantProvider>
-          <div className="min-h-screen bg-surface-base">
-        {/*
-          `demo` arrives as a prop from the Server Component above, so the SSR
-          pass and the hydration pass render from the same value and the
-          banner can be part of the first paint.
-
-          It used to call `isDemoMode()` itself, which the server answered
-          from `process.env` and the client from the value Next inlined at
-          build time. When those disagreed the result was React hydration
-          error #418, and the fix at the time was to defer the whole banner
-          behind ClientOnly — which hid the mismatch rather than removing it,
-          and cost a frame of layout shift on every demo page load.
-        */}
-        <DemoBanner demoMode={demo} />
-        {/* Renders nothing; it corrects the tab title a build-time
-            `metadata` export could not know the tenant for. */}
-        <BrandedDocumentTitle />
-        <Sidebar />
-        <div className="md:ml-60">
-          <TopBar demoOffset={demo} />
-          <main className={`${topPadClass} min-h-screen`}>
-            <div className="p-6">{children}</div>
-          </main>
-        </div>
-        {/*
-          Floating Copilot launcher and global command palette both rely on
-          Framer Motion, which serializes inline `transform` styles differently
-          on server vs client and triggers a hydration mismatch (React #418).
-          Wrapping them in ClientOnly defers their entire render to after mount
-          so SSR ships nothing for these subtrees.
-        */}
-        <ClientOnly>
-          <CopilotDock />
-        </ClientOnly>
-        <ClientOnly>
-          <CommandPalette />
-        </ClientOnly>
-          </div>
+          <SidebarChromeProvider>
+            <AppChrome demo={demo} topPadClass={topPadClass}>
+              {children}
+            </AppChrome>
+          </SidebarChromeProvider>
         </TenantProvider>
       </TimeWindowProvider>
     </SWRConfig>
+  );
+}
+
+function AppChrome({
+  children,
+  demo,
+  topPadClass,
+}: {
+  children: React.ReactNode;
+  demo: boolean;
+  topPadClass: string;
+}) {
+  const { contentOffsetClass } = useSidebarChrome();
+
+  return (
+    <div className="min-h-screen bg-surface-base">
+      {/*
+        `demo` arrives as a prop from the Server Component above, so the SSR
+        pass and the hydration pass render from the same value and the
+        banner can be part of the first paint.
+
+        It used to call `isDemoMode()` itself, which the server answered
+        from `process.env` and the client from the value Next inlined at
+        build time. When those disagreed the result was React hydration
+        error #418, and the fix at the time was to defer the whole banner
+        behind ClientOnly — which hid the mismatch rather than removing it,
+        and cost a frame of layout shift on every demo page load.
+      */}
+      <DemoBanner demoMode={demo} />
+      {/* Renders nothing; it corrects the tab title a build-time
+          `metadata` export could not know the tenant for. */}
+      <BrandedDocumentTitle />
+      <Sidebar />
+      {/* Logical start margin follows the sidebar rail (expanded or collapsed). */}
+      <div className={contentOffsetClass}>
+        <TopBar demoOffset={demo} />
+        <main className={`${topPadClass} min-h-screen`}>
+          <div className="p-6">{children}</div>
+        </main>
+      </div>
+      {/*
+        Floating Copilot launcher and global command palette both rely on
+        Framer Motion, which serializes inline `transform` styles differently
+        on server vs client and triggers a hydration mismatch (React #418).
+        Wrapping them in ClientOnly defers their entire render to after mount
+        so SSR ships nothing for these subtrees.
+      */}
+      <ClientOnly>
+        <CopilotDock />
+      </ClientOnly>
+      <ClientOnly>
+        <CommandPalette />
+      </ClientOnly>
+    </div>
   );
 }

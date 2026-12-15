@@ -19,6 +19,7 @@ import {
   isAuthenticated,
 } from '@/lib/responder/auth';
 import { getPasskey, isWebAuthnSupported } from '@/lib/responder/webauthn';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Phase = 'idle' | 'pending' | 'success' | 'error';
 
@@ -40,6 +41,7 @@ function sanitizeNext(raw: string | null | undefined): string {
 }
 
 function ResponderLoginInner() {
+  const { t } = useLocale();
   const router = useRouter();
   const search = useSearchParams();
   const next = sanitizeNext(search?.get('next'));
@@ -86,14 +88,14 @@ function ResponderLoginInner() {
       const message =
         err instanceof Error
           ? err.message
-          : 'Passkey login failed. Please try again.';
+          : t('responderLogin.failed');
       // The browser surfaces a generic NotAllowedError when the user cancels;
       // treat that as a soft state rather than a red error.
       if (
         err instanceof DOMException &&
         (err.name === 'NotAllowedError' || err.name === 'AbortError')
       ) {
-        setError('Cancelled. Tap “Sign in with passkey” to try again.');
+        setError(t('responderLogin.cancelled'));
       } else {
         setError(message);
       }
@@ -121,11 +123,10 @@ function ResponderLoginInner() {
             </svg>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            AiSOC Responder
+            {t('responderLogin.title')}
           </h1>
           <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
-            Tap to sign in with your phone&rsquo;s passkey. No passwords. No
-            SMS. Just biometrics.
+            {t('responderLogin.subtitle')}
           </p>
         </div>
 
@@ -133,7 +134,8 @@ function ResponderLoginInner() {
         <form onSubmit={handlePasskeyLogin} className="space-y-4">
           <label className="block">
             <span className="block text-xs uppercase tracking-wider text-zinc-500 mb-2">
-              Email <span className="normal-case text-zinc-600">(optional)</span>
+              {t('responderLogin.email')}{' '}
+              <span className="normal-case text-zinc-600">{t('responderLogin.optional')}</span>
             </span>
             <input
               type="email"
@@ -141,14 +143,14 @@ function ResponderLoginInner() {
               inputMode="email"
               autoCapitalize="off"
               spellCheck={false}
-              placeholder="responder@example.com"
+              placeholder={t('responderLogin.emailPlaceholder')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={phase === 'pending'}
               className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 disabled:opacity-60"
             />
             <span className="block text-[11px] text-zinc-600 mt-1.5 leading-snug">
-              Most phones use platform passkeys and don&rsquo;t need this.
+              {t('responderLogin.emailHint')}
             </span>
           </label>
 
@@ -178,7 +180,7 @@ function ResponderLoginInner() {
                     d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
                   />
                 </svg>
-                <span>Waiting for passkey…</span>
+                <span>{t('responderLogin.waiting')}</span>
               </>
             ) : (
               <>
@@ -195,15 +197,14 @@ function ResponderLoginInner() {
                     d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"
                   />
                 </svg>
-                <span>Sign in with passkey</span>
+                <span>{t('responderLogin.signIn')}</span>
               </>
             )}
           </button>
 
           {!supported ? (
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-300">
-              This browser doesn&rsquo;t support passkeys. Use Safari on iOS,
-              Chrome on Android, or open the desktop console.
+              {t('responderLogin.unsupported')}
             </div>
           ) : null}
 
@@ -217,21 +218,21 @@ function ResponderLoginInner() {
         {/* Footer hint */}
         <div className="mt-10 text-center">
           <p className="text-xs text-zinc-500">
-            New device?{' '}
+            {t('responderLogin.newDevice')}{' '}
             <Link
               href="/login"
               className="text-indigo-400 hover:text-indigo-300 underline-offset-2 hover:underline"
             >
-              Sign in on desktop
+              {t('responderLogin.desktopLink')}
             </Link>{' '}
-            and enroll a passkey from Settings.
+            {t('responderLogin.enrollHint')}
           </p>
         </div>
       </div>
 
       <div className="px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-center">
         <p className="text-[10px] text-zinc-700 uppercase tracking-widest">
-          AiSOC · AGPL-3.0-licensed AI SOC
+          {t('responderLogin.footer')}
         </p>
       </div>
     </div>

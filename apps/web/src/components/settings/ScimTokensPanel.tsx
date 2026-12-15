@@ -28,6 +28,7 @@ import toast from 'react-hot-toast';
 
 import { scimTokensApi, type ScimTokenRecord } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /** Offered rotation windows, in hours. */
 const GRACE_CHOICES = [
@@ -45,6 +46,7 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 export function ScimTokensPanel() {
+  const { t } = useLocale();
   const [tokens, setTokens] = useState<ScimTokenRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -140,11 +142,10 @@ export function ScimTokensPanel() {
   return (
     <div data-testid="scim-tokens-panel">
       <div className="border-b border-gray-800 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-100">SCIM provisioning</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Bearer credentials your identity provider uses to create, update and
-          deprovision principals. Each one is scoped to this tenant.
-        </p>
+        <h2 className="text-base font-semibold text-gray-100">
+          {t('settings.panelScimTitle')}
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">{t('settings.panelScimDesc')}</p>
       </div>
 
       <div className="space-y-5 px-6 py-5">
@@ -226,13 +227,13 @@ export function ScimTokensPanel() {
         </label>
 
         {loadError ? (
-          <EmptyState title="Could not load SCIM credentials" description={loadError} />
+          <EmptyState title={t('settings.scimLoadFailed')} description={loadError} />
         ) : loading ? (
-          <EmptyState title="Loading SCIM credentials…" description="" />
+          <EmptyState title={t('settings.scimLoading')} description="" />
         ) : tokens.length === 0 ? (
           <EmptyState
-            title="No SCIM credentials yet"
-            description="Create one above, then paste it into your identity provider alongside this deployment's /scim/v2 base URL."
+            title={t('settings.scimEmptyTitle')}
+            description={t('settings.scimEmptyHint')}
           />
         ) : (
           <div className="overflow-hidden rounded-lg border border-gray-800">

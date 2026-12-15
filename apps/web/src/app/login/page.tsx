@@ -25,6 +25,7 @@ import {
   type MfaEnrollment,
 } from '@/lib/api';
 import { isDemoMode } from '@/lib/demoMode';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type Phase = 'idle' | 'pending' | 'success' | 'error';
 
@@ -64,6 +65,7 @@ function sanitizeNext(raw: string | null | undefined): string {
 }
 
 function LoginInner() {
+  const { t } = useLocale();
   const router = useRouter();
   const search = useSearchParams();
   const next = sanitizeNext(search?.get('next'));
@@ -87,9 +89,9 @@ function LoginInner() {
     if (!handoffPending) return;
     authApi.completeSsoHandoff().then((ok) => {
       if (ok) router.replace(next);
-      else setError('The SSO sign-in could not be completed. Try again or sign in with your password.');
+      else setError(t('login.ssoFailed'));
     });
-  }, [handoffPending, next, router]);
+  }, [handoffPending, next, router, t]);
 
   useEffect(() => {
     if (authApi.isAuthenticated()) {
@@ -151,10 +153,10 @@ async function landingRoute(requested: string): Promise<string> {
     } catch (err) {
       console.error('[login] failed', err);
       setPhase('error');
-      const message = err instanceof Error ? err.message : 'Login failed.';
+      const message = err instanceof Error ? err.message : t('login.loginFailed');
       // Map the common 401 to something a human understands.
       if (/401|incorrect/i.test(message)) {
-        setError('Email or password incorrect.');
+        setError(t('login.incorrectCreds'));
       } else {
         setError(message);
       }
@@ -170,7 +172,7 @@ async function landingRoute(requested: string): Promise<string> {
       setPhase('idle');
     } catch (err) {
       setPhase('error');
-      setError(err instanceof Error ? err.message : 'Could not start enrolment.');
+      setError(err instanceof Error ? err.message : t('login.enrollFailed'));
     }
   };
 
@@ -197,13 +199,13 @@ async function landingRoute(requested: string): Promise<string> {
       router.replace(await landingRoute(next));
     } catch (err) {
       setPhase('error');
-      const message = err instanceof Error ? err.message : 'Verification failed.';
+      const message = err instanceof Error ? err.message : t('login.verifyFailed');
       // A challenge is short-lived, and "that code is not valid" is the
       // wrong thing to tell someone whose five minutes ran out.
       setError(
         /expired/i.test(message)
-          ? 'That sign-in attempt expired. Enter your password again.'
-          : 'That code is not valid. Check your authenticator, or use a recovery code.',
+          ? t('login.challengeExpired')
+          : t('login.codeInvalid'),
       );
     }
   };
@@ -222,7 +224,7 @@ async function landingRoute(requested: string): Promise<string> {
             <Link
               href="/"
               className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center mb-5 hover:bg-indigo-500 transition"
-              aria-label="Back to AiSOC home"
+              aria-label={t('login.homeAria')}
             >
               <svg
                 className="w-8 h-8 text-white"
@@ -239,11 +241,10 @@ async function landingRoute(requested: string): Promise<string> {
               </svg>
             </Link>
             <h1 className="text-2xl font-semibold tracking-tight">
-              Sign in to AiSOC
+              {t('login.title')}
             </h1>
             <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
-              Open-source AI SOC console. Sign in with your tenant&rsquo;s
-              account.
+              {t('login.subtitle')}
             </p>
           </div>
 
@@ -256,7 +257,7 @@ async function landingRoute(requested: string): Promise<string> {
           <div className="mb-6 rounded-xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3 text-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-medium text-indigo-300">Public demo</p>
+                <p className="font-medium text-indigo-300">{t('login.publicDemo')}</p>
                 <p className="text-xs text-zinc-400 mt-0.5">
                   <code className="text-zinc-300">{DEMO_EMAIL}</code> /{' '}
                   <code className="text-zinc-300">{DEMO_PASSWORD}</code>
@@ -267,7 +268,7 @@ async function landingRoute(requested: string): Promise<string> {
                 onClick={useDemo}
                 className="shrink-0 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
               >
-                Use demo
+                {t('login.useDemo')}
               </button>
             </div>
           </div>
@@ -281,8 +282,8 @@ async function landingRoute(requested: string): Promise<string> {
             <form onSubmit={submitCode} className="space-y-4" noValidate data-testid="mfa-challenge">
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300">
                 {challenge.mfa_enrollment_required
-                  ? 'Your organisation requires a second factor and this account has not set one up yet. Finish setting it up to sign in.'
-                  : 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'}
+                  ? t('login.mfaEnrollRequired')
+                  : t('login.mfaEnterCode')}
               </div>
 
               {/* Enrolment happens here rather than behind a link to
@@ -296,14 +297,14 @@ async function landingRoute(requested: string): Promise<string> {
                   disabled={phase === 'pending'}
                   className="w-full inline-flex items-center justify-center rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-medium py-3 px-4 transition disabled:bg-zinc-800 disabled:text-zinc-500"
                 >
-                  {phase === 'pending' ? 'Preparing…' : 'Set up two-factor authentication'}
+                  {phase === 'pending' ? t('login.preparing') : t('login.setupMfa')}
                 </button>
               ) : (
                 <>
                   {enrolment ? (
                     <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 space-y-2">
                       <p className="text-xs text-zinc-400">
-                        Add this key to your authenticator app, then enter the code it shows.
+                        {t('login.enrollHint')}
                       </p>
                       <code className="block break-all rounded-lg bg-zinc-950 px-3 py-2 text-xs tracking-wider text-indigo-300">
                         {enrolment.secret}
@@ -312,7 +313,7 @@ async function landingRoute(requested: string): Promise<string> {
                         href={enrolment.otpauth_uri}
                         className="inline-block text-xs text-indigo-400 hover:text-indigo-300 underline-offset-2 hover:underline"
                       >
-                        Open in your authenticator app
+                        {t('login.openAuthenticator')}
                       </a>
                     </div>
                   ) : null}
@@ -320,7 +321,7 @@ async function landingRoute(requested: string): Promise<string> {
                   {recoveryCodes ? (
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 space-y-2">
                       <p className="text-xs font-medium text-amber-300">
-                        Save these recovery codes. They are shown once.
+                        {t('login.saveRecovery')}
                       </p>
                       <ul className="grid grid-cols-2 gap-1 font-mono text-[11px] text-zinc-300">
                         {recoveryCodes.map((rc) => (
@@ -332,7 +333,7 @@ async function landingRoute(requested: string): Promise<string> {
 
                   <label className="block">
                     <span className="block text-xs uppercase tracking-wider text-zinc-500 mb-2">
-                      Verification code
+                      {t('login.verificationCode')}
                     </span>
                     <input
                       type="text"
@@ -361,7 +362,7 @@ async function landingRoute(requested: string): Promise<string> {
                       onClick={async () => router.replace(await landingRoute(next))}
                       className="w-full bg-indigo-500 hover:bg-indigo-400 text-white font-medium rounded-xl py-3 px-4 transition"
                     >
-                      I have saved my recovery codes — continue
+                      {t('login.recoveryContinue')}
                     </button>
                   ) : (
                     <button
@@ -369,7 +370,11 @@ async function landingRoute(requested: string): Promise<string> {
                       disabled={phase === 'pending' || !code}
                       className="w-full bg-indigo-500 hover:bg-indigo-400 active:bg-indigo-600 text-white font-medium rounded-xl py-3 px-4 transition disabled:bg-zinc-800 disabled:text-zinc-500"
                     >
-                      {phase === 'pending' ? 'Verifying…' : enrolment ? 'Confirm' : 'Verify'}
+                      {phase === 'pending'
+                        ? t('login.verifying')
+                        : enrolment
+                          ? t('login.confirm')
+                          : t('login.verify')}
                     </button>
                   )}
                 </>
@@ -396,7 +401,7 @@ async function landingRoute(requested: string): Promise<string> {
                 }}
                 className="w-full text-xs text-zinc-500 hover:text-zinc-300 underline-offset-2 hover:underline"
               >
-                Start over
+                {t('login.startOver')}
               </button>
             </form>
           ) : (
@@ -412,12 +417,12 @@ async function landingRoute(requested: string): Promise<string> {
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 12.75v6.75a2.25 2.25 0 002.25 2.25z" />
                 </svg>
-                {sso.login_label || 'Continue with SSO'}
+                {sso.login_label || t('login.continueSso')}
               </a>
               {sso.local_login_enabled ? (
                 <div className="my-4 flex items-center gap-3 text-[11px] uppercase tracking-widest text-zinc-600">
                   <span className="h-px flex-1 bg-zinc-800" />
-                  or
+                  {t('login.or')}
                   <span className="h-px flex-1 bg-zinc-800" />
                 </div>
               ) : null}
@@ -427,7 +432,7 @@ async function landingRoute(requested: string): Promise<string> {
           <form onSubmit={submit} className="space-y-4" noValidate>
             <label className="block">
               <span className="block text-xs uppercase tracking-wider text-zinc-500 mb-2">
-                Email
+                {t('login.email')}
               </span>
               <input
                 type="email"
@@ -435,7 +440,7 @@ async function landingRoute(requested: string): Promise<string> {
                 inputMode="email"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder="you@company.com"
+                placeholder={t('login.emailPlaceholder')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={phase === 'pending'}
@@ -446,7 +451,7 @@ async function landingRoute(requested: string): Promise<string> {
 
             <label className="block">
               <span className="block text-xs uppercase tracking-wider text-zinc-500 mb-2">
-                Password
+                {t('login.password')}
               </span>
               <input
                 type="password"
@@ -486,10 +491,10 @@ async function landingRoute(requested: string): Promise<string> {
                       d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
                     />
                   </svg>
-                  <span>Signing in…</span>
+                  <span>{t('login.signingIn')}</span>
                 </>
               ) : (
-                <span>Sign in</span>
+                <span>{t('login.signIn')}</span>
               )}
             </button>
 
@@ -508,21 +513,21 @@ async function landingRoute(requested: string): Promise<string> {
           {/* Footer hints */}
           <div className="mt-8 space-y-3 text-center">
             <p className="text-xs text-zinc-500">
-              On a phone?{' '}
+              {t('login.phoneHint')}{' '}
               <Link
                 href="/responder/login"
                 className="text-indigo-400 hover:text-indigo-300 underline-offset-2 hover:underline"
               >
-                Use the responder PWA
+                {t('login.responderLink')}
               </Link>{' '}
-              with passkeys.
+              {t('login.passkeysHint')}
             </p>
             <p className="text-[11px] text-zinc-600">
               <Link
                 href="/"
                 className="hover:text-zinc-400 underline-offset-2 hover:underline"
               >
-                ← Back to home
+                {t('login.backHome')}
               </Link>
             </p>
           </div>
@@ -531,7 +536,7 @@ async function landingRoute(requested: string): Promise<string> {
 
       <div className="px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 text-center">
         <p className="text-[10px] text-zinc-700 uppercase tracking-widest">
-          AiSOC · AGPL-3.0-licensed · Open-source AI SOC
+          {t('login.footer')}
         </p>
       </div>
     </div>

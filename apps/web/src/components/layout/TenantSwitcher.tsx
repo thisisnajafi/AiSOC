@@ -176,11 +176,11 @@ export function TenantSwitcher({ className }: TenantSwitcherProps) {
           ref={menuRef}
           role="dialog"
           aria-label="Switch tenant"
-          className="absolute right-0 z-30 mt-1.5 w-72 overflow-hidden rounded-md border border-surface-border bg-surface-raised shadow-lg ring-1 ring-black/5"
+          className="absolute inset-inline-end-0 z-30 mt-1.5 w-72 overflow-hidden rounded-md border border-surface-border bg-surface-raised shadow-lg ring-1 ring-black/5"
         >
           <div className="border-b border-surface-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-fg-subtle">
             Switch tenant
-            <span className="ml-2 text-fg-muted normal-case">
+            <span className="ms-2 text-fg-muted normal-case">
               · {available.length} available
             </span>
           </div>
@@ -220,7 +220,7 @@ export function TenantSwitcher({ className }: TenantSwitcherProps) {
                       if (!isActive) setTenant(t.id);
                     }}
                     className={clsx(
-                      'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors',
+                      'flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition-colors',
                       isActive
                         ? 'cursor-default bg-surface-hover text-fg-primary'
                         : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary',

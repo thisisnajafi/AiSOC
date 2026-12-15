@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { clsx } from 'clsx';
 import { EmptyState, EmptyStateIcons } from '@/components/ui/EmptyState';
 import { canUseDemoData } from '@/lib/demoFallback';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 type RiskLevel = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AssetType = 'domain' | 'ip' | 'cert' | 'subdomain' | 'service';
@@ -93,13 +94,14 @@ const SUMMARY = {
  * because an operator cannot tell it apart from a real inventory.
  */
 function NotYetWired({ title, description }: { title: string; description: string }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-gray-100">{title}</h1>
       </div>
       <div className="rounded-lg border border-gray-800 bg-gray-950/40 p-8 text-center">
-        <p className="text-sm font-medium text-gray-300">Not available yet</p>
+        <p className="text-sm font-medium text-gray-300">{t('easm.notAvailable')}</p>
         <p className="mx-auto mt-2 max-w-lg text-sm text-gray-500">{description}</p>
       </div>
     </div>
@@ -107,6 +109,7 @@ function NotYetWired({ title, description }: { title: string; description: strin
 }
 
 export function EASMView() {
+  const { t } = useLocale();
   const [assetFilter, setAssetFilter] = useState<Asset['status'] | 'all'>('all');
 
   // No discovery backend exists for this surface yet, so everything below is
@@ -117,8 +120,8 @@ export function EASMView() {
   if (!canUseDemoData()) {
     return (
       <NotYetWired
-        title="External Attack Surface Management"
-        description="External asset discovery is not wired to a live scanner in this build, so there is nothing to show for your tenant."
+        title={t('easm.title')}
+        description={t('easm.notWiredDesc')}
       />
     );
   }
@@ -127,23 +130,35 @@ export function EASMView() {
     ? MOCK_ASSETS
     : MOCK_ASSETS.filter((a) => a.status === assetFilter);
 
+  const filterLabel: Record<'all' | Asset['status'], string> = {
+    all: t('easm.filterAll'),
+    healthy: t('easm.filterHealthy'),
+    warning: t('easm.filterWarning'),
+    critical: t('easm.filterCritical'),
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold text-gray-100">External Attack Surface Management</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Monitor external assets, exposed services, and certificate health</p>
+        <h1 className="text-xl font-semibold text-gray-100">{t('easm.title')}</h1>
+        <p className="text-sm text-gray-500 mt-0.5">{t('easm.subtitle')}</p>
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-4 gap-3">
         {[
-          { label: 'Total Assets', value: SUMMARY.totalAssets, color: 'text-blue-400' },
-          { label: 'Exposed Services', value: SUMMARY.exposedServices, color: 'text-amber-400' },
-          { label: 'Certificate Issues', value: SUMMARY.certIssues, color: 'text-red-400' },
-          { label: 'Risk Score', value: `${SUMMARY.riskScore}/100`, color: SUMMARY.riskScore >= 70 ? 'text-amber-400' : 'text-green-400' },
+          { key: 'total', label: t('easm.totalAssets'), value: SUMMARY.totalAssets, color: 'text-blue-400' },
+          { key: 'exposed', label: t('easm.exposedServices'), value: SUMMARY.exposedServices, color: 'text-amber-400' },
+          { key: 'certs', label: t('easm.certIssues'), value: SUMMARY.certIssues, color: 'text-red-400' },
+          {
+            key: 'risk',
+            label: t('easm.riskScore'),
+            value: `${SUMMARY.riskScore}/100`,
+            color: SUMMARY.riskScore >= 70 ? 'text-amber-400' : 'text-green-400',
+          },
         ].map((card) => (
-          <div key={card.label} className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
+          <div key={card.key} className="bg-gray-900/60 border border-gray-800/60 rounded-xl p-4">
             <p className={clsx('text-2xl font-bold', card.color)}>{card.value}</p>
             <p className="text-xs text-gray-500 mt-0.5">{card.label}</p>
           </div>
@@ -154,8 +169,10 @@ export function EASMView() {
       <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800/60 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-gray-200">Asset Discovery</h2>
-            <p className="text-xs text-gray-500 mt-0.5">{filteredAssets.length} assets found</p>
+            <h2 className="text-sm font-semibold text-gray-200">{t('easm.assetDiscovery')}</h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {t('easm.assetsFound', { n: String(filteredAssets.length) })}
+            </p>
           </div>
           <div className="flex gap-2">
             {(['all', 'healthy', 'warning', 'critical'] as const).map((f) => (
@@ -169,7 +186,7 @@ export function EASMView() {
                     : 'text-gray-400 border-gray-800 hover:border-gray-700'
                 )}
               >
-                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                {filterLabel[f]}
               </button>
             ))}
           </div>
@@ -178,11 +195,11 @@ export function EASMView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-800/40">
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Asset</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Type</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Status</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Risk</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Last Seen</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colAsset')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colType')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colStatus')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colRisk')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colLastSeen')}</th>
               </tr>
             </thead>
             <tbody>
@@ -191,15 +208,15 @@ export function EASMView() {
                   <td colSpan={5} className="py-0">
                     <EmptyState
                       icon={EmptyStateIcons.shield}
-                      title="No assets match this filter"
-                      description="Try selecting a different status filter or view all assets."
+                      title={t('easm.noAssetsTitle')}
+                      description={t('easm.noAssetsHint')}
                       action={
                         <button
                           type="button"
                           onClick={() => setAssetFilter('all')}
                           className="rounded-lg bg-gray-800 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
                         >
-                          Show all assets
+                          {t('easm.showAllAssets')}
                         </button>
                       }
                     />
@@ -234,18 +251,18 @@ export function EASMView() {
       {/* Certificate Monitor */}
       <div className="bg-gray-900/60 border border-gray-800/60 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-800/60">
-          <h2 className="text-sm font-semibold text-gray-200">Certificate Monitor</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Track TLS certificate health and expiry dates</p>
+          <h2 className="text-sm font-semibold text-gray-200">{t('easm.certMonitor')}</h2>
+          <p className="text-xs text-gray-500 mt-0.5">{t('easm.certMonitorHint')}</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-800/40">
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Domain</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Issuer</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Expiry Date</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Days Remaining</th>
-                <th className="text-left text-xs font-medium text-gray-500 px-5 py-3">Status</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colDomain')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colIssuer')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colExpiry')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colDaysRemaining')}</th>
+                <th className="text-start text-xs font-medium text-gray-500 px-5 py-3">{t('easm.colStatus')}</th>
               </tr>
             </thead>
             <tbody>

@@ -34,6 +34,7 @@ import {
   type AccessReviewFinding,
   type AccessReviewSummary,
 } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const PROVIDERS = ['aws', 'azure', 'gcp', 'gws', 'github', 'okta'] as const;
 
@@ -46,6 +47,7 @@ const SEVERITY_STYLES: Record<string, string> = {
 };
 
 export function AccessReviewView() {
+  const { t } = useLocale();
   const [summary, setSummary] = useState<AccessReviewSummary | null>(null);
   const [findings, setFindings] = useState<AccessReviewFinding[]>([]);
   const [provider, setProvider] = useState<string>('');
@@ -71,13 +73,13 @@ export function AccessReviewView() {
       setFindings([]);
       setError(
         err instanceof Error
-          ? `The access review could not be loaded: ${err.message}. This is a read failure, not an empty review.`
-          : 'The access review could not be loaded. This is a read failure, not an empty review.',
+          ? t('accessReview.loadFailed', { message: err.message })
+          : t('accessReview.loadFailedGeneric'),
       );
     } finally {
       setLoading(false);
     }
-  }, [provider]);
+  }, [provider, t]);
 
   useEffect(() => {
     void load();
@@ -92,8 +94,8 @@ export function AccessReviewView() {
     } catch (err) {
       setError(
         err instanceof Error
-          ? `The review could not be run: ${err.message}`
-          : 'The review could not be run.',
+          ? t('accessReview.runFailed', { message: err.message })
+          : t('accessReview.runFailedGeneric'),
       );
     } finally {
       setRunning(false);
@@ -102,7 +104,10 @@ export function AccessReviewView() {
 
   const acknowledge = async (finding: AccessReviewFinding) => {
     const note = window.prompt(
-      `Acknowledge "${finding.title}" for ${finding.principal_id}. Why is this acceptable?`,
+      t('accessReview.ackPrompt', {
+        title: finding.title,
+        principal: finding.principal_id,
+      }),
       '',
     );
     if (note === null) return;
@@ -111,7 +116,9 @@ export function AccessReviewView() {
       await load();
     } catch (err) {
       setError(
-        err instanceof Error ? `The acknowledgement failed: ${err.message}` : 'The acknowledgement failed.',
+        err instanceof Error
+          ? t('accessReview.ackFailed', { message: err.message })
+          : t('accessReview.ackFailedGeneric'),
       );
     }
   };
@@ -119,17 +126,13 @@ export function AccessReviewView() {
   return (
     <div className="space-y-6 p-6">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Access review</h1>
-        <p className="max-w-3xl text-sm text-slate-400">
-          What each principal was granted, through which object, and whether it was used.
-          This page is read-only: every finding names the object to change and nothing here
-          changes it for you.
-        </p>
+        <h1 className="text-2xl font-semibold">{t('accessReview.title')}</h1>
+        <p className="max-w-3xl text-sm text-slate-400">{t('accessReview.subtitle')}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-slate-400" htmlFor="access-review-provider">
-          Provider
+          {t('accessReview.provider')}
         </label>
         <select
           id="access-review-provider"
@@ -137,7 +140,7 @@ export function AccessReviewView() {
           value={provider}
           onChange={(event) => setProvider(event.target.value)}
         >
-          <option value="">All</option>
+          <option value="">{t('accessReview.all')}</option>
           {PROVIDERS.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -152,7 +155,9 @@ export function AccessReviewView() {
             onClick={() => void runFor(p)}
             className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500 disabled:opacity-50"
           >
-            {running ? 'Running…' : `Review ${p}`}
+            {running
+              ? t('accessReview.running')
+              : t('accessReview.reviewProvider', { provider: p })}
           </button>
         ))}
       </div>
@@ -163,18 +168,18 @@ export function AccessReviewView() {
         </div>
       ) : null}
 
-      {loading ? <p className="text-sm text-slate-400">Loading…</p> : null}
+      {loading ? <p className="text-sm text-slate-400">{t('accessReview.loading')}</p> : null}
 
       {!loading && !error && summary?.state === 'never_run' ? (
         <div className="rounded border border-slate-700 bg-slate-900/60 p-5">
-          <h2 className="text-base font-medium">Nothing has been reviewed yet</h2>
+          <h2 className="text-base font-medium">{t('accessReview.neverRunTitle')}</h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">{summary.note}</p>
         </div>
       ) : null}
 
       {!loading && !error && summary?.state === 'reviewed' ? (
         <section className="space-y-3">
-          <h2 className="text-base font-medium">Coverage</h2>
+          <h2 className="text-base font-medium">{t('accessReview.coverage')}</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {summary.providers.map((row) => (
               <article key={row.provider} className="rounded border border-slate-700 bg-slate-900/60 p-4">
@@ -183,27 +188,28 @@ export function AccessReviewView() {
                     {row.provider}
                   </h3>
                   <span className="text-xs text-slate-500">
-                    {row.last_run_at ? new Date(row.last_run_at).toLocaleString() : 'never'}
+                    {row.last_run_at
+                      ? new Date(row.last_run_at).toLocaleString()
+                      : t('accessReview.never')}
                   </span>
                 </div>
 
                 {row.run_state === 'nothing_reviewed' ? (
                   <p className="mt-3 text-sm text-amber-300">
-                    Nothing reviewed — no posture has been collected for this provider. This is
-                    not a clean bill of health.
+                    {t('accessReview.nothingReviewed')}
                   </p>
                 ) : (
                   <dl className="mt-3 space-y-1 text-sm text-slate-400">
                     <div className="flex justify-between">
-                      <dt>Principals reviewed</dt>
+                      <dt>{t('accessReview.principalsReviewed')}</dt>
                       <dd className="text-slate-200">{row.reviewed_principals}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt>Open findings</dt>
+                      <dt>{t('accessReview.openFindings')}</dt>
                       <dd className="text-slate-200">{row.finding_count}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt>Usage measured for</dt>
+                      <dt>{t('accessReview.usageMeasured')}</dt>
                       <dd className="text-slate-200">
                         {row.usage_measured_for} / {row.reviewed_principals}
                       </dd>
@@ -215,7 +221,7 @@ export function AccessReviewView() {
 
                 {row.run_state === 'no_findings' ? (
                   <p className="mt-3 text-sm text-emerald-300">
-                    Reviewed, nothing found.
+                    {t('accessReview.noFindingsBadge')}
                   </p>
                 ) : null}
               </article>
@@ -227,14 +233,13 @@ export function AccessReviewView() {
       {!loading && !error && summary?.state === 'reviewed' ? (
         <section className="space-y-3">
           <h2 className="text-base font-medium">
-            Findings{findings.length ? ` (${findings.length})` : ''}
+            {findings.length
+              ? t('accessReview.findingsCount', { count: findings.length })
+              : t('accessReview.findings')}
           </h2>
 
           {findings.length === 0 ? (
-            <p className="text-sm text-slate-400">
-              No open findings for the selected provider. Check the coverage cards above for
-              whether that is because nothing was wrong or because nothing could be reviewed.
-            </p>
+            <p className="text-sm text-slate-400">{t('accessReview.noOpenFindings')}</p>
           ) : (
             <ul className="space-y-3">
               {findings.map((finding) => (
@@ -261,13 +266,13 @@ export function AccessReviewView() {
 
                   <div className="rounded bg-slate-950/60 p-3 text-sm">
                     <p className="text-slate-400">
-                      <span className="text-slate-500">Change: </span>
+                      <span className="text-slate-500">{t('accessReview.change')} </span>
                       {finding.object_hint}
                     </p>
                     <p className="mt-1 text-slate-300">{finding.recommendation}</p>
                     {finding.best_fit_role ? (
                       <p className="mt-1 text-slate-300">
-                        <span className="text-slate-500">Smallest role covering what was used: </span>
+                        <span className="text-slate-500">{t('accessReview.bestFitRole')} </span>
                         <code>{finding.best_fit_role}</code>
                       </p>
                     ) : null}
@@ -275,8 +280,7 @@ export function AccessReviewView() {
 
                   {!finding.usage_measured ? (
                     <p className="text-xs text-amber-300/90">
-                      Usage was not measured for this principal, so this finding was computed from
-                      the grant alone.
+                      {t('accessReview.usageNotMeasured')}
                     </p>
                   ) : null}
 
@@ -285,7 +289,7 @@ export function AccessReviewView() {
                     onClick={() => void acknowledge(finding)}
                     className="rounded border border-slate-700 px-3 py-1 text-xs text-slate-300 hover:border-slate-500"
                   >
-                    Acknowledge
+                    {t('accessReview.acknowledge')}
                   </button>
                 </li>
               ))}

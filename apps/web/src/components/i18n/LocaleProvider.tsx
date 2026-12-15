@@ -12,9 +12,11 @@ import {
 import { authApi } from '@/lib/api';
 import {
   BASE_LOCALE,
+  DEFAULT_LOCALE,
   LOCALE_STORAGE_KEY,
   direction,
   isLocaleCode,
+  mirrorEdgeArrows,
   translate,
   type LocaleCode,
 } from '@/lib/i18n';
@@ -53,14 +55,17 @@ type LocaleContextValue = {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 function readStoredLocale(): LocaleCode {
-  if (typeof window === 'undefined') return BASE_LOCALE;
+  // No stored choice → product default (`fa`), matching the bootstrap
+  // script and the server-rendered `<html lang="fa-IR" dir="rtl">`.
+  // `BASE_LOCALE` (`en`) is the catalogue source of truth, not first paint.
+  if (typeof window === 'undefined') return DEFAULT_LOCALE;
   try {
     const value = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (value && isLocaleCode(value)) return value;
   } catch {
     // localStorage throws in iOS private browsing; fall back silently.
   }
-  return BASE_LOCALE;
+  return DEFAULT_LOCALE;
 }
 
 /**
@@ -83,7 +88,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   // Same default as the bootstrap script and the server-rendered `<html>`,
   // so the first client render cannot disagree with the markup. The effect
   // below corrects it from storage on mount.
-  const [locale, setLocaleState] = useState<LocaleCode>(BASE_LOCALE);
+  const [locale, setLocaleState] = useState<LocaleCode>(DEFAULT_LOCALE);
 
   useEffect(() => {
     const stored = readStoredLocale();
@@ -122,7 +127,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const t = useCallback(
-    (key: string, values?: Record<string, string | number>) => translate(locale, key, values),
+    (key: string, values?: Record<string, string | number>) => {
+      const raw = translate(locale, key, values);
+      return direction(locale) === 'rtl' ? mirrorEdgeArrows(raw) : raw;
+    },
     [locale],
   );
 

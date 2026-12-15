@@ -15,6 +15,29 @@ import {
 } from '@/components/connectors/AddConnectorModal';
 import { connectorsApi, type ConnectorCatalogEntry } from '@/lib/api';
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
+import { DirArrow } from '@/components/i18n/DirArrow';
+
+function categoryLabel(cat: string, t: (key: string) => string): string {
+  switch (cat) {
+    case 'edr':
+      return t('connectorWizard.catEdr');
+    case 'siem':
+      return t('connectorWizard.catSiem');
+    case 'cloud':
+      return t('connectorWizard.catCloud');
+    case 'iam':
+      return t('connectorWizard.catIam');
+    case 'saas':
+      return t('connectorWizard.catSaas');
+    case 'vcs':
+      return t('connectorWizard.catVcs');
+    case 'network':
+      return t('connectorWizard.catNetwork');
+    default:
+      return CATEGORY_LABEL[cat] ?? cat;
+  }
+}
 
 /**
  * Dedicated /onboarding surface for first-time tenants.
@@ -37,6 +60,7 @@ import { clsx } from 'clsx';
  * showing the same big picker again would be misleading.
  */
 export function OnboardingView() {
+  const { t } = useLocale();
   // Catalog drives the hero pills and curated row. Re-using the same SWR
   // key as the modal lets a single network round-trip serve both surfaces.
   // `connectorsApi.catalog()` returns a `{ connectors: [...] }` envelope, so
@@ -105,15 +129,15 @@ export function OnboardingView() {
     if (success === '1') {
       toast.success(
         connectorType
-          ? `Connected ${connectorType}. Watching for live events…`
-          : 'Connector OAuth complete.',
+          ? t('onboarding.oauthConnected', { type: connectorType })
+          : t('onboarding.oauthComplete'),
       );
       void mutateExisting();
     } else if (errorCode) {
       toast.error(
         errorMessage
-          ? `OAuth failed: ${errorMessage}`
-          : `OAuth failed (${errorCode}). Check the connector logs.`,
+          ? t('onboarding.oauthFailed', { message: errorMessage })
+          : t('onboarding.oauthFailedCode', { code: errorCode }),
         { duration: 8000 },
       );
     }
@@ -175,26 +199,20 @@ export function OnboardingView() {
         className="mb-10"
       >
         <p className="text-xs uppercase tracking-wider text-blue-400/80 mb-2">
-          Getting started
+          {t('onboarding.eyebrow')}
         </p>
-        <h1 className="text-3xl font-semibold text-gray-100 mb-3">
-          Connect your first security tool
-        </h1>
-        <p className="text-gray-400 max-w-2xl leading-relaxed">
-          AiSOC pulls signals from the tools you already run and stitches them into a single
-          investigation timeline. Most teams start with their endpoint or identity provider —
-          you can wire up the rest later.
-        </p>
+        <h1 className="text-3xl font-semibold text-gray-100 mb-3">{t('onboarding.title')}</h1>
+        <p className="text-gray-400 max-w-2xl leading-relaxed">{t('onboarding.subtitle')}</p>
 
         {/* Snapshot row — gives the operator a sense of progress without
             looking like a real dashboard. We only show it once we have a
             catalog so it never flickers in with zeros. */}
         {totalConnectorTypes > 0 && (
           <div className="mt-6 grid grid-cols-3 gap-3 max-w-xl">
-            <Stat label="Available" value={totalConnectorTypes} />
-            <Stat label="Connected" value={connectedCount} />
+            <Stat label={t('onboarding.available')} value={totalConnectorTypes} />
+            <Stat label={t('onboarding.connected')} value={connectedCount} />
             <Stat
-              label="Sending data"
+              label={t('onboarding.sendingData')}
               value={healthyCount}
               tone={healthyCount > 0 ? 'good' : 'neutral'}
             />
@@ -213,18 +231,19 @@ export function OnboardingView() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-medium text-green-200 mb-1">
-                You&rsquo;re live — events are flowing
+                {t('onboarding.liveTitle')}
               </h2>
               <p className="text-sm text-green-200/70">
-                {healthyCount} connector{healthyCount === 1 ? '' : 's'} sending data. Detections,
-                cases, and the assistant are all reading from your live signal now.
+                {healthyCount === 1
+                  ? t('onboarding.liveBodyOne', { n: String(healthyCount) })
+                  : t('onboarding.liveBodyMany', { n: String(healthyCount) })}
               </p>
             </div>
             <Link
               href="/cases"
               className="shrink-0 text-sm bg-green-600/90 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition-colors"
             >
-              Open cases →
+              {t('onboarding.openCases')}
             </Link>
           </div>
         </motion.div>
@@ -233,8 +252,7 @@ export function OnboardingView() {
       {/* Catalog error */}
       {catalogError && (
         <div className="mb-8 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-          Failed to load connector catalog. Refresh the page to try again — your existing
-          connectors are unaffected.
+          {t('onboarding.catalogFailed')}
         </div>
       )}
 
@@ -243,14 +261,14 @@ export function OnboardingView() {
         <section className="mb-10">
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-sm font-medium text-gray-300 uppercase tracking-wider">
-              Most teams pick
+              {t('onboarding.mostTeamsPick')}
             </h2>
             <button
               type="button"
               onClick={() => openPicker()}
               className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
             >
-              Browse all {totalConnectorTypes} connectors →
+              {t('onboarding.browseAll', { n: String(totalConnectorTypes) })}
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -259,9 +277,7 @@ export function OnboardingView() {
                 key={entry.connector_id}
                 entry={entry}
                 onClick={() => openPicker(entry.connector_id)}
-                        connected={
-                          (existing ?? []).some((c) => c.type === entry.connector_id)
-                        }
+                connected={(existing ?? []).some((c) => c.type === entry.connector_id)}
               />
             ))}
           </div>
@@ -272,7 +288,7 @@ export function OnboardingView() {
       {totalConnectorTypes > 0 && (
         <section className="mb-12">
           <h2 className="text-sm font-medium text-gray-300 uppercase tracking-wider mb-3">
-            Or browse by category
+            {t('onboarding.browseByCategory')}
           </h2>
           <div className="flex flex-wrap gap-2">
             {CATEGORY_ORDER.filter((c) => (categoryCounts[c] ?? 0) > 0).map((c) => (
@@ -286,8 +302,8 @@ export function OnboardingView() {
                   activeCategory === c && 'border-blue-500/60 bg-blue-500/10',
                 )}
               >
-                {CATEGORY_LABEL[c] ?? c}
-                <span className="ml-2 text-xs text-gray-500">{categoryCounts[c]}</span>
+                {categoryLabel(c, t)}
+                <span className="ms-2 text-xs text-gray-500">{categoryCounts[c]}</span>
               </button>
             ))}
           </div>
@@ -302,16 +318,16 @@ export function OnboardingView() {
        * (/detection) — earlier copy here said /detections and 404'd. */}
       <section className="mt-12 grid sm:grid-cols-2 gap-4">
         <NextStepCard
-          title="Bring your own data"
-          body="No connector for your tool? Push raw events into AiSOC over a tenant-scoped HTTPS endpoint."
+          title={t('onboarding.nextByoTitle')}
+          body={t('onboarding.nextByoBody')}
           href="https://beenuar.github.io/AiSOC/docs/operations/credentials/"
-          cta="Push-ingest docs"
+          cta={t('onboarding.nextByoCta')}
         />
         <NextStepCard
-          title="Run a detection"
-          body="Already connected? Validate the pipeline end-to-end with a synthetic detection."
+          title={t('onboarding.nextDetectionTitle')}
+          body={t('onboarding.nextDetectionBody')}
           href="/detection"
-          cta="Open detections"
+          cta={t('onboarding.nextDetectionCta')}
         />
       </section>
 
@@ -375,6 +391,7 @@ function PopularTile({
   onClick: () => void;
   connected: boolean;
 }) {
+  const { t } = useLocale();
   // Surface "OAuth one-click" on the tile so the operator knows which curated
   // picks won't ask them to paste static credentials before they get in.
   // Mirrors the same emerald palette used inside the modal's picker step so
@@ -386,7 +403,7 @@ function PopularTile({
     <button
       type="button"
       onClick={onClick}
-      className="group relative text-left rounded-xl border border-gray-800 bg-gray-900/60 hover:bg-gray-900 hover:border-blue-500/40 px-4 py-4 transition-colors"
+      className="group relative text-start rounded-xl border border-gray-800 bg-gray-900/60 hover:bg-gray-900 hover:border-blue-500/40 px-4 py-4 transition-colors"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -394,22 +411,22 @@ function PopularTile({
             {entry.connector_name}
           </div>
           <div className="text-xs text-gray-500 mt-0.5 capitalize">
-            {CATEGORY_LABEL[entry.category] ?? entry.category}
+            {categoryLabel(entry.category, t)}
           </div>
         </div>
         {connected ? (
           <span
             className="shrink-0 inline-flex items-center text-[10px] uppercase tracking-wider text-green-300 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded"
-            title="You already have an instance of this connector"
+            title={t('onboarding.connectedTitle')}
           >
-            Connected
+            {t('onboarding.connectedBadge')}
           </span>
         ) : supportsHostedOAuth ? (
           <span
             className="shrink-0 inline-flex items-center text-[10px] uppercase tracking-wider text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded"
-            title="Click-and-connect via OAuth — no API tokens to paste"
+            title={t('onboarding.oauthTitle')}
           >
-            OAuth one-click
+            {t('onboarding.oauthBadge')}
           </span>
         ) : null}
       </div>
@@ -441,7 +458,9 @@ function NextStepCard({
     <>
       <div className="text-sm font-medium text-gray-100 mb-1">{title}</div>
       <p className="text-sm text-gray-500 mb-3 leading-relaxed">{body}</p>
-      <span className="text-xs text-blue-400 group-hover:text-blue-300">{cta} →</span>
+      <span className="text-xs text-blue-400 group-hover:text-blue-300">
+        {cta} <DirArrow way="forward" />
+      </span>
     </>
   );
   if (isExternal) {

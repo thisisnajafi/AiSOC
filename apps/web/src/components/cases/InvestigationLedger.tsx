@@ -42,55 +42,41 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReplayControls } from '@/components/cases/replay/ReplayControls';
 import { useReplayController } from '@/components/cases/replay/useReplayController';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Style maps ───────────────────────────────────────────────────────────────
 
-/** Map ledger `kind` enum → short text label for the timeline glyph. */
-const KIND_ICON: Record<string, string> = {
-  recon: 'rec',
-  forensic: 'frn',
-  responder: 'rsp',
-  reporter: 'rpt',
-  report: 'rpt',
-  llm_prompt: 'in',
-  llm_response: 'out',
-  tool_call: 'tool',
-  evidence_cited: 'evd',
-  decision_reason: 'why',
-  error: 'err',
-  completed: 'done',
-};
-
-/** Map ledger `kind` enum → tailwind colour family for chip styling. */
+/** Map ledger `kind` enum → chip colours that stay readable in light and dark. */
 const KIND_TONE: Record<string, string> = {
-  recon: 'bg-blue-500/10 text-blue-300 ring-blue-500/30',
-  forensic: 'bg-purple-500/10 text-purple-300 ring-purple-500/30',
-  responder: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
-  reporter: 'bg-indigo-500/10 text-indigo-300 ring-indigo-500/30',
-  report: 'bg-indigo-500/10 text-indigo-300 ring-indigo-500/30',
-  llm_prompt: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
-  llm_response: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
-  tool_call: 'bg-cyan-500/10 text-cyan-300 ring-cyan-500/30',
-  evidence_cited: 'bg-fuchsia-500/10 text-fuchsia-300 ring-fuchsia-500/30',
-  decision_reason: 'bg-yellow-500/10 text-yellow-300 ring-yellow-500/30',
-  error: 'bg-red-500/10 text-red-300 ring-red-500/30',
-  completed: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30',
+  recon: 'bg-blue-500/15 text-blue-800 ring-blue-600/25 [[data-theme=dark]_&]:text-blue-200',
+  forensic: 'bg-purple-500/15 text-purple-800 ring-purple-600/25 [[data-theme=dark]_&]:text-purple-200',
+  responder: 'bg-amber-500/15 text-amber-900 ring-amber-600/25 [[data-theme=dark]_&]:text-amber-200',
+  reporter: 'bg-indigo-500/15 text-indigo-800 ring-indigo-600/25 [[data-theme=dark]_&]:text-indigo-200',
+  report: 'bg-indigo-500/15 text-indigo-800 ring-indigo-600/25 [[data-theme=dark]_&]:text-indigo-200',
+  llm_prompt: 'bg-emerald-500/15 text-emerald-800 ring-emerald-600/25 [[data-theme=dark]_&]:text-emerald-200',
+  llm_response: 'bg-teal-500/15 text-teal-800 ring-teal-600/25 [[data-theme=dark]_&]:text-teal-200',
+  tool_call: 'bg-cyan-500/15 text-cyan-800 ring-cyan-600/25 [[data-theme=dark]_&]:text-cyan-200',
+  evidence_cited: 'bg-fuchsia-500/15 text-fuchsia-800 ring-fuchsia-600/25 [[data-theme=dark]_&]:text-fuchsia-200',
+  decision_reason: 'bg-amber-500/15 text-amber-900 ring-amber-600/25 [[data-theme=dark]_&]:text-amber-200',
+  error: 'bg-red-500/15 text-red-800 ring-red-600/25 [[data-theme=dark]_&]:text-red-200',
+  completed: 'bg-emerald-500/15 text-emerald-800 ring-emerald-600/25 [[data-theme=dark]_&]:text-emerald-200',
 };
 
-/** Friendly label for the kind chip. */
-function kindLabel(kind: string): string {
-  return kind.replace(/_/g, ' ');
+function localizedKindLabel(
+  kind: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  const normalized = kind.toLowerCase();
+  const path = `ledger.kind.${normalized}`;
+  const label = t(`ledger.kind.${normalized}`);
+  return label === path ? kind.replace(/_/g, ' ') : label;
 }
 
 function chipClass(kind: string): string {
   return (
     KIND_TONE[kind.toLowerCase()] ??
-    'bg-slate-500/10 text-slate-300 ring-slate-500/30'
+    'bg-surface-hover text-fg-secondary ring-surface-border'
   );
-}
-
-function kindIcon(kind: string): string {
-  return KIND_ICON[kind.toLowerCase()] ?? '•';
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -109,6 +95,8 @@ export function InvestigationLedger({
   activeRunId,
   onSelectRun,
 }: InvestigationLedgerProps) {
+  const { t } = useLocale();
+
   // ─── Run list ─────────────────────────────────────────────────────────────
   const {
     data: runs,
@@ -276,12 +264,12 @@ export function InvestigationLedger({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success('Ledger exported — verifiable JSON');
+      toast.success(t('ledger.exportedToast'));
     } catch (err) {
       toast.error(
         err instanceof Error
-          ? `Export failed: ${err.message}`
-          : 'Export failed',
+          ? t('ledger.exportFailed', { message: err.message })
+          : t('ledger.exportFailedGeneric'),
       );
     }
   };
@@ -302,8 +290,8 @@ export function InvestigationLedger({
   if (runsError || !runs) {
     return (
       <EmptyState
-        title="Ledger unavailable"
-        description="The investigation ledger API isn't reachable. Make sure the API service is running."
+        title={t('ledger.unavailableTitle')}
+        description={t('ledger.unavailableHint')}
       />
     );
   }
@@ -311,8 +299,8 @@ export function InvestigationLedger({
   if (runs.length === 0) {
     return (
       <EmptyState
-        title="No investigations recorded yet"
-        description="Click ‘Investigate with AI’ in the header to launch the agent. Every prompt, tool call, and decision will be logged here for replay and audit."
+        title={t('ledger.noRunsTitle')}
+        description={t('ledger.noRunsHint')}
       />
     );
   }
@@ -322,7 +310,7 @@ export function InvestigationLedger({
       {/* Toolbar: run picker + filters + export */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-3 py-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Run
+          {t('ledger.runLabel')}
         </span>
         <select
           value={resolvedRunId ?? ''}
@@ -331,25 +319,28 @@ export function InvestigationLedger({
         >
           {runs.map((r) => (
             <option key={r.id} value={r.id} suppressHydrationWarning>
-              {format(new Date(r.started_at), 'MMM d HH:mm')} · {r.status}
+              {format(new Date(r.started_at), 'MMM d HH:mm')} ·{' '}
+              {localizeRunStatus(r.status, t)}
               {r.model_used ? ` · ${r.model_used}` : ''}
             </option>
           ))}
         </select>
-        {activeRun && <RunStatusBadge run={activeRun} />}
-        <div className="ml-auto flex items-center gap-2">
+        {activeRun && <RunStatusBadge run={activeRun} t={t} />}
+        <div className="ms-auto flex items-center gap-2">
           {/* Kind filter */}
           {distinctKinds.length > 0 && (
             <select
               value={kindFilter ?? ''}
               onChange={(e) => setKindFilter(e.target.value || null)}
               className="rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1.5 text-xs text-slate-200 focus:border-emerald-500/40 focus:outline-none"
-              aria-label="Filter by event kind"
+              aria-label={t('ledger.filterKindAria')}
             >
-              <option value="">All kinds ({events?.length ?? 0})</option>
+              <option value="">
+                {t('ledger.allKinds', { count: events?.length ?? 0 })}
+              </option>
               {distinctKinds.map((k) => (
                 <option key={k} value={k}>
-                  {kindLabel(k)}
+                  {localizedKindLabel(k, t)}
                 </option>
               ))}
             </select>
@@ -360,9 +351,9 @@ export function InvestigationLedger({
               value={agentFilter ?? ''}
               onChange={(e) => setAgentFilter(e.target.value || null)}
               className="rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1.5 text-xs text-slate-200 focus:border-emerald-500/40 focus:outline-none"
-              aria-label="Filter by agent"
+              aria-label={t('ledger.filterAgentAria')}
             >
-              <option value="">All agents</option>
+              <option value="">{t('ledger.allAgents')}</option>
               {distinctAgents.map((a) => (
                 <option key={a} value={a}>
                   {a}
@@ -373,14 +364,14 @@ export function InvestigationLedger({
           <button
             onClick={() => void exportLedger()}
             className="rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-            title="Export signed JSON for auditor handoff"
+            title={t('ledger.exportTitle')}
           >
-            Export
+            {t('ledger.export')}
           </button>
           <button
             onClick={() => void refreshEvents()}
             className="rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600"
-            title="Refresh"
+            title={t('ledger.refreshTitle')}
           >
             ↻
           </button>
@@ -388,13 +379,15 @@ export function InvestigationLedger({
       </div>
 
       {/* Run summary */}
-      {activeRun && <RunSummaryCard run={activeRun} eventCount={events?.length ?? 0} />}
+      {activeRun && (
+        <RunSummaryCard run={activeRun} eventCount={events?.length ?? 0} t={t} />
+      )}
 
       {/* Per-model cost breakdown — only renders once at least one row has
           flushed to `aisoc_run_costs`. Pre-cost-telemetry runs (and runs that
           never invoked an LLM) intentionally render nothing. */}
       {runDetail && runDetail.model_costs.length > 0 && (
-        <ModelCostsCard costs={runDetail.model_costs} />
+        <ModelCostsCard costs={runDetail.model_costs} t={t} />
       )}
 
       {/* Replay controls — only render once we actually have events to step
@@ -409,10 +402,13 @@ export function InvestigationLedger({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Panel
-            title="Decision timeline"
+            title={t('ledger.decisionTimeline')}
             actions={
-              <span className="text-[11px] text-slate-500">
-                {filteredEvents.length} of {events?.length ?? 0}
+              <span className="font-mono text-[11px] text-fg-subtle" dir="ltr">
+                {t('ledger.timelineFilter', {
+                  filtered: filteredEvents.length,
+                  total: events?.length ?? 0,
+                })}
               </span>
             }
           >
@@ -424,16 +420,14 @@ export function InvestigationLedger({
               </div>
             ) : eventsError ? (
               <p className="p-4 text-xs text-red-400">
-                Couldn&apos;t load events: {String(eventsError)}
+                {t('ledger.eventsLoadFailed', { error: String(eventsError) })}
               </p>
             ) : filteredEvents.length === 0 ? (
               <div className="p-3">
                 <EmptyState
-                  title={isLive ? 'Waiting for the agent…' : 'No events recorded'}
+                  title={isLive ? t('ledger.waitingTitle') : t('ledger.noEventsTitle')}
                   description={
-                    isLive
-                      ? 'The agent is still planning. Steps will stream in here as soon as it makes its first decision.'
-                      : 'This run has no events that match the active filters. Clear filters or pick a different run from the toolbar.'
+                    isLive ? t('ledger.waitingHint') : t('ledger.noEventsHint')
                   }
                   className="bg-transparent py-8"
                 />
@@ -441,7 +435,7 @@ export function InvestigationLedger({
             ) : (
               <ol
                 ref={timelineListRef}
-                className="max-h-[640px] space-y-1 overflow-y-auto p-1"
+                className="max-h-[640px] space-y-2 overflow-y-auto p-1"
               >
                 {filteredEvents.map((evt) => (
                   <TimelineRow
@@ -449,12 +443,13 @@ export function InvestigationLedger({
                     event={evt}
                     selected={evt.seq === selectedSeq}
                     onClick={() => setSelectedSeq(evt.seq)}
+                    t={t}
                   />
                 ))}
                 {isLive && (
                   <li className="px-3 py-2 text-[11px] text-slate-500">
-                    <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                    Live — tailing for new events
+                    <span className="me-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    {t('ledger.liveTailing')}
                   </li>
                 )}
               </ol>
@@ -463,14 +458,14 @@ export function InvestigationLedger({
         </div>
         <div className="lg:col-span-7">
           {selectedSeq == null || !resolvedRunId ? (
-            <Panel title="Why this step?">
+            <Panel title={t('ledger.whyThisStep')}>
               <EmptyState
-                title="Select a step"
-                description="Click any decision in the timeline to see the literal prompt, response, evidence, and downstream effects."
+                title={t('ledger.selectStepTitle')}
+                description={t('ledger.selectStepHint')}
               />
             </Panel>
           ) : (
-            <ExplainPanel runId={resolvedRunId} step={selectedSeq} />
+            <ExplainPanel runId={resolvedRunId} step={selectedSeq} t={t} />
           )}
         </div>
       </div>
@@ -480,13 +475,29 @@ export function InvestigationLedger({
 
 // ─── Run summary ──────────────────────────────────────────────────────────────
 
-function RunStatusBadge({ run }: { run: LedgerRunSummary }) {
+function localizeRunStatus(
+  status: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (status === 'completed') return t('ledger.statusCompleted');
+  if (status === 'failed') return t('ledger.statusFailed');
+  if (status === 'running') return t('ledger.statusRunning');
+  return status;
+}
+
+function RunStatusBadge({
+  run,
+  t,
+}: {
+  run: LedgerRunSummary;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   const tone =
-    run.status === 'completed'
-      ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/30'
+      run.status === 'completed'
+      ? 'bg-emerald-500/15 text-emerald-800 ring-emerald-600/25 [[data-theme=dark]_&]:text-emerald-200'
       : run.status === 'failed'
-        ? 'bg-red-500/10 text-red-300 ring-red-500/30'
-        : 'bg-blue-500/10 text-blue-300 ring-blue-500/30';
+        ? 'bg-red-500/15 text-red-800 ring-red-600/25 [[data-theme=dark]_&]:text-red-200'
+        : 'bg-blue-500/15 text-blue-800 ring-blue-600/25 [[data-theme=dark]_&]:text-blue-200';
   return (
     <span
       className={clsx(
@@ -497,7 +508,7 @@ function RunStatusBadge({ run }: { run: LedgerRunSummary }) {
       {run.status === 'running' && (
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-400" />
       )}
-      {run.status}
+      {localizeRunStatus(run.status, t)}
     </span>
   );
 }
@@ -505,37 +516,51 @@ function RunStatusBadge({ run }: { run: LedgerRunSummary }) {
 function RunSummaryCard({
   run,
   eventCount,
+  t,
 }: {
   run: LedgerRunSummary;
   eventCount: number;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   const startedAt = new Date(run.started_at);
   const completedAt = run.completed_at ? new Date(run.completed_at) : null;
   const duration = completedAt
     ? `${Math.round((completedAt.getTime() - startedAt.getTime()) / 1000)}s`
     : run.status === 'running'
-      ? 'in progress'
+      ? t('ledger.inProgress')
       : '—';
 
   return (
     <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-800/80 bg-slate-900/40 p-4 text-xs sm:grid-cols-3 lg:grid-cols-6">
-      <Stat label="Run ID" value={<span className="font-mono">{run.id.slice(0, 8)}…</span>} />
-      <Stat label="Status" value={<RunStatusBadge run={run} />} />
-      <Stat label="Model" value={run.model_used ?? '—'} />
-      <Stat label="Iterations" value={String(run.iterations)} />
       <Stat
-        label="Tokens / cost"
+        label={t('ledger.runId')}
         value={
-          <span>
+          <span className="font-mono" dir="ltr">
+            {run.id.slice(0, 8)}…
+          </span>
+        }
+      />
+      <Stat label={t('ledger.status')} value={<RunStatusBadge run={run} t={t} />} />
+      <Stat
+        label={t('ledger.model')}
+        value={
+          <span dir="ltr">{run.model_used ?? '—'}</span>
+        }
+      />
+      <Stat label={t('ledger.iterations')} value={String(run.iterations)} />
+      <Stat
+        label={t('ledger.tokensCost')}
+        value={
+          <span dir="ltr">
             {run.total_tokens.toLocaleString()}{' '}
-            <span className="text-slate-500">·</span> {formatRunCost(run)}
+            <span className="text-slate-500">·</span> {formatRunCost(run, t)}
           </span>
         }
       />
       <Stat
-        label="Started · duration"
+        label={t('ledger.startedDuration')}
         value={
-          <span suppressHydrationWarning>
+          <span suppressHydrationWarning dir="ltr">
             {format(startedAt, 'HH:mm:ss')}{' '}
             <span className="text-slate-500">·</span> {duration}
           </span>
@@ -543,11 +568,11 @@ function RunSummaryCard({
       />
       {run.error && (
         <div className="col-span-full rounded-md border border-red-800/40 bg-red-900/20 px-3 py-1.5 text-[11px] text-red-300">
-          <span className="font-semibold">Error:</span> {run.error}
+          <span className="font-semibold">{t('ledger.errorLabel')}</span> {run.error}
         </div>
       )}
       <div className="col-span-full text-[11px] text-slate-500">
-        {eventCount} events recorded
+        {t('ledger.eventsRecorded', { count: eventCount })}
       </div>
     </div>
   );
@@ -566,7 +591,13 @@ function RunSummaryCard({
  *
  * Sorted by spend descending so the most expensive model surfaces first.
  */
-function ModelCostsCard({ costs }: { costs: LedgerModelCost[] }) {
+function ModelCostsCard({
+  costs,
+  t,
+}: {
+  costs: LedgerModelCost[];
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   // Defensive sort — backend already orders by measured cost DESC, but a
   // future caller could pass an arbitrary list and we want the UI invariant
   // (most expensive first) to hold regardless. Falls through to the estimate
@@ -582,45 +613,49 @@ function ModelCostsCard({ costs }: { costs: LedgerModelCost[] }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40">
       <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-300">
-          Cost by model
+        <h3 className="text-xs font-semibold tracking-wide text-slate-300">
+          {t('ledger.costByModel')}
         </h3>
         <span className="text-[10px] text-slate-500">
-          {sorted.length} model{sorted.length === 1 ? '' : 's'}
+          {sorted.length === 1
+            ? t('ledger.modelsOne', { count: sorted.length })
+            : t('ledger.modelsMany', { count: sorted.length })}
         </span>
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-800/60 text-xs">
           <thead className="bg-slate-950/40">
-            <tr className="text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">Model</th>
-              <th className="px-3 py-2 text-right">Calls</th>
-              <th className="px-3 py-2 text-right">Prompt tok</th>
-              <th className="px-3 py-2 text-right">Completion tok</th>
-              <th className="px-3 py-2 text-right">Cost (USD)</th>
-              <th className="px-3 py-2 text-right">Latency</th>
+            <tr className="text-start text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">{t('ledger.colModel')}</th>
+              <th className="px-3 py-2 text-end">{t('ledger.colCalls')}</th>
+              <th className="px-3 py-2 text-end">{t('ledger.colPromptTok')}</th>
+              <th className="px-3 py-2 text-end">{t('ledger.colCompletionTok')}</th>
+              <th className="px-3 py-2 text-end">{t('ledger.colCostUsd')}</th>
+              <th className="px-3 py-2 text-end">{t('ledger.colLatency')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/40">
             {sorted.map((c) => (
               <tr key={c.model} className="text-slate-300">
-                <td className="px-3 py-2 font-mono text-[11px] text-slate-200">
+                <td className="px-3 py-2 font-mono text-[11px] text-slate-200" dir="ltr">
                   {c.model}
                   {c.resolved_model && (
                     <span className="block text-[10px] text-slate-500">→ {c.resolved_model}</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right">{c.call_count.toLocaleString()}</td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-2 text-end" dir="ltr">
+                  {c.call_count.toLocaleString()}
+                </td>
+                <td className="px-3 py-2 text-end" dir="ltr">
                   {c.total_prompt_tokens.toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-2 text-end" dir="ltr">
                   {c.total_completion_tokens.toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {formatModelCost(c)}
+                <td className="px-3 py-2 text-end tabular-nums" dir="ltr">
+                  {formatModelCost(c, t)}
                 </td>
-                <td className="px-3 py-2 text-right text-slate-400">
+                <td className="px-3 py-2 text-end text-slate-400" dir="ltr">
                   {formatLatencyMs(c.total_latency_ms)}
                 </td>
               </tr>
@@ -641,16 +676,26 @@ function ModelCostsCard({ costs }: { costs: LedgerModelCost[] }) {
  * list-price guess made against a gateway alias. Both were a dollar figure
  * the product could not support.
  */
-function formatRunCost(run: LedgerRunSummary): string {
+function formatRunCost(
+  run: LedgerRunSummary,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
   if (run.measured_call_count > 0) return `$${run.total_cost_usd.toFixed(4)}`;
-  if (run.estimated_call_count > 0) return `~$${run.estimated_cost_usd.toFixed(4)} est.`;
-  return 'cost not measured';
+  if (run.estimated_call_count > 0) {
+    return t('ledger.costEstimated', { amount: run.estimated_cost_usd.toFixed(4) });
+  }
+  return t('ledger.costNotMeasured');
 }
 
 /** Same three-way rule for one model's row in the per-model breakdown. */
-function formatModelCost(c: LedgerModelCost): string {
+function formatModelCost(
+  c: LedgerModelCost,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
   if (c.measured_call_count > 0) return `$${c.total_cost_usd.toFixed(4)}`;
-  if (c.estimated_call_count > 0) return `~$${c.estimated_cost_usd.toFixed(4)} est.`;
+  if (c.estimated_call_count > 0) {
+    return t('ledger.costEstimated', { amount: c.estimated_cost_usd.toFixed(4) });
+  }
   return '—';
 }
 
@@ -667,10 +712,12 @@ function TimelineRow({
   event,
   selected,
   onClick,
+  t,
 }: {
   event: LedgerEvent;
   selected: boolean;
   onClick: () => void;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   // `data-seq` is consumed by the parent's replay scroll-into-view effect so
   // we can auto-track the cursor through the list without threading refs.
@@ -679,46 +726,43 @@ function TimelineRow({
       <button
         onClick={onClick}
         className={clsx(
-          'flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors',
+          'w-full rounded-lg border px-3 py-2.5 text-start transition-colors',
           selected
-            ? 'border-emerald-500/40 bg-emerald-500/5'
-            : 'border-slate-800/60 bg-slate-900/30 hover:border-slate-700 hover:bg-slate-800/40',
+            ? 'border-brand-600/40 bg-brand-600/10'
+            : 'border-surface-border bg-surface-card hover:border-brand-600/30 hover:bg-surface-hover',
         )}
       >
-        <span className="mt-0.5 shrink-0 text-base leading-none">
-          {kindIcon(event.kind)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] text-slate-500">
-              #{event.seq.toString().padStart(3, '0')}
-            </span>
-            <span
-              className={clsx(
-                'inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ring-1',
-                chipClass(event.kind),
-              )}
-            >
-              {kindLabel(event.kind)}
-            </span>
-            {event.agent && (
-              <span className="text-[11px] font-semibold text-slate-300">
-                {event.agent}
-              </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[10px] text-fg-subtle" dir="ltr">
+            #{event.seq.toString().padStart(3, '0')}
+          </span>
+          <span
+            className={clsx(
+              'inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1',
+              chipClass(event.kind),
             )}
-            {event.duration_ms > 0 && (
-              <span className="text-[10px] text-slate-500">
-                {event.duration_ms}ms
-              </span>
-            )}
-            <span className="ml-auto shrink-0 text-[10px] text-slate-600" suppressHydrationWarning>
-              {format(new Date(event.ts), 'HH:mm:ss.SSS')}
+          >
+            {localizedKindLabel(event.kind, t)}
+          </span>
+          {event.agent && (
+            <span className="text-[11px] font-semibold text-fg-primary" dir="ltr">
+              {event.agent}
             </span>
-          </div>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">
-            {event.summary || <span className="text-slate-600 italic">(no summary)</span>}
-          </p>
+          )}
+          {event.duration_ms > 0 && (
+            <span className="font-mono text-[10px] text-fg-subtle" dir="ltr">
+              {formatLatencyMs(event.duration_ms)}
+            </span>
+          )}
+          <span className="ms-auto shrink-0 font-mono text-[10px] text-fg-subtle" suppressHydrationWarning dir="ltr">
+            {format(new Date(event.ts), 'HH:mm:ss.SSS')}
+          </span>
         </div>
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-fg-secondary">
+          {event.summary || (
+            <span className="italic text-fg-subtle">{t('ledger.noSummary')}</span>
+          )}
+        </p>
       </button>
     </li>
   );
@@ -726,7 +770,15 @@ function TimelineRow({
 
 // ─── Explain panel ────────────────────────────────────────────────────────────
 
-function ExplainPanel({ runId, step }: { runId: string; step: number }) {
+function ExplainPanel({
+  runId,
+  step,
+  t,
+}: {
+  runId: string;
+  step: number;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   const { data, error, isLoading } = useSWR<LedgerExplain>(
     ['ledger.explain', runId, step],
     () => ledgerApi.explain(runId, step),
@@ -735,7 +787,7 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
 
   if (isLoading && !data) {
     return (
-      <Panel title="Why this step?">
+      <Panel title={t('ledger.whyThisStep')}>
         <div className="space-y-2">
           <Skeleton className="h-6 w-1/3 rounded-md" />
           <Skeleton className="h-32 w-full rounded-md" />
@@ -747,9 +799,9 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
 
   if (error || !data) {
     return (
-      <Panel title="Why this step?">
+      <Panel title={t('ledger.whyThisStep')}>
         <p className="p-4 text-xs text-red-400">
-          Couldn&apos;t load explanation: {String(error)}
+          {t('ledger.explainLoadFailed', { error: String(error) })}
         </p>
       </Panel>
     );
@@ -759,51 +811,51 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
 
   return (
     <Panel
-      title="Why this step?"
+      title={t('ledger.whyThisStep')}
       actions={
-        <span className="font-mono text-[10px] text-slate-500">
-          step #{focus.seq}
+        <span className="font-mono text-[10px] text-slate-500" dir="ltr">
+          {t('ledger.stepNumber', { seq: focus.seq })}
         </span>
       }
     >
       <div className="space-y-4">
-        {/* Focal step header */}
-        <div>
+        <div className="rounded-lg border border-surface-border bg-surface-subtle px-3 py-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-base leading-none">{kindIcon(focus.kind)}</span>
             <span
               className={clsx(
-                'inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1',
+                'inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1',
                 chipClass(focus.kind),
               )}
             >
-              {kindLabel(focus.kind)}
+              {localizedKindLabel(focus.kind, t)}
             </span>
             {focus.agent && (
-              <span className="text-xs font-semibold text-slate-200">{focus.agent}</span>
+              <span className="text-xs font-semibold text-fg-primary" dir="ltr">
+                {focus.agent}
+              </span>
             )}
-            <span className="ml-auto text-[10px] text-slate-500" suppressHydrationWarning>
+            <span className="ms-auto font-mono text-[10px] text-fg-subtle" suppressHydrationWarning dir="ltr">
               {format(new Date(focus.ts), 'MMM d, HH:mm:ss.SSS')}
-              {focus.duration_ms > 0 && ` · ${focus.duration_ms}ms`}
+              {focus.duration_ms > 0 && ` · ${formatLatencyMs(focus.duration_ms)}`}
             </span>
           </div>
           {focus.summary && (
-            <p className="mt-1.5 text-sm text-slate-200">{focus.summary}</p>
+            <p className="mt-2 text-sm font-medium leading-relaxed text-fg-primary">{focus.summary}</p>
           )}
         </div>
 
         {/* Cryptographic hashes for replay verification */}
         {(focus.input_hash || focus.output_hash) && (
-          <div className="rounded-lg border border-slate-800/60 bg-slate-950/40 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Replay hashes
+          <div className="rounded-lg border border-surface-border bg-surface-subtle p-3">
+            <p className="text-[11px] font-semibold text-fg-secondary">
+              {t('ledger.replayHashes')}
             </p>
             <div className="mt-1.5 grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
               {focus.input_hash && (
-                <HashRow label="input" value={focus.input_hash} />
+                <HashRow label={t('ledger.hashInput')} value={focus.input_hash} t={t} />
               )}
               {focus.output_hash && (
-                <HashRow label="output" value={focus.output_hash} />
+                <HashRow label={t('ledger.hashOutput')} value={focus.output_hash} t={t} />
               )}
             </div>
           </div>
@@ -811,7 +863,7 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
 
         {/* Payload */}
         {focus.payload && Object.keys(focus.payload).length > 0 && (
-          <CollapsibleBlock title="Payload" defaultOpen>
+          <CollapsibleBlock title={t('ledger.payload')} defaultOpen>
             <JsonView value={focus.payload} />
           </CollapsibleBlock>
         )}
@@ -819,11 +871,11 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
         {/* Artifacts (LLM transcripts, tool I/O) */}
         {artifacts.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Artifacts ({artifacts.length})
+            <p className="text-[11px] font-semibold text-fg-secondary">
+              {t('ledger.artifacts', { count: artifacts.length })}
             </p>
             {artifacts.map((art) => (
-              <ArtifactBlock key={art.id} artifact={art} />
+              <ArtifactBlock key={art.id} artifact={art} t={t} />
             ))}
           </div>
         )}
@@ -831,14 +883,16 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
         {/* Previous / next decisions for context */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <NeighbourCard
-            label="Came from"
+            label={t('ledger.cameFrom')}
             event={previous}
-            placeholder="(beginning of run)"
+            placeholder={t('ledger.beginningOfRun')}
+            t={t}
           />
           <NeighbourCard
-            label="Led to"
+            label={t('ledger.ledTo')}
             event={next}
-            placeholder="(end of run)"
+            placeholder={t('ledger.endOfRun')}
+            t={t}
           />
         </div>
       </div>
@@ -846,22 +900,33 @@ function ExplainPanel({ runId, step }: { runId: string; step: number }) {
   );
 }
 
-function HashRow({ label, value }: { label: string; value: string }) {
+function HashRow({
+  label,
+  value,
+  t,
+}: {
+  label: string;
+  value: string;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-12 shrink-0 text-slate-500">{label}</span>
-      <code className="min-w-0 flex-1 truncate rounded bg-slate-900/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+      <span className="w-12 shrink-0 text-fg-subtle">{label}</span>
+      <code
+        className="min-w-0 flex-1 truncate rounded bg-surface-card px-1.5 py-0.5 font-mono text-[10px] text-fg-primary"
+        dir="ltr"
+      >
         {value}
       </code>
       <button
         onClick={() => {
           void navigator.clipboard.writeText(value);
-          toast.success('Hash copied');
+          toast.success(t('ledger.hashCopied'));
         }}
-        className="text-[10px] text-slate-500 hover:text-slate-300"
-        title="Copy hash"
+        className="text-[10px] font-medium text-brand-700 hover:text-brand-800 [[data-theme=dark]_&]:text-brand-200"
+        title={t('ledger.copyHashTitle')}
       >
-        copy
+        {t('ledger.copy')}
       </button>
     </div>
   );
@@ -871,78 +936,95 @@ function NeighbourCard({
   label,
   event,
   placeholder,
+  t,
 }: {
   label: string;
   event: LedgerEvent | null;
   placeholder: string;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   return (
-    <div className="rounded-lg border border-slate-800/60 bg-slate-950/40 p-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+    <div className="flex min-h-[5.5rem] flex-col rounded-lg border border-surface-border bg-surface-card p-3">
+      <p className="text-[11px] font-semibold text-fg-muted">
         {label}
       </p>
       {event ? (
-        <div className="mt-1 flex items-start gap-2">
-          <span className="shrink-0 text-sm leading-none">{kindIcon(event.kind)}</span>
-          <div className="min-w-0 flex-1">
+        <div className="mt-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={clsx(
-                'inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ring-1',
+                'inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1',
                 chipClass(event.kind),
               )}
             >
-              {kindLabel(event.kind)}
-            </span>{' '}
-            <span className="text-[11px] font-semibold text-slate-300">
+              {localizedKindLabel(event.kind, t)}
+            </span>
+            <span className="text-[11px] font-semibold text-fg-primary" dir="ltr">
               {event.agent}
             </span>
-            <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-400">
-              {event.summary || '—'}
-            </p>
-            <p className="mt-0.5 font-mono text-[10px] text-slate-600" suppressHydrationWarning>
-              #{event.seq} · {formatDistanceToNow(new Date(event.ts), { addSuffix: true })}
-            </p>
           </div>
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-fg-secondary">
+            {event.summary || '—'}
+          </p>
+          <p
+            className="mt-1.5 font-mono text-[10px] text-fg-subtle"
+            suppressHydrationWarning
+            dir="ltr"
+          >
+            #{event.seq} · {formatDistanceToNow(new Date(event.ts), { addSuffix: true })}
+          </p>
         </div>
       ) : (
-        <p className="mt-1 text-[11px] italic text-slate-600">{placeholder}</p>
+        <p className="mt-2 text-xs text-fg-subtle">{placeholder}</p>
       )}
     </div>
   );
 }
 
-function ArtifactBlock({ artifact }: { artifact: LedgerArtifactDetail }) {
+function ArtifactBlock({
+  artifact,
+  t,
+}: {
+  artifact: LedgerArtifactDetail;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
   const [open, setOpen] = useState(false);
   const isText = !!artifact.content;
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-800/60 bg-slate-950/40">
+    <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-900/40"
+        className="flex w-full items-center gap-2 px-3 py-2 text-start hover:bg-surface-hover"
       >
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+        <span className="text-[11px] font-semibold text-fg-primary" dir="ltr">
           {artifact.kind}
         </span>
-        <span className="text-[10px] text-slate-500">
-          {artifact.size_bytes.toLocaleString()} bytes
+        <span className="text-[10px] text-fg-subtle">
+          {t('ledger.bytes', { count: artifact.size_bytes })}
         </span>
-        <code className="ml-auto truncate font-mono text-[10px] text-slate-500">
+        <code className="ms-auto truncate font-mono text-[10px] text-fg-subtle" dir="ltr">
           sha256:{artifact.sha256.slice(0, 12)}…
         </code>
-        <span className="text-slate-500">{open ? '▾' : '▸'}</span>
+        <span className="text-fg-subtle">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className="border-t border-slate-800/60 bg-slate-950/60 p-3">
+        <div className="border-t border-surface-border bg-surface-subtle p-3">
           {isText ? (
-            <pre className="max-h-[400px] overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-300">
+            <pre
+              className="max-h-[400px] overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-fg-primary"
+              dir="ltr"
+            >
               {artifact.content}
             </pre>
           ) : artifact.blob_ref ? (
-            <p className="text-[11px] text-slate-400">
-              Stored externally: <code className="text-slate-300">{artifact.blob_ref}</code>
+            <p className="text-[11px] text-fg-secondary">
+              {t('ledger.storedExternally')}{' '}
+              <code className="text-fg-primary" dir="ltr">
+                {artifact.blob_ref}
+              </code>
             </p>
           ) : (
-            <p className="text-[11px] italic text-slate-500">Empty artifact</p>
+            <p className="text-[11px] text-fg-subtle">{t('ledger.emptyArtifact')}</p>
           )}
         </div>
       )}
@@ -961,18 +1043,18 @@ function CollapsibleBlock({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-800/60 bg-slate-950/40">
+    <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-900/40"
+        className="flex w-full items-center gap-2 px-3 py-2 text-start hover:bg-surface-hover"
       >
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        <span className="text-[11px] font-semibold text-fg-secondary">
           {title}
         </span>
-        <span className="ml-auto text-slate-500">{open ? '▾' : '▸'}</span>
+        <span className="ms-auto text-fg-subtle">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className="border-t border-slate-800/60 bg-slate-950/60 p-3">
+        <div className="border-t border-surface-border bg-surface-subtle p-3">
           {children}
         </div>
       )}
@@ -982,7 +1064,10 @@ function CollapsibleBlock({
 
 function JsonView({ value }: { value: unknown }) {
   return (
-    <pre className="max-h-[400px] overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
+    <pre
+      className="max-h-80 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-fg-primary"
+      dir="ltr"
+    >
       {JSON.stringify(value, null, 2)}
     </pre>
   );
@@ -993,10 +1078,10 @@ function JsonView({ value }: { value: unknown }) {
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <p className="text-[11px] font-semibold text-fg-muted">
         {label}
       </p>
-      <div className="mt-0.5 text-xs text-slate-200">{value}</div>
+      <div className="mt-0.5 text-xs text-fg-primary">{value}</div>
     </div>
   );
 }
@@ -1011,9 +1096,9 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40">
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+    <div className="overflow-hidden rounded-xl border border-surface-border bg-surface-card">
+      <div className="flex items-center justify-between border-b border-surface-border px-3 py-2.5">
+        <h3 className="text-sm font-semibold text-fg-primary">
           {title}
         </h3>
         {actions}

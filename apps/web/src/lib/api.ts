@@ -6269,6 +6269,11 @@ export interface CopilotMessage {
   }>;
   /** Optional structured suggestions the UI can render as buttons. */
   suggestions?: string[];
+  /**
+   * Honesty banners from provenance (no data read, template fallback, …).
+   * Rendered beside the bubble — not spliced into `content`.
+   */
+  notices?: string[];
 }
 
 export interface CopilotConversation {
@@ -6300,9 +6305,12 @@ export const copilotApi = {
     request<{ conversations: CopilotConversation[] }>("/api/v1/copilot/conversations"),
 
   getConversation: (id: string) =>
-    request<{ id: string; title: string; messages: CopilotMessage[] }>(
-      `/api/v1/copilot/conversations/${id}`
-    ),
+    request<{
+      id: string;
+      title: string;
+      /** Store uses `timestamp`; UI normalizes to `createdAt`. */
+      messages: Array<Partial<CopilotMessage> & { role: CopilotRole; content: string; timestamp?: string }>;
+    }>(`/api/v1/copilot/conversations/${id}`),
 
   /** One-shot chat call. UI should support optimistic append + rollback. */
   chat: (req: CopilotChatRequest) =>

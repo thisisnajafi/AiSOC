@@ -8,6 +8,7 @@ import { getFimEvents, getFimSummary } from '@/lib/osquery-api';
 import { FimSummaryCards } from './FimSummaryCards';
 import { FimEventsTable } from './FimEventsTable';
 import { CapabilityUnavailable, isCapabilityAbsent } from '@/components/ui/CapabilityUnavailable';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // This page used to pin `const TENANT_ID = 'default'` with a comment saying
 // osquery-tls had a different tenancy model and the two needed reconciling.
@@ -32,20 +33,20 @@ import { CapabilityUnavailable, isCapabilityAbsent } from '@/components/ui/Capab
 
 const PAGE_SIZE = 25;
 
-const ACTION_OPTIONS = [
-  { label: 'All Actions', value: '' },
-  { label: 'Created', value: 'CREATED' },
-  { label: 'Deleted', value: 'DELETED' },
-  { label: 'Updated', value: 'UPDATED' },
-  { label: 'Attributes Modified', value: 'ATTRIBUTES_MODIFIED' },
+const ACTION_OPTION_KEYS = [
+  { labelKey: 'fim.allActions', value: '' },
+  { labelKey: 'fim.created', value: 'CREATED' },
+  { labelKey: 'fim.deleted', value: 'DELETED' },
+  { labelKey: 'fim.updated', value: 'UPDATED' },
+  { labelKey: 'fim.attributesModified', value: 'ATTRIBUTES_MODIFIED' },
 ];
 
-const SINCE_OPTIONS = [
-  { label: 'Last 1 hour', value: '1h' },
-  { label: 'Last 6 hours', value: '6h' },
-  { label: 'Last 24 hours', value: '24h' },
-  { label: 'Last 7 days', value: '7d' },
-  { label: 'All time', value: '' },
+const SINCE_OPTION_KEYS = [
+  { labelKey: 'fim.last1h', value: '1h' },
+  { labelKey: 'fim.last6h', value: '6h' },
+  { labelKey: 'fim.last24h', value: '24h' },
+  { labelKey: 'fim.last7d', value: '7d' },
+  { labelKey: 'fim.allTime', value: '' },
 ];
 
 function sinceToISO(value: string): string | undefined {
@@ -63,6 +64,7 @@ function sinceToISO(value: string): string | undefined {
 }
 
 export function FimDashboard() {
+  const { t } = useLocale();
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
   const [pathPrefix, setPathPrefix] = useState('');
@@ -91,7 +93,7 @@ export function FimDashboard() {
       }),
     {
       // A fixed id collapses repeat failures into one toast.
-      onError: () => toast.error('Failed to load FIM events', { id: 'fim-events-error' }),
+      onError: () => toast.error(t('fim.eventsFailed'), { id: 'fim-events-error' }),
       refreshInterval: 30_000,
     },
   );
@@ -106,7 +108,7 @@ export function FimDashboard() {
     summaryKey,
     () => getFimSummary({ since: sinceToISO(since) }),
     {
-      onError: () => toast.error('Failed to load FIM summary', { id: 'fim-summary-error' }),
+      onError: () => toast.error(t('fim.summaryToast'), { id: 'fim-summary-error' }),
       refreshInterval: 60_000,
     },
   );
@@ -128,28 +130,23 @@ export function FimDashboard() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold text-gray-900">
-          File Integrity Monitoring
-        </h1>
-        <p className="text-sm text-gray-500">
-          Real-time osquery <code className="font-mono">file_events</code>{' '}
-          telemetry for your fleet.
-        </p>
+        <h1 className="text-xl font-bold text-gray-900">{t('fim.title')}</h1>
+        <p className="text-sm text-gray-500">{t('fim.subtitle')}</p>
       </div>
 
       {/* Filter bar */}
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         {/* Time window */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-500">Time window</label>
+          <label className="text-xs font-medium text-gray-500">{t('fim.timeWindow')}</label>
           <select
             value={since}
             onChange={(e) => handleSinceChange(e.target.value)}
             className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           >
-            {SINCE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {SINCE_OPTION_KEYS.map((o) => (
+              <option key={o.value || 'all'} value={o.value}>
+                {t(o.labelKey)}
               </option>
             ))}
           </select>
@@ -157,15 +154,15 @@ export function FimDashboard() {
 
         {/* Action filter */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-500">Action</label>
+          <label className="text-xs font-medium text-gray-500">{t('fim.action')}</label>
           <select
             value={action}
             onChange={(e) => handleActionChange(e.target.value)}
             className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           >
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTION_KEYS.map((o) => (
+              <option key={o.value || 'all'} value={o.value}>
+                {t(o.labelKey)}
               </option>
             ))}
           </select>
@@ -173,14 +170,12 @@ export function FimDashboard() {
 
         {/* Path prefix */}
         <div className="flex flex-col gap-1 flex-1 min-w-[180px]">
-          <label className="text-xs font-medium text-gray-500">
-            Path prefix
-          </label>
+          <label className="text-xs font-medium text-gray-500">{t('fim.pathPrefix')}</label>
           <input
             type="text"
             value={pathPrefix}
             onChange={(e) => handlePathChange(e.target.value)}
-            placeholder="/etc/, /home/, C:\\…"
+            placeholder={t('fim.pathPlaceholder')}
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
         </div>
@@ -197,7 +192,7 @@ export function FimDashboard() {
           detail={summaryError}
         />
       ) : summaryError ? (
-        <ErrorBanner message="Could not load FIM summary." />
+        <ErrorBanner message={t('fim.summaryFailed')} />
       ) : summaryLoading ? (
         <SkeletonCards />
       ) : summaryData ? (
@@ -210,7 +205,7 @@ export function FimDashboard() {
           Event Log
         </h2>
         {eventsError ? (
-          <ErrorBanner message="Could not load FIM events." />
+          <ErrorBanner message={t('fim.eventsFailed')} />
         ) : eventsLoading ? (
           <SkeletonTable />
         ) : eventsData ? (

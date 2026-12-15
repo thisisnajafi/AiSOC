@@ -36,14 +36,15 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 import { pivotPathForValue, pivotableFields } from './pivot';
 
-const TIME_WINDOWS: ReadonlyArray<{ label: string; seconds: number }> = [
-  { label: '15 minutes', seconds: 15 * 60 },
-  { label: '1 hour', seconds: 60 * 60 },
-  { label: '4 hours', seconds: 4 * 60 * 60 },
-  { label: '24 hours', seconds: 24 * 60 * 60 },
-  { label: '7 days', seconds: 7 * 24 * 60 * 60 },
+const TIME_WINDOWS: ReadonlyArray<{ labelKey: string; seconds: number }> = [
+  { labelKey: 'federated.w15m', seconds: 15 * 60 },
+  { labelKey: 'federated.w1h', seconds: 60 * 60 },
+  { labelKey: 'federated.w4h', seconds: 4 * 60 * 60 },
+  { labelKey: 'federated.w24h', seconds: 24 * 60 * 60 },
+  { labelKey: 'federated.w7d', seconds: 7 * 24 * 60 * 60 },
 ];
 
 const ROW_LIMITS = [50, 100, 250, 500, 1000] as const;
@@ -60,21 +61,22 @@ function backendLabel(connectorType: string): string {
   return BACKEND_LABELS[connectorType] ?? connectorType;
 }
 
+type TFn = (key: string, values?: Record<string, string | number>) => string;
+
 /**
  * Connector `health_status` is free-form on the wire. Only map the values the
  * backend is known to emit and render anything else verbatim — inventing a
  * green dot for a status we do not recognise is the same class of mistake as
  * inventing a row count.
  */
-const HEALTH_STYLES: Record<string, { dot: string; label: string }> = {
-  healthy: { dot: 'bg-green-500', label: 'Reachable' },
-  degraded: { dot: 'bg-yellow-500', label: 'Degraded' },
-  failed: { dot: 'bg-red-500', label: 'Failing' },
-  unknown: { dot: 'bg-gray-500', label: 'Not yet polled' },
-};
-
-function healthStyle(status: string) {
-  return HEALTH_STYLES[status] ?? { dot: 'bg-gray-500', label: status };
+function healthStyle(status: string, t: TFn) {
+  const known: Record<string, { dot: string; label: string }> = {
+    healthy: { dot: 'bg-green-500', label: t('federated.healthReachable') },
+    degraded: { dot: 'bg-yellow-500', label: t('federated.healthDegraded') },
+    failed: { dot: 'bg-red-500', label: t('federated.healthFailing') },
+    unknown: { dot: 'bg-gray-500', label: t('federated.healthNotPolled') },
+  };
+  return known[status] ?? { dot: 'bg-gray-500', label: status };
 }
 
 interface IndicatorDraft extends FederatedIndicator {
@@ -87,6 +89,10 @@ let indicatorSeq = 0;
 function newIndicator(): IndicatorDraft {
   indicatorSeq += 1;
   return { id: `ind-${indicatorSeq}`, field: '', operator: 'eq', value: '' };
+}
+
+function rowCountLabel(n: number, t: TFn): string {
+  return n === 1 ? t('federated.rowOne') : t('federated.rowMany', { n });
 }
 
 // ─── Backend picker ───────────────────────────────────────────────────────────
@@ -102,29 +108,31 @@ function BackendPicker({
   onToggle: (id: string) => void;
   onSelectAll: (all: boolean) => void;
 }) {
+  const { t } = useLocale();
   const allSelected = selected.size === 0 || selected.size === backends.length;
 
   return (
     <fieldset className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-4">
       <legend className="px-1 text-xs font-medium uppercase tracking-wider text-gray-500">
-        Backends to query
+        {t('federated.backendsLegend')}
       </legend>
       <div className="mb-3 flex items-center justify-between">
         <p className="text-xs text-gray-500">
-          {backends.length} federated-capable {backends.length === 1 ? 'connector' : 'connectors'}{' '}
-          enabled for this tenant.
+          {backends.length === 1
+            ? t('federated.backendsCountOne', { count: backends.length })
+            : t('federated.backendsCountMany', { count: backends.length })}
         </p>
         <button
           type="button"
           onClick={() => onSelectAll(!allSelected)}
           className="text-xs text-blue-400 underline underline-offset-2 hover:text-blue-300"
         >
-          {allSelected ? 'Clear selection' : 'Select all'}
+          {allSelected ? t('federated.clearSelection') : t('federated.selectAll')}
         </button>
       </div>
       <ul className="grid gap-2 sm:grid-cols-2">
         {backends.map((b) => {
-          const health = healthStyle(b.health_status);
+          const health = healthStyle(b.health_status, t);
           const checked = selected.size === 0 || selected.has(b.connector_id);
           return (
             <li key={b.connector_id}>
@@ -148,7 +156,10 @@ function BackendPicker({
                     {backendLabel(b.connector_type)}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5" title={`Connector health: ${b.health_status}`}>
+                <span
+                  className="flex shrink-0 items-center gap-1.5"
+                  title={t('federated.healthTitle', { status: b.health_status })}
+                >
                   <span className={clsx('h-1.5 w-1.5 rounded-full', health.dot)} />
                   <span className="text-[11px] text-gray-400">{health.label}</span>
                 </span>
@@ -157,11 +168,7 @@ function BackendPicker({
           );
         })}
       </ul>
-      <p className="mt-3 text-[11px] text-gray-600">
-        Health is the connector&apos;s last recorded poll status, not a live probe. A
-        backend that is reachable for ingest can still fail this query — the
-        per-backend result below is the authoritative answer.
-      </p>
+      <p className="mt-3 text-[11px] text-gray-600">{t('federated.healthHint')}</p>
     </fieldset>
   );
 }
@@ -169,6 +176,7 @@ function BackendPicker({
 // ─── Per-backend verdict strip ────────────────────────────────────────────────
 
 function SourceVerdictCard({ verdict }: { verdict: FederatedSourceVerdict }) {
+  const { t } = useLocale();
   const tone =
     verdict.status === 'ok'
       ? 'border-green-500/30 bg-green-500/5'
@@ -178,10 +186,10 @@ function SourceVerdictCard({ verdict }: { verdict: FederatedSourceVerdict }) {
 
   const statusLabel =
     verdict.status === 'ok'
-      ? 'Answered'
+      ? t('federated.statusAnswered')
       : verdict.status === 'unsupported'
-        ? 'Not supported'
-        : 'Failed';
+        ? t('federated.statusUnsupported')
+        : t('federated.statusFailed');
 
   return (
     <li
@@ -206,9 +214,7 @@ function SourceVerdictCard({ verdict }: { verdict: FederatedSourceVerdict }) {
         {/* Row count is only meaningful for a backend that answered. Printing
             "0 rows" for one that failed reads as "nothing matched". */}
         {verdict.status === 'ok' && (
-          <span>
-            {verdict.row_count} {verdict.row_count === 1 ? 'row' : 'rows'}
-          </span>
+          <span>{rowCountLabel(verdict.row_count, t)}</span>
         )}
         <span>{verdict.duration_ms} ms</span>
       </div>
@@ -220,6 +226,7 @@ function SourceVerdictCard({ verdict }: { verdict: FederatedSourceVerdict }) {
 }
 
 function SourceVerdictStrip({ sources }: { sources: FederatedSourceVerdict[] }) {
+  const { t } = useLocale();
   const answered = sources.filter((s) => s.status === 'ok').length;
   const failed = sources.filter((s) => s.status === 'error').length;
 
@@ -227,11 +234,11 @@ function SourceVerdictStrip({ sources }: { sources: FederatedSourceVerdict[] }) 
     <section aria-labelledby="fed-sources-heading">
       <div className="mb-2 flex items-baseline justify-between">
         <h2 id="fed-sources-heading" className="text-sm font-medium text-gray-300">
-          Per-backend result
+          {t('federated.perBackend')}
         </h2>
         <p className="text-xs text-gray-500">
-          {`${answered} of ${sources.length} answered`}
-          {failed > 0 ? `, ${failed} failed` : ''}
+          {t('federated.answeredOf', { answered, total: sources.length })}
+          {failed > 0 ? t('federated.failedSuffix', { failed }) : ''}
         </p>
       </div>
       {failed > 0 && (
@@ -239,9 +246,7 @@ function SourceVerdictStrip({ sources }: { sources: FederatedSourceVerdict[] }) 
           role="status"
           className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200"
         >
-          Results below are partial. {failed} of {sources.length} backends did not
-          answer, so an absence of rows from those sources is not evidence of an
-          absence of activity.
+          {t('federated.partialWarning', { failed, total: sources.length })}
         </p>
       )}
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -267,6 +272,7 @@ function renderCell(value: unknown): string {
 }
 
 function ResultRow({ row, index }: { row: FederatedRow; index: number }) {
+  const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const source = row._aisoc_source;
   const { _aisoc_source: _omit, ...fields } = row;
@@ -304,7 +310,7 @@ function ResultRow({ row, index }: { row: FederatedRow; index: number }) {
                   href={pivotPathForValue(p.type, p.value)}
                   className="rounded border border-gray-700/60 bg-gray-800/40 px-1.5 py-0.5 text-[10px] text-blue-300 hover:border-blue-500/50 hover:text-blue-200"
                 >
-                  {`Pivot ${p.type}: ${p.value}`}
+                  {t('federated.pivot', { type: p.type, value: p.value })}
                 </Link>
               ))}
             </div>
@@ -316,7 +322,7 @@ function ResultRow({ row, index }: { row: FederatedRow; index: number }) {
           aria-expanded={expanded}
           className="shrink-0 rounded border border-gray-700/60 px-2 py-0.5 text-[11px] text-gray-400 hover:border-gray-600 hover:text-gray-200"
         >
-          {expanded ? 'Hide' : 'Raw'}
+          {expanded ? t('federated.hide') : t('federated.raw')}
         </button>
       </div>
       {expanded && (
@@ -331,6 +337,7 @@ function ResultRow({ row, index }: { row: FederatedRow; index: number }) {
 // ─── Main view ────────────────────────────────────────────────────────────────
 
 export function FederatedSearchView() {
+  const { t } = useLocale();
   const {
     data: backendsData,
     error: backendsError,
@@ -429,8 +436,8 @@ export function FederatedSearchView() {
   if (backendsError instanceof FederatedSearchDisabledError) {
     return (
       <EmptyState
-        title="Federated search is turned off on this deployment"
-        description="Set AISOC_FEATURE_FED_SEARCH=true on the API service to enable cross-SIEM search. No query is sent while it is disabled."
+        title={t('federated.disabledTitle')}
+        description={t('federated.disabledHint')}
       />
     );
   }
@@ -438,8 +445,8 @@ export function FederatedSearchView() {
   if (backendsError) {
     return (
       <ErrorState
-        title="Could not list federated backends"
-        description="The API did not return the connector list, so there is nothing to query against yet."
+        title={t('federated.backendsUnavailable')}
+        description={t('federated.backendsUnavailableHint')}
         error={backendsError}
         onRetry={() => {
           void refetchBackends();
@@ -451,26 +458,22 @@ export function FederatedSearchView() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold text-gray-100">Federated search</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          One query, fanned out in parallel to every SIEM this tenant has connected,
-          using that tenant&apos;s own stored credentials. Each backend answers
-          independently.
-        </p>
+        <h1 className="text-xl font-semibold text-gray-100">{t('federated.title')}</h1>
+        <p className="mt-1 text-sm text-gray-500">{t('federated.subtitle')}</p>
       </header>
 
       {backendsLoading ? (
         <div className="h-32 animate-pulse rounded-xl bg-gray-800/30" />
       ) : backends.length === 0 ? (
         <EmptyState
-          title="No SIEM connectors are connected"
-          description="Federated search queries Splunk, Microsoft Sentinel, Elastic and QRadar connectors. Connect and enable at least one to search across them."
+          title={t('federated.noBackends')}
+          description={t('federated.noBackendsHint')}
           action={
             <Link
               href="/connectors"
               className="text-sm text-blue-400 underline underline-offset-2 hover:text-blue-300"
             >
-              Connect a SIEM
+              {t('federated.connectSiem')}
             </Link>
           }
         />
@@ -492,49 +495,43 @@ export function FederatedSearchView() {
           >
             <div>
               <label htmlFor="fed-free-text" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">
-                Search text
+                {t('federated.searchText')}
               </label>
               <input
                 id="fed-free-text"
                 type="text"
                 value={freeText}
                 onChange={(e) => setFreeText(e.target.value)}
-                placeholder="e.g. failed logon, or an indicator like 10.0.0.7"
+                placeholder={t('federated.searchPlaceholder')}
                 className="w-full rounded-lg border border-gray-700 bg-gray-950/60 px-3 py-2 text-sm text-gray-100 placeholder:text-gray-600 focus:border-blue-500 focus:outline-none"
               />
-              <p className="mt-1 text-[11px] text-gray-600">
-                Translated per backend into SPL, KQL, ES|QL or AQL. You never write
-                vendor query syntax here.
-              </p>
+              <p className="mt-1 text-[11px] text-gray-600">{t('federated.searchHint')}</p>
             </div>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Field filters
+                  {t('federated.fieldFilters')}
                 </span>
                 <button
                   type="button"
                   onClick={() => setIndicators((prev) => [...prev, newIndicator()])}
                   className="text-xs text-blue-400 underline underline-offset-2 hover:text-blue-300"
                 >
-                  Add filter
+                  {t('federated.addFilter')}
                 </button>
               </div>
               {indicators.length === 0 ? (
-                <p className="text-[11px] text-gray-600">
-                  Optional. Filters are AND-joined with each other and with the
-                  search text above.
-                </p>
+                <p className="text-[11px] text-gray-600">{t('federated.filtersOptional')}</p>
               ) : (
                 <ul className="space-y-2">
                   {indicators.map((ind, idx) => (
                     <li key={ind.id} className="flex flex-wrap items-center gap-2">
                       <input
-                        aria-label={`Filter ${idx + 1} field`}
+                        aria-label={t('federated.filterFieldAria', { n: idx + 1 })}
                         type="text"
                         value={ind.field}
-                        placeholder="field"
+                        placeholder={t('federated.fieldPlaceholder')}
                         onChange={(e) =>
                           setIndicators((prev) =>
                             prev.map((p) => (p.id === ind.id ? { ...p, field: e.target.value } : p)),
@@ -543,7 +540,7 @@ export function FederatedSearchView() {
                         className="min-w-0 flex-1 rounded-lg border border-gray-700 bg-gray-950/60 px-2.5 py-1.5 text-sm text-gray-100 placeholder:text-gray-600 focus:border-blue-500 focus:outline-none"
                       />
                       <select
-                        aria-label={`Filter ${idx + 1} operator`}
+                        aria-label={t('federated.filterOpAria', { n: idx + 1 })}
                         value={ind.operator}
                         onChange={(e) =>
                           setIndicators((prev) =>
@@ -563,10 +560,10 @@ export function FederatedSearchView() {
                         ))}
                       </select>
                       <input
-                        aria-label={`Filter ${idx + 1} value`}
+                        aria-label={t('federated.filterValueAria', { n: idx + 1 })}
                         type="text"
                         value={String(ind.value)}
-                        placeholder={ind.operator === 'in' ? 'a, b, c' : 'value'}
+                        placeholder={ind.operator === 'in' ? 'a, b, c' : t('federated.valuePlaceholder')}
                         onChange={(e) =>
                           setIndicators((prev) =>
                             prev.map((p) => (p.id === ind.id ? { ...p, value: e.target.value } : p)),
@@ -576,11 +573,11 @@ export function FederatedSearchView() {
                       />
                       <button
                         type="button"
-                        aria-label={`Remove filter ${idx + 1}`}
+                        aria-label={t('federated.removeFilterAria', { n: idx + 1 })}
                         onClick={() => setIndicators((prev) => prev.filter((p) => p.id !== ind.id))}
                         className="rounded border border-gray-700/60 px-2 py-1 text-xs text-gray-400 hover:border-red-500/50 hover:text-red-300"
                       >
-                        Remove
+                        {t('federated.remove')}
                       </button>
                     </li>
                   ))}
@@ -591,7 +588,7 @@ export function FederatedSearchView() {
             <div className="flex flex-wrap items-end gap-4">
               <div>
                 <label htmlFor="fed-window" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Time window
+                  {t('federated.timeWindow')}
                 </label>
                 <select
                   id="fed-window"
@@ -601,14 +598,14 @@ export function FederatedSearchView() {
                 >
                   {TIME_WINDOWS.map((w) => (
                     <option key={w.seconds} value={w.seconds}>
-                      Last {w.label}
+                      {t('federated.lastWindow', { label: t(w.labelKey) })}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label htmlFor="fed-limit" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Row cap
+                  {t('federated.rowCap')}
                 </label>
                 <select
                   id="fed-limit"
@@ -618,7 +615,7 @@ export function FederatedSearchView() {
                 >
                   {ROW_LIMITS.map((l) => (
                     <option key={l} value={l}>
-                      {l} rows
+                      {t('federated.rowsOption', { n: l })}
                     </option>
                   ))}
                 </select>
@@ -633,20 +630,18 @@ export function FederatedSearchView() {
                     : 'cursor-not-allowed bg-gray-800 text-gray-500',
                 )}
               >
-                {running ? 'Searching…' : 'Run federated search'}
+                {running ? t('federated.searching') : t('federated.runSearch')}
               </button>
               {!canRun && (
-                <p className="text-[11px] text-gray-600">
-                  Enter search text or at least one field filter.
-                </p>
+                <p className="text-[11px] text-gray-600">{t('federated.needQuery')}</p>
               )}
             </div>
           </form>
 
           {runError != null && (
             <ErrorState
-              title="Federated search failed"
-              description="The request did not reach the backends. No partial results are shown."
+              title={t('federated.searchFailed')}
+              description={t('federated.searchFailedHint')}
               error={runError}
               onRetry={() => {
                 void run();
@@ -661,10 +656,10 @@ export function FederatedSearchView() {
               <section aria-labelledby="fed-rows-heading">
                 <div className="mb-2 flex items-baseline justify-between">
                   <h2 id="fed-rows-heading" className="text-sm font-medium text-gray-300">
-                    Merged rows
+                    {t('federated.mergedRows')}
                   </h2>
                   <p className="text-xs text-gray-500">
-                    {`${result.row_count} ${result.row_count === 1 ? 'row' : 'rows'}`}
+                    {rowCountLabel(result.row_count, t)}
                     {ranAt ? ` · ${new Date(ranAt).toLocaleTimeString()}` : ''}
                   </p>
                 </div>
@@ -673,21 +668,20 @@ export function FederatedSearchView() {
                     role="status"
                     className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200"
                   >
-                    Capped at {limit} rows after merging. Narrow the window or add a
-                    filter to see the rest.
+                    {t('federated.cappedHint', { limit })}
                   </p>
                 )}
                 {result.rows.length === 0 ? (
                   <EmptyState
                     title={
                       result.sources.some((s) => s.status === 'ok')
-                        ? 'No matching events'
-                        : 'No backend returned results'
+                        ? t('federated.noMatching')
+                        : t('federated.noBackendResults')
                     }
                     description={
                       result.sources.some((s) => s.status === 'ok')
-                        ? 'At least one backend answered and matched nothing in this window.'
-                        : 'Every backend failed or was skipped. The per-backend result above carries each failure.'
+                        ? t('federated.noMatchingHint')
+                        : t('federated.noBackendResultsHint')
                     }
                   />
                 ) : (

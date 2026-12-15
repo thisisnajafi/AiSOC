@@ -70,6 +70,23 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+// English chrome assertions. Force BASE_LOCALE so the product-default
+// Persian catalogue does not rewrite the copy under test.
+vi.mock('@/components/i18n/LocaleProvider', async () => {
+  const { translate, BASE_LOCALE, direction } = await import('@/lib/i18n');
+  return {
+    useLocale: () => ({
+      locale: BASE_LOCALE,
+      t: (key: string, values?: Record<string, string | number>) =>
+        translate(BASE_LOCALE, key, values),
+      dir: direction(BASE_LOCALE),
+      setLocale: () => {},
+      persianDigits: false,
+      setPersianDigits: () => {},
+    }),
+  };
+});
+
 // ExplainDrawer — the rail is the only thing under test here; we use a
 // minimal mock so we can prove the rail opens the drawer with the right
 // alert and closes it via the `onClose` callback. The real drawer is

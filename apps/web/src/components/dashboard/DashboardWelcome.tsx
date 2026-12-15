@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { CONNECTOR_COUNT } from '@/data/connectorCount';
 import { demoDeeplink, isDemoMode } from '@/lib/demoMode';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * Empty-state coaching banner shown after the "Skip & explore" CTA on the
@@ -32,6 +33,7 @@ import { demoDeeplink, isDemoMode } from '@/lib/demoMode';
  * rather than hard-coding the seeded id.
  */
 export function DashboardWelcome() {
+  const { t } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -56,47 +58,47 @@ export function DashboardWelcome() {
 
   const tips: TipContent[] = [
     {
-      title: 'Connect a source',
-      body: `Pick from ${CONNECTOR_COUNT} vendors. EDR + cloud + IAM gives the agent enough signal to start triaging.`,
-      cta: { label: 'Open the connector gallery →', href: '/onboarding' },
+      title: t('dashboard.tipConnectTitle'),
+      body: t('dashboard.tipConnectBody', { count: CONNECTOR_COUNT }),
+      cta: { label: t('dashboard.tipConnectCta'), href: '/onboarding' },
     },
     // Seeded data, and a link that only resolves once it has been seeded.
     ...(isDemoMode()
       ? [
           {
-            title: 'Open the sample investigation',
-            body: 'Sample data, not tenant data: an in-flight ransomware case seeded for this demo.',
-            cta: { label: 'Open the sample case →', href: demoDeeplink() },
+            title: t('dashboard.tipSampleTitle'),
+            body: t('dashboard.tipSampleBody'),
+            cta: { label: t('dashboard.tipSampleCta'), href: demoDeeplink() },
           },
         ]
       : []),
     {
-      title: 'Browse playbooks',
-      body: 'Named runbooks for ransomware, BEC, account takeover, cloud takeover, and more.',
-      cta: { label: 'Open the playbook gallery →', href: '/playbooks' },
+      title: t('dashboard.tipPlaybooksTitle'),
+      body: t('dashboard.tipPlaybooksBody'),
+      cta: { label: t('dashboard.tipPlaybooksCta'), href: '/playbooks' },
     },
   ];
 
   return (
     <section
       role="region"
-      aria-label="Welcome to AiSOC"
+      aria-label={t('dashboard.welcomeAria')}
       data-testid="dashboard-welcome"
       className="rounded-xl border border-brand-400/30 bg-gradient-to-br from-brand-500/10 to-brand-700/5 p-5"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-300">
-            Welcome to AiSOC
+            {t('dashboard.welcomeEyebrow')}
           </p>
           <h2 className="mt-1 text-lg font-semibold text-fg-primary">
-            You&apos;re looking at a clean console. Here&apos;s how to make it useful.
+            {t('dashboard.welcomeTitle')}
           </h2>
         </div>
         <button
           type="button"
           onClick={dismiss}
-          aria-label="Dismiss welcome message"
+          aria-label={t('dashboard.welcomeDismiss')}
           className="rounded-md p-1.5 text-fg-muted transition hover:bg-surface-hover hover:text-fg-primary"
         >
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">

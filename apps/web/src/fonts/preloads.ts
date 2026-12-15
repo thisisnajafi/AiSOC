@@ -8,9 +8,10 @@
 // used in code blocks rather than on every page, and preloading them
 // produced 'preloaded but not used' warnings.
 
-/** Preloaded by the root layout — the console chrome loads Inter everywhere. */
+/** Preloaded by the root layout — Inter for Latin, Vazirmatn arabic for fa/ar. */
 export const CONSOLE_FONT_PRELOADS: readonly string[] = [
   '/fonts/inter-latin-c9407645.woff2',
+  '/fonts/vazirmatn-arabic-07c90f36.woff2',
 ];
 
 /** Preloaded by the marketing surfaces only, matching the old import graph. */

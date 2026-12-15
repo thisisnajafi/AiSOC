@@ -33,6 +33,7 @@ import toast from 'react-hot-toast';
 
 import { msspApi, rulePacksApi, type ChildTenant, type RulePack } from '@/lib/api';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 function inputClass() {
   return 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:border-blue-500 focus:outline-none';
@@ -43,6 +44,7 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 export function RulePacksPanel() {
+  const { t } = useLocale();
   const [packs, setPacks] = useState<RulePack[]>([]);
   const [children, setChildren] = useState<ChildTenant[]>([]);
   const [childrenUnavailable, setChildrenUnavailable] = useState(false);
@@ -136,11 +138,10 @@ export function RulePacksPanel() {
   return (
     <div data-testid="rule-packs-panel">
       <div className="border-b border-gray-800 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-100">Rule packs</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Curated detection content you own and push to the tenants you manage.
-          A pack takes effect when it is assigned.
-        </p>
+        <h2 className="text-base font-semibold text-gray-100">
+          {t('settings.panelRulePacksTitle')}
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">{t('settings.panelRulePacksDesc')}</p>
       </div>
 
       <div className="space-y-5 px-6 py-5">
@@ -188,13 +189,13 @@ export function RulePacksPanel() {
         ) : null}
 
         {loadError ? (
-          <EmptyState title="Could not load rule packs" description={loadError} />
+          <EmptyState title={t('settings.rulePacksLoadFailed')} description={loadError} />
         ) : loading ? (
-          <EmptyState title="Loading rule packs…" description="" />
+          <EmptyState title={t('settings.rulePacksLoading')} description="" />
         ) : packs.length === 0 ? (
           <EmptyState
-            title="No rule packs yet"
-            description="Create one above to group detection content you want to push to the tenants you manage."
+            title={t('settings.rulePacksEmptyTitle')}
+            description={t('settings.rulePacksEmptyHint')}
           />
         ) : (
           <div className="overflow-hidden rounded-lg border border-gray-800">

@@ -32,6 +32,7 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 // ─── Sources ──────────────────────────────────────────────────────────────────
 
@@ -39,8 +40,8 @@ type SourceId = 'events' | 'identity' | 'graph' | 'intel';
 
 interface SourceDef {
   id: SourceId;
-  label: string;
-  description: string;
+  labelKey: string;
+  descKey: string;
   /** Sources other than `events` deep-link into their dedicated surface. */
   pivotHref?: string;
 }
@@ -48,29 +49,30 @@ interface SourceDef {
 const SOURCES: SourceDef[] = [
   {
     id: 'events',
-    label: 'Events (lake)',
-    description: 'Query the ClickHouse event lake in plain English or SQL.',
+    labelKey: 'explore.eventsLabel',
+    descKey: 'explore.eventsDesc',
   },
   {
     id: 'identity',
-    label: 'Identity',
-    description: 'Effective permissions for a principal across your IdPs and clouds.',
+    labelKey: 'explore.identityLabel',
+    descKey: 'explore.identityDesc',
     pivotHref: '/identity',
   },
   {
     id: 'graph',
-    label: 'Config / Graph',
-    description: 'Walk the entity graph and cloud posture.',
+    labelKey: 'explore.graphLabel',
+    descKey: 'explore.graphDesc',
     pivotHref: '/graph',
   },
   {
     id: 'intel',
-    label: 'Threat intel',
-    description: 'Look up an IOC across your enabled feeds.',
+    labelKey: 'explore.intelLabel',
+    descKey: 'explore.intelDesc',
     pivotHref: '/detection',
   },
 ];
 
+/** English prompts for the NL translator — stay English by policy. */
 const EXAMPLE_QUESTIONS = [
   'Show critical events in the last 24 hours',
   'Count events by connector type today',
@@ -80,18 +82,17 @@ const EXAMPLE_QUESTIONS = [
 // ─── View ───────────────────────────────────────────────────────────────────
 
 export function ExploreView() {
+  const { t } = useLocale();
   const [source, setSource] = useState<SourceId>('events');
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold text-slate-100">Data Explorer</h1>
-        <p className="text-sm text-slate-400">
-          One investigation surface across events, identity, config and intel — no SIEM context-switch.
-        </p>
+        <h1 className="text-2xl font-semibold text-slate-100">{t('explore.title')}</h1>
+        <p className="text-sm text-slate-400">{t('explore.subtitle')}</p>
       </header>
 
-      <nav aria-label="Explorer sources" className="flex flex-wrap gap-2">
+      <nav aria-label={t('explore.sourcesAria')} className="flex flex-wrap gap-2">
         {SOURCES.map((s) => (
           <button
             key={s.id}
@@ -104,7 +105,7 @@ export function ExploreView() {
                 : 'rounded-lg border border-slate-700 bg-slate-800/40 px-3 py-2 text-sm text-slate-300 hover:border-slate-500'
             }
           >
-            {s.label}
+            {t(s.labelKey)}
           </button>
         ))}
       </nav>
@@ -119,16 +120,18 @@ export function ExploreView() {
 }
 
 function PivotCard({ source }: { source: SourceDef }) {
+  const { t } = useLocale();
+  const label = t(source.labelKey);
   return (
     <div className="rounded-xl border border-slate-700 bg-slate-800/40 p-6">
-      <h2 className="text-lg font-medium text-slate-100">{source.label}</h2>
-      <p className="mt-1 text-sm text-slate-400">{source.description}</p>
+      <h2 className="text-lg font-medium text-slate-100">{label}</h2>
+      <p className="mt-1 text-sm text-slate-400">{t(source.descKey)}</p>
       {source.pivotHref ? (
         <a
           href={source.pivotHref}
           className="mt-4 inline-block rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
         >
-          Open {source.label}
+          {t('explore.openSource', { label })}
         </a>
       ) : null}
     </div>
@@ -172,17 +175,17 @@ const ENTITY_COLUMNS: Record<EntityFacet, readonly string[]> = {
 
 type EntityFacet = 'user' | 'host' | 'resource';
 
-const FACET_LABEL: Record<EntityFacet, string> = {
-  user: 'User',
-  host: 'Host',
-  resource: 'Resource',
+const FACET_LABEL_KEY: Record<EntityFacet, string> = {
+  user: 'explore.facetUser',
+  host: 'explore.facetHost',
+  resource: 'explore.facetResource',
 };
 
-const TIME_RANGES = [
-  { hours: 1, label: 'Last hour' },
-  { hours: 24, label: 'Last 24 hours' },
-  { hours: 168, label: 'Last 7 days' },
-  { hours: 720, label: 'Last 30 days' },
+const TIME_RANGES: ReadonlyArray<{ hours: number; labelKey: string }> = [
+  { hours: 1, labelKey: 'explore.lastHour' },
+  { hours: 24, labelKey: 'explore.last24h' },
+  { hours: 168, labelKey: 'explore.last7d' },
+  { hours: 720, labelKey: 'explore.last30d' },
 ];
 
 /** The first column present in `columns` for a facet, or null. */
@@ -211,6 +214,7 @@ function toCsv(columns: string[], rows: unknown[][]): string {
 }
 
 function EventsExplorer() {
+  const { t } = useLocale();
   const [question, setQuestion] = useState('');
   const [hours, setHours] = useState(24);
   const [sql, setSql] = useState(
@@ -234,12 +238,12 @@ function EventsExplorer() {
       setAnswer(null);
       setFacetFilters({});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Query failed');
+      setError(err instanceof Error ? err.message : t('explore.queryFailed'));
       setRawResult(null);
     } finally {
       setRunning(false);
     }
-  }, []);
+  }, [t]);
 
   const ask = useCallback(
     async (q: string) => {
@@ -262,17 +266,17 @@ function EventsExplorer() {
           setSql(res.executed_query);
         }
         if (res.execution_error) {
-          toast.error('The query ran into an error — see the panel below');
+          toast.error(t('explore.queryErrorToast'));
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not run that question');
+        setError(err instanceof Error ? err.message : t('explore.couldNotRun'));
         setAnswer(null);
-        toast.error('Could not run that question');
+        toast.error(t('explore.couldNotRun'));
       } finally {
         setRunning(false);
       }
     },
-    [hours],
+    [hours, t],
   );
 
   const columns = answer?.result?.columns ?? rawResult?.columns ?? [];
@@ -283,7 +287,7 @@ function EventsExplorer() {
 
   const availableFacets = useMemo(
     () =>
-      (Object.keys(FACET_LABEL) as EntityFacet[])
+      (Object.keys(FACET_LABEL_KEY) as EntityFacet[])
         .map((facet) => ({ facet, column: columnFor(facet, columns) }))
         .filter((entry): entry is { facet: EntityFacet; column: string } => entry.column !== null),
     [columns],
@@ -322,25 +326,25 @@ function EventsExplorer() {
         }}
       >
         <label htmlFor="explore-nl" className="text-sm font-medium text-slate-300">
-          Ask in plain English
+          {t('explore.askLabel')}
         </label>
         <div className="flex flex-wrap gap-2">
           <input
             id="explore-nl"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="e.g. show critical events in the last 24 hours"
+            placeholder={t('explore.askPlaceholder')}
             className="min-w-[16rem] flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
           />
           <select
-            aria-label="Time range"
+            aria-label={t('explore.timeRangeAria')}
             value={hours}
             onChange={(e) => setHours(Number(e.target.value))}
             className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
           >
             {TIME_RANGES.map((range) => (
               <option key={range.hours} value={range.hours}>
-                {range.label}
+                {t(range.labelKey)}
               </option>
             ))}
           </select>
@@ -349,7 +353,7 @@ function EventsExplorer() {
             disabled={running}
             className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
           >
-            {running ? 'Running…' : 'Ask'}
+            {running ? t('explore.running') : t('explore.ask')}
           </button>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -373,7 +377,7 @@ function EventsExplorer() {
 
       <div className="flex flex-col gap-2">
         <label htmlFor="explore-sql" className="text-sm font-medium text-slate-300">
-          SQL
+          {t('explore.sqlLabel')}
         </label>
         <textarea
           id="explore-sql"
@@ -390,7 +394,7 @@ function EventsExplorer() {
             onClick={() => void runSql(sql)}
             className="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-600 disabled:opacity-50"
           >
-            {running ? 'Running…' : 'Run query'}
+            {running ? t('explore.running') : t('explore.runQuery')}
           </button>
         </div>
       </div>
@@ -439,30 +443,31 @@ function EventsExplorer() {
 // ─── The query, shown ─────────────────────────────────────────────────────────
 
 function QueryDisclosure({ answer }: { answer: NlQueryExecuteResponse }) {
-  const store =
+  const { t } = useLocale();
+  const storeBadge =
     answer.executed_against === 'elasticsearch'
-      ? 'your connected Elasticsearch'
+      ? t('explore.againstEs')
       : answer.executed_against === 'lake'
-        ? "AiSOC's event lake"
+        ? t('explore.againstLake')
         : null;
 
   return (
     <div data-testid="query-disclosure" className="rounded-lg border border-slate-700 bg-slate-900/60 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-slate-200">The query that ran</h3>
+        <h3 className="text-sm font-medium text-slate-200">{t('explore.queryThatRan')}</h3>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {store ? (
-            <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">against {store}</span>
+          {storeBadge ? (
+            <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">{storeBadge}</span>
           ) : (
             // Not a guess: an execution that never reached a store has no
             // "nothing matched" to report, and saying so is the difference
             // between an empty result and an unanswered question.
             <span className="rounded bg-amber-500/10 px-2 py-0.5 text-amber-300 ring-1 ring-amber-500/30">
-              no store was reached
+              {t('explore.noStore')}
             </span>
           )}
           <span className="rounded bg-slate-800 px-2 py-0.5 uppercase text-slate-400">
-            {answer.executed_query_language ?? 'unknown'}
+            {answer.executed_query_language ?? t('explore.unknownLang')}
           </span>
           <span
             className={
@@ -471,7 +476,7 @@ function QueryDisclosure({ answer }: { answer: NlQueryExecuteResponse }) {
                 : 'rounded bg-slate-800 px-2 py-0.5 text-slate-400'
             }
           >
-            {answer.engine === 'llm' ? 'model-assisted translation' : 'deterministic translation'}
+            {answer.engine === 'llm' ? t('explore.modelAssisted') : t('explore.deterministic')}
           </span>
         </div>
       </div>
@@ -481,17 +486,12 @@ function QueryDisclosure({ answer }: { answer: NlQueryExecuteResponse }) {
           {answer.executed_query}
         </pre>
       ) : (
-        <p className="mt-3 text-xs text-amber-300">
-          No query was sent to a store, so there is nothing to show here.
-        </p>
+        <p className="mt-3 text-xs text-amber-300">{t('explore.noQuerySent')}</p>
       )}
 
       {Object.keys(answer.executed_query_params).length > 0 ? (
         <div className="mt-3">
-          <p className="text-xs text-slate-400">
-            Bound values. These are sent separately from the text above, so no
-            value is ever part of the query.
-          </p>
+          <p className="text-xs text-slate-400">{t('explore.boundValues')}</p>
           <dl className="mt-1 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 font-mono text-xs">
             {Object.entries(answer.executed_query_params).map(([key, value]) => (
               <Fragment key={key}>
@@ -508,9 +508,9 @@ function QueryDisclosure({ answer }: { answer: NlQueryExecuteResponse }) {
           data-testid="unsupported-filters"
           className="mt-3 rounded border border-amber-500/40 bg-amber-500/5 p-2 text-xs text-amber-200"
         >
-          These parts of your question were not applied:{' '}
-          <span className="font-mono">{answer.unsupported_filters.join(', ')}</span>. The rows
-          below are therefore broader than what you asked for, not narrower.
+          {t('explore.unsupportedFilters', {
+            filters: answer.unsupported_filters.join(', '),
+          })}
         </p>
       ) : null}
 
@@ -536,6 +536,7 @@ function CrossFilters({
   active: Partial<Record<EntityFacet, string>>;
   onChange: (next: Partial<Record<EntityFacet, string>>) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div data-testid="cross-filters" className="flex flex-wrap items-end gap-3">
       {facets.map(({ facet, column }) => {
@@ -543,18 +544,19 @@ function CrossFilters({
         const values = Array.from(
           new Set(rows.map((row) => String(row[index] ?? '')).filter((v) => v !== '' && v !== 'null')),
         ).sort();
+        const facetLabel = t(FACET_LABEL_KEY[facet]);
         return (
           <label key={facet} className="text-xs text-slate-400">
             <span className="mb-1 block">
-              {FACET_LABEL[facet]} <span className="font-mono text-slate-600">({column})</span>
+              {facetLabel} <span className="font-mono text-slate-600">({column})</span>
             </span>
             <select
-              aria-label={`Filter by ${FACET_LABEL[facet].toLowerCase()}`}
+              aria-label={t('explore.filterByAria', { facet: facetLabel })}
               value={active[facet] ?? ''}
               onChange={(e) => onChange({ ...active, [facet]: e.target.value || undefined })}
               className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
             >
-              <option value="">All ({values.length})</option>
+              <option value="">{t('explore.allValues', { n: values.length })}</option>
               {values.slice(0, 200).map((value) => (
                 <option key={value} value={value}>
                   {value}
@@ -570,7 +572,7 @@ function CrossFilters({
           onClick={() => onChange({})}
           className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-slate-500"
         >
-          Clear filters
+          {t('explore.clearFilters')}
         </button>
       ) : null}
     </div>
@@ -604,30 +606,36 @@ function ResultsPanel({
   activeFilters: Partial<Record<EntityFacet, string>>;
   onFacetClick: (facet: EntityFacet, value: string) => void;
 }) {
+  const { t } = useLocale();
   if (loading && columns.length === 0) {
     return <Skeleton className="h-48 w-full rounded-lg" />;
   }
   if (error) {
-    return <ErrorState title="Query failed" description={error} onRetry={onRetry} />;
+    return <ErrorState title={t('explore.queryFailed')} description={error} onRetry={onRetry} />;
   }
   if (meta === null) {
     return (
       <EmptyState
-        title="Run a query to explore your data"
-        description="Ask a question above or write SQL against the event lake."
+        title={t('explore.emptyRun')}
+        description={t('explore.emptyRunHint')}
       />
     );
   }
   if (totalBeforeFilter === 0) {
-    return <EmptyState title="No rows" description="The query ran but returned no rows." />;
+    return (
+      <EmptyState title={t('explore.noRows')} description={t('explore.noRowsHint')} />
+    );
   }
   if (rows.length === 0) {
     // Distinct from "no rows": the query matched, the filters did not. An
     // operator who cannot tell these apart re-runs a query that worked.
     return (
       <EmptyState
-        title="No rows match these filters"
-        description={`The query returned ${totalBeforeFilter} row${totalBeforeFilter === 1 ? '' : 's'}; your cross-filters exclude all of them.`}
+        title={t('explore.noMatchFilters')}
+        description={t('explore.noMatchFiltersHint', {
+          n: totalBeforeFilter,
+          plural: totalBeforeFilter === 1 ? '' : 's',
+        })}
       />
     );
   }
@@ -640,8 +648,14 @@ function ResultsPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-500" aria-live="polite">
           {rows.length === totalBeforeFilter
-            ? `${meta.rowCount} row${meta.rowCount === 1 ? '' : 's'}`
-            : `${rows.length} of ${totalBeforeFilter} rows after filtering`}
+            ? t('explore.rowsCount', {
+                n: meta.rowCount,
+                plural: meta.rowCount === 1 ? '' : 's',
+              })
+            : t('explore.rowsFiltered', {
+                shown: rows.length,
+                total: totalBeforeFilter,
+              })}
           {meta.tookMs !== null ? ` · ${meta.tookMs}ms` : ''}
           {meta.tables.length > 0 ? ` · tables: ${meta.tables.join(', ')}` : ''}
         </p>
@@ -651,7 +665,7 @@ function ResultsPanel({
               href={`/graph?entity=${encodeURIComponent(entityValue[1] as string)}`}
               className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-slate-500"
             >
-              Open in graph
+              {t('explore.openInGraph')}
             </a>
           ) : null}
           <button
@@ -659,7 +673,7 @@ function ResultsPanel({
             onClick={onExport}
             className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:border-slate-500"
           >
-            Export CSV
+            {t('explore.exportCsv')}
           </button>
         </div>
       </div>
@@ -687,7 +701,9 @@ function ResultsPanel({
                           type="button"
                           onClick={() => onFacetClick(facet, text)}
                           className="underline decoration-dotted underline-offset-2 hover:text-sky-300"
-                          title={`Filter to this ${FACET_LABEL[facet].toLowerCase()}`}
+                          title={t('explore.filterToFacet', {
+                            facet: t(FACET_LABEL_KEY[facet]),
+                          })}
                         >
                           {text}
                         </button>

@@ -1,6 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 /**
  * The user's *organisation-level* role, surfaced in the TopBar so operators
@@ -11,37 +12,38 @@ import { clsx } from 'clsx';
  * iteration could add bespoke colours, but we'd rather render *something*
  * informative than a confident-but-wrong label.
  */
-const ROLE_STYLES: Record<string, { label: string; classes: string }> = {
+const ROLE_STYLES: Record<string, { labelKey: string; classes: string }> = {
   admin: {
-    label: 'Admin',
+    labelKey: 'topBar.roleAdmin',
     classes:
-      'bg-rose-500/10 text-rose-200 border-rose-500/30 dark:bg-rose-500/15',
+      'bg-rose-600/15 text-rose-800 border-rose-600/50 [[data-theme=dark]_&]:bg-rose-500/15 [[data-theme=dark]_&]:text-rose-200 [[data-theme=dark]_&]:border-rose-500/30',
   },
   responder: {
-    label: 'Responder',
+    labelKey: 'topBar.roleResponder',
     classes:
-      'bg-amber-500/10 text-amber-200 border-amber-500/30 dark:bg-amber-500/15',
+      'bg-amber-500/15 text-amber-800 border-amber-500/40 [[data-theme=dark]_&]:text-amber-200',
   },
   analyst: {
-    label: 'Analyst',
+    labelKey: 'topBar.roleAnalyst',
     classes:
-      'bg-brand-500/10 text-brand-200 border-brand-500/30 dark:bg-brand-500/15',
+      'bg-brand-500/15 text-brand-700 border-brand-500/40 [[data-theme=dark]_&]:text-brand-200',
   },
   viewer: {
-    label: 'Viewer',
+    labelKey: 'topBar.roleViewer',
     classes:
-      'bg-slate-500/10 text-slate-200 border-slate-500/30 dark:bg-slate-500/15',
+      'bg-slate-500/15 text-slate-700 border-slate-500/40 [[data-theme=dark]_&]:text-slate-200',
   },
   auditor: {
-    label: 'Auditor',
+    labelKey: 'topBar.roleAuditor',
     classes:
-      'bg-emerald-500/10 text-emerald-200 border-emerald-500/30 dark:bg-emerald-500/15',
+      'bg-emerald-500/15 text-emerald-800 border-emerald-500/40 [[data-theme=dark]_&]:text-emerald-200',
   },
 };
 
 const FALLBACK = {
-  label: 'User',
-  classes: 'bg-slate-500/10 text-slate-300 border-slate-500/30',
+  labelKey: 'topBar.roleUser',
+  classes:
+    'bg-slate-500/15 text-slate-700 border-slate-500/40 [[data-theme=dark]_&]:text-slate-300',
 };
 
 interface RoleBadgeProps {
@@ -61,9 +63,10 @@ interface RoleBadgeProps {
  * sits cleanly against both light- and dark-mode chrome.
  */
 export function RoleBadge({ role, label, className, tooltip }: RoleBadgeProps) {
+  const { t } = useLocale();
   const norm = (role ?? '').toLowerCase();
   const style = ROLE_STYLES[norm] ?? FALLBACK;
-  const displayLabel = label ?? style.label;
+  const displayLabel = label ?? t(style.labelKey);
   return (
     <span
       title={tooltip}

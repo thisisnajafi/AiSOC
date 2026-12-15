@@ -9,14 +9,16 @@
  * right-to-left console announces that it was translated rather than built.
  *
  * It also keeps the server's markup and the client's agreeing. The root
- * layout ships `lang="en" dir="ltr"`, this script corrects both before React
- * hydrates, and `suppressHydrationWarning` on `<html>` covers the gap.
+ * layout ships `lang="fa-IR" dir="rtl"` (the product default), this script
+ * corrects both from storage before React hydrates, and
+ * `suppressHydrationWarning` on `<html>` covers the gap.
  *
  * Intentionally tiny, dependency-free and try/catch-wrapped: localStorage
- * throws in iOS private browsing, and rendering left-to-right English beats
- * crashing the page.
+ * throws in iOS private browsing, and rendering Persian RTL beats crashing
+ * the page.
  */
 export const LOCALE_STORAGE_KEY = 'aisoc-locale';
+export const PERSIAN_DIGITS_STORAGE_KEY = 'aisoc-persian-digits';
 
 /**
  * Duplicated from `locales.ts` on purpose.
@@ -26,19 +28,25 @@ export const LOCALE_STORAGE_KEY = 'aisoc-locale';
  * `LOCALES` and asserts every code and direction in it appears here — the
  * drift this repository keeps finding is the copy nobody checked, not the
  * copy itself.
+ *
+ * Default is `fa` / `rtl` — the product first-paint locale.
  */
 export const localeBootstrapScript = `
 (function () {
   try {
-    var directions = { en: 'ltr', ar: 'rtl' };
+    var directions = { en: 'ltr', fa: 'rtl', ar: 'rtl' };
+    var bcp47 = { en: 'en', fa: 'fa-IR', ar: 'ar' };
     var stored = window.localStorage.getItem('${LOCALE_STORAGE_KEY}');
-    var locale = Object.prototype.hasOwnProperty.call(directions, stored) ? stored : 'en';
+    var locale = Object.prototype.hasOwnProperty.call(directions, stored) ? stored : 'fa';
     var root = document.documentElement;
-    root.setAttribute('lang', locale);
+    root.setAttribute('lang', bcp47[locale] || locale);
     root.setAttribute('dir', directions[locale]);
+    var digits = window.localStorage.getItem('${PERSIAN_DIGITS_STORAGE_KEY}');
+    if (digits === '1') root.setAttribute('data-persian-digits', 'true');
+    else root.removeAttribute('data-persian-digits');
   } catch (_) {
-    document.documentElement.setAttribute('lang', 'en');
-    document.documentElement.setAttribute('dir', 'ltr');
+    document.documentElement.setAttribute('lang', 'fa-IR');
+    document.documentElement.setAttribute('dir', 'rtl');
   }
 })();
 `.trim();

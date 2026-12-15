@@ -35,6 +35,7 @@ import { InboxTokensPanel } from './InboxTokensPanel';
 import { demoFallback } from '@/lib/demoFallback';
 import { FailureBanner } from '@/components/ui/FailureBanner';
 import { describeApiFailure } from '@/lib/failure';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const DEMO_CONNECTORS: Connector[] = [
   {
@@ -74,6 +75,7 @@ const DEMO_CONNECTORS: Connector[] = [
 ];
 
 export function ConnectorsView() {
+  const { t, locale } = useLocale();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Connector | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -154,12 +156,12 @@ export function ConnectorsView() {
       const result = await connectorsApi.test(id);
       setTestResults((prev) => ({ ...prev, [id]: result.success }));
       if (result.success) {
-        toast.success(result.message ?? 'Connection test passed');
+        toast.success(result.message ?? t('connectors.testPassed'));
       } else {
-        toast.error(result.error ?? result.message ?? 'Connection test failed');
+        toast.error(result.error ?? result.message ?? t('connectors.testFailed'));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Test request failed';
+      const msg = err instanceof Error ? err.message : t('connectors.testRequestFailed');
       setTestResults((prev) => ({ ...prev, [id]: false }));
       toast.error(msg);
     } finally {
@@ -172,16 +174,16 @@ export function ConnectorsView() {
     // yet have a shared confirmation dialog component. Worth revisiting once
     // we add one to `components/ui/`.
     const ok = window.confirm(
-      `Delete connector "${connector.name}"? This stops polling and removes its credentials. Already-ingested alerts are preserved.`,
+      t('connectors.deleteConfirm', { name: connector.name }),
     );
     if (!ok) return;
 
     try {
       await connectorsApi.delete(connector.id);
-      toast.success(`Removed ${connector.name}`);
+      toast.success(t('connectors.removed', { name: connector.name }));
       mutate();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete connector';
+      const msg = err instanceof Error ? err.message : t('connectors.deleteFailed');
       toast.error(msg);
     }
   };
@@ -201,9 +203,9 @@ export function ConnectorsView() {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-100">Connectors</h1>
+          <h1 className="text-xl font-semibold text-gray-100">{t('connectors.title')}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Security tool integrations and data source management
+            {t('connectors.subtitle')}
           </p>
         </div>
         <button
@@ -214,7 +216,7 @@ export function ConnectorsView() {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Add Connector
+          {t('connectors.add')}
         </button>
       </div>
 
@@ -232,35 +234,37 @@ export function ConnectorsView() {
       >
         {[
           {
-            label: 'Total Connectors',
+            label: t('connectors.total'),
             value: healthSummary?.total ?? connectors.length,
             color: 'text-blue-400',
             show: true,
           },
-          { label: 'Active', value: stats.active, color: 'text-green-400', show: true },
-          { label: 'Errors', value: stats.errored, color: 'text-red-400', show: true },
+          { label: t('connectors.active'), value: stats.active, color: 'text-green-400', show: true },
+          { label: t('connectors.errors'), value: stats.errored, color: 'text-red-400', show: true },
           {
-            label: 'Events Ingested',
-            value: stats.totalEvents.toLocaleString(),
+            label: t('connectors.eventsIngested'),
+            value: stats.totalEvents.toLocaleString(locale),
             color: 'text-purple-400',
             show: true,
           },
           {
-            label: 'Schema Drift (24h)',
+            label: t('connectors.schemaDrift'),
             value: stats.driftedRecently,
             color: 'text-amber-400',
             show: stats.driftedRecently > 0,
             tooltip:
               healthSummary?.lastDriftAt
-                ? `Most recent drift: ${new Date(healthSummary.lastDriftAt).toLocaleString()}`
+                ? t('connectors.lastDrift', {
+                    when: new Date(healthSummary.lastDriftAt).toLocaleString(locale),
+                  })
                 : undefined,
           },
           {
-            label: 'Events Dropped',
-            value: stats.totalDropped.toLocaleString(),
+            label: t('connectors.eventsDropped'),
+            value: stats.totalDropped.toLocaleString(locale),
             color: 'text-cyan-400',
             show: stats.totalDropped > 0,
-            tooltip: 'Filtered out by pre-ingest pipeline rules',
+            tooltip: t('connectors.eventsDroppedHint'),
           },
         ]
           .filter((stat) => stat.show)
@@ -279,7 +283,9 @@ export function ConnectorsView() {
                 {countsUnknown ? '—' : stat.value}
               </p>
               <p className="text-xs text-gray-500">{stat.label}</p>
-              {countsUnknown && <p className="text-[10px] text-gray-600 mt-0.5">not measured</p>}
+              {countsUnknown && (
+                <p className="text-[10px] text-gray-600 mt-0.5">{t('common.notMeasured')}</p>
+              )}
             </div>
           ))}
       </div>
@@ -287,7 +293,7 @@ export function ConnectorsView() {
       {/* Body */}
       {error && (
         <FailureBanner
-          title="Connectors unavailable"
+          title={t('connectors.unavailable')}
           message={describeApiFailure(error, {
             subject: 'connector list',
             service: 'connectors service',

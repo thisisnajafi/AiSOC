@@ -15,6 +15,7 @@ import { useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 
 import { reportsApi, type ExecutiveDigest as ExecutiveDigestPayload } from '@/lib/api';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 const PERIOD_PRESETS: { label: string; days: number }[] = [
   { label: 'Last 7 days', days: 7 },
@@ -99,6 +100,7 @@ function periodWindow(days: number): { period_start: string; period_end: string 
 }
 
 export function ExecutiveDigest() {
+  const { t } = useLocale();
   const [days, setDays] = useState<number>(7);
   const [printing, setPrinting] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -141,10 +143,8 @@ export function ExecutiveDigest() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Executive Digest</h1>
-          <p className="mt-1 text-sm text-gray-400">
-            Board-ready weekly snapshot of SOC posture, MTT performance, and tuning recommendations.
-          </p>
+          <h1 className="text-2xl font-bold text-white">{t('digest.title')}</h1>
+          <p className="mt-1 text-sm text-gray-400">{t('digest.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -163,7 +163,7 @@ export function ExecutiveDigest() {
             onClick={() => mutate()}
             className="rounded border border-gray-600 bg-gray-800 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-700"
           >
-            Refresh
+            {t('digest.refresh')}
           </button>
           <button
             type="button"
@@ -171,7 +171,7 @@ export function ExecutiveDigest() {
             disabled={printing || !data}
             className="rounded bg-violet-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {printing ? 'Loading…' : 'Print / Save as PDF'}
+            {printing ? t('digest.printing') : t('digest.printPdf')}
           </button>
         </div>
       </div>
@@ -204,9 +204,13 @@ function DigestBody({ digest }: { digest: ExecutiveDigestPayload }) {
       {/* Period + headline */}
       <section className="rounded-xl border border-violet-500/30 bg-violet-950/20 p-5">
         <p className="text-xs uppercase tracking-wide text-violet-300">Reporting period</p>
-        <p className="mt-1 text-lg font-semibold text-white">{digest.period.label}</p>
-        <p className="mt-3 text-sm leading-relaxed text-gray-200">{digest.headline}</p>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-1 text-lg font-semibold text-white" dir="ltr">
+          {digest.period.label}
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-gray-200 text-start" dir="ltr">
+          {digest.headline}
+        </p>
+        <p className="mt-2 text-xs text-gray-500 text-start ltr-isolate" dir="ltr">
           {fmtDateTime(digest.period.start)} → {fmtDateTime(digest.period.end)}
         </p>
       </section>
@@ -413,8 +417,14 @@ function KpiCard({
   return (
     <div className="rounded-lg border border-gray-700 bg-gray-800 p-4">
       <p className="text-xs text-gray-400">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-white tabular-nums">{value}</p>
-      {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
+      <p className="mt-1 text-2xl font-semibold text-white tabular-nums ltr-isolate" dir="ltr">
+        {value}
+      </p>
+      {sub && (
+        <p className="mt-1 text-xs text-gray-500 text-start" dir="ltr">
+          {sub}
+        </p>
+      )}
     </div>
   );
 }
@@ -431,7 +441,12 @@ function Stat({
   return (
     <div>
       <dt className="text-xs text-gray-500">{label}</dt>
-      <dd className={`mt-1 text-xl font-semibold tabular-nums ${accent ?? 'text-white'}`}>{value}</dd>
+      <dd
+        className={`mt-1 text-xl font-semibold tabular-nums ltr-isolate ${accent ?? 'text-white'}`}
+        dir="ltr"
+      >
+        {value}
+      </dd>
     </div>
   );
 }
