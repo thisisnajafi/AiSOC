@@ -2181,6 +2181,88 @@
   },
   {
     "capabilities": [
+      "pull_alerts",
+      "pull_logs"
+    ],
+    "category": "edr",
+    "connector_id": "kaspersky",
+    "connector_name": "Kaspersky",
+    "description": "Kaspersky Security Center. Use syslog when KSC exports CEF or LEEF to a receiver, or the Open API (port 13299) to pull detections directly. The credential is sent only to the server you name.",
+    "docs_url": "/docs/connectors/kaspersky",
+    "fields": [
+      {
+        "default": "syslog",
+        "help_text": "Syslog: point KSC SIEM export at a receiver that stores lines for the spool URL. Open API: AiSOC calls Session.StartSession on the Administration Server.",
+        "label": "How Kaspersky sends events",
+        "name": "transport",
+        "options": [
+          {
+            "label": "Syslog (CEF / LEEF export)",
+            "value": "syslog"
+          },
+          {
+            "label": "Security Center Open API",
+            "value": "ksc_api"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      {
+        "help_text": "Required for the syslog transport. The receiver returns {\"messages\": [\"CEF:...\"]}.",
+        "label": "Syslog spool URL",
+        "name": "spool_url",
+        "placeholder": "https://syslog-receiver.internal/kaspersky",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "help_text": "Bearer token for the spool. Required for the syslog transport.",
+        "label": "Syslog spool token",
+        "name": "api_token",
+        "required": false,
+        "type": "secret"
+      },
+      {
+        "help_text": "Required for the Open API transport. Include the port (13299 by default).",
+        "label": "Security Center URL",
+        "name": "server_url",
+        "placeholder": "https://ksc.internal:13299",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "KSC user",
+        "name": "username",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "label": "KSC password",
+        "name": "password",
+        "required": false,
+        "type": "secret"
+      },
+      {
+        "default": true,
+        "help_text": "On for an account created in Security Center. Off for a domain account.",
+        "label": "Internal KSC account",
+        "name": "internal_user",
+        "required": false,
+        "type": "boolean"
+      },
+      {
+        "default": true,
+        "help_text": "Turn off only when the Administration Server uses its default self-signed certificate.",
+        "label": "Verify TLS certificate",
+        "name": "verify_tls",
+        "required": false,
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "capabilities": [
       "pull_audit",
       "pull_alerts"
     ],

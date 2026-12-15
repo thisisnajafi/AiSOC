@@ -10,12 +10,12 @@
     "aliases": 2,
     "canonical-fold": 5,
     "profile": 7,
-    "registry": 98,
-    "total": 110
+    "registry": 99,
+    "total": 111
   },
   "generatedFrom": [
-    "services/connectors/app/connectors/__init__.py",
-    "services/ingest/internal/normalizer/normalizer.go"
+    "services\\connectors\\app\\connectors\\__init__.py",
+    "services\\ingest\\internal\\normalizer\\normalizer.go"
   ],
   "members": [
     "abnormal_security",
@@ -75,6 +75,7 @@
     "imperva",
     "jira",
     "jumpcloud",
+    "kaspersky",
     "kubernetes_audit",
     "lacework",
     "llm_usage",
@@ -187,6 +188,7 @@
     "imperva": "registry",
     "jira": "registry",
     "jumpcloud": "registry",
+    "kaspersky": "registry",
     "kubernetes_audit": "registry",
     "lacework": "registry",
     "llm_usage": "registry",
